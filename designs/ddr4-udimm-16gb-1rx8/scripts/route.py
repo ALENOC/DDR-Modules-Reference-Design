@@ -54,6 +54,9 @@ def c2mm(i):
     return i * GRID
 
 
+FENCE_NET = -7                # temporary owner that blocks a region for one net
+
+
 def mm2c(v):
     return int(round(v / GRID))
 
@@ -653,6 +656,29 @@ def chain_nodes(r, netname):
     return nodes
 
 
+def supply_chain(r, netname):
+    """Terminals of a supply net in nearest neighbour order from the leftmost
+    one, as consecutive pairs (a chain is a valid tree for a supply)."""
+    ts = terminals_of(r, netname)
+
+    def centre(t):
+        return (sum(c[1] for c in t) / len(t), sum(c[2] for c in t) / len(t))
+    # start at the leftmost terminal
+    rest = sorted(ts, key=lambda t: centre(t)[0])
+    order = [rest.pop(0)]
+    while rest:
+        cx, cy = centre(order[-1])
+        rest.sort(key=lambda t: abs(centre(t)[0] - cx) + abs(centre(t)[1] - cy))
+        order.append(rest.pop(0))
+    # terminals sharing a via (front and back ball of one net) collapse
+    out = []
+    for a, b in zip(order, order[1:]):
+        if set(a) & set(b):
+            continue
+        out.append((a, b))
+    return out
+
+
 def terminals_of(r, netname, skip_refs=()):
     """Every connection point of a net: pads, but DRAM balls are replaced by
     their fan-out via."""
@@ -678,6 +704,47 @@ def _seg_dist(p, a, b):
     L2 = dx * dx + dy * dy
     t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
     return math.hypot(ax + t * dx - px, ay + t * dy - py)
+
+
+def merge_close_vias(board, min_mm=0.45):
+    """Chain links of one supply net can drop their vias on top of each other near
+    a shared terminal. A same net via closer than min_mm to an earlier one is
+    removed and the tracks that ended on it get a short segment to the kept via."""
+    lim = P.FromMM(min_mm)
+    vias = {}
+    for t in board.GetTracks():
+        if t.GetClass() == "PCB_VIA":
+            vias.setdefault(t.GetNetCode(), []).append(t)
+    tracks = {}
+    for t in board.GetTracks():
+        if t.GetClass() != "PCB_VIA":
+            tracks.setdefault(t.GetNetCode(), []).append(t)
+    drop, add = [], []
+    for net, vs in vias.items():
+        kept = []
+        for v in vs:
+            c = (v.GetPosition().x, v.GetPosition().y)
+            near = [k for k in kept if math.hypot(c[0] - k[0], c[1] - k[1]) < lim]
+            if not near:
+                kept.append(c)
+                continue
+            k = near[0]
+            for t in tracks.get(net, []):
+                for e in (t.GetStart(), t.GetEnd()):
+                    if (e.x, e.y) == c and c != k:
+                        add.append((c, k, t.GetLayer(), net))
+            drop.append(v)
+    for c, k, layer, net in add:
+        n = P.PCB_TRACK(board)
+        n.SetStart(P.VECTOR2I(int(c[0]), int(c[1])))
+        n.SetEnd(P.VECTOR2I(int(k[0]), int(k[1])))
+        n.SetLayer(layer)
+        n.SetWidth(P.FromMM(TW))
+        n.SetNetCode(net)
+        board.Add(n)
+    for v in drop:
+        board.Delete(v)
+    return len(drop)
 
 
 def snap_ends(board, tol_mm=0.06, prune_mm=0.5):
@@ -756,9 +823,29 @@ def main():
     r = Router(board)
     print(f"grid ready {time.time() - t0:.1f}s")
 
-    # 0. SPD bus first: slow nets, but the EEPROM sits in the busiest corner
+    # 0. SPD bus first: slow nets, but the EEPROM sits in the busiest corner.
+    #    The band right above the contacts belongs to the contact exits and the
+    #    plane stubs: an SPD track along it (SA2 starts far from the EEPROM)
+    #    would fence every contact it passes. Each SPD net may only cross the
+    #    band in the column of its own contact.
+    band_j = slice(mm2c(D.CONTACT_TOP_Y - 2.2), mm2c(D.CONTACT_TOP_Y) + 1)
     for net in ("SA0", "SA1", "SA2", "SCL", "SDA", "VDDSPD"):
+        fence = np.zeros((NY, NX), bool)
+        fence[band_j, :] = True
+        for pn, n in D.BY_REF["J1"].pins.items():
+            if n == net:
+                cx = mm2c(D.EDGE.contact_x(int(pn)))
+                fence[band_j, cx - 6:cx + 7] = False
+        saved = []
+        for li in range(len(LAYERS)):
+            o = r.g.own[li]
+            m = fence & (o == -1)
+            saved.append(m)
+            o[m] = FENCE_NET
         r.route_tree(net, terminals_of(r, net))
+        for li in range(len(LAYERS)):
+            o = r.g.own[li]
+            o[saved[li] & (o == FENCE_NET)] = -1
     print(f"SPD nets done {time.time() - t0:.0f}s fails={len(r.failed)}")
 
     # 1. plane stubs: decoupling and supply contacts get the short paths
@@ -784,15 +871,14 @@ def main():
     o[o == -1] = vtt
     r.g.no_via[js:je, is_:ie] = True
 
-    # 1. auxiliary supplies that must reach every DRAM: VPP and VREFCA trees
-    for net in ("VREFCA", "VPP"):
-        r.route_tree(net, terminals_of(r, net), layers=[0, len(LAYERS) - 1])
-    print(f"VREFCA/VPP done {time.time() - t0:.0f}s fails={len(r.failed)}")
-
+    # 1. VPP and VREFCA reach every DRAM: they join the negotiated phase below as
+    #    chains, so they cannot wall off a byte lane before the buses are placed
     # 2. small local nets before the buses, they have no alternative paths
     for ref in D.DRAMS:
         r.route_tree(f"ZQ_{ref}", terminals_of(r, f"ZQ_{ref}"))
     r.route_tree("CK_TERM", terminals_of(r, "CK_TERM"))
+    for n in ("CK1_P", "CK1_N"):
+        r.route_tree(n, terminals_of(r, n))
     print(f"local nets done {time.time() - t0:.0f}s fails={len(r.failed)}")
 
     # 3. fly-by segments and byte lanes, negotiated together
@@ -823,6 +909,10 @@ def main():
             conns.append(PF.Conn(len(conns), net, code, r.pad_cells("J1", pin, code),
                                  r.via_cells(x, y, code), chips=[ref], margin=25,
                                  width_out=wo if wo > R_TW_MIN else None))
+    for n in ("VREFCA", "VPP"):
+        for k, (a, b) in enumerate(supply_chain(r, n)):
+            conns.append(PF.Conn(len(conns), f"{n} link {k}", r.netcode[n], a, b, group=n,
+                                 chips=list(D.DRAMS), margin=30))
     by_name = {c.name: c for c in conns}
     pairs = [(f"DQS{b}_P", f"DQS{b}_N") for b in range(8)]
     pairs += [(f"CK0_P segment {k}", f"CK0_N segment {k}") for k in range(len(D.FLYBY_ORDER) + 1)]
@@ -839,6 +929,42 @@ def main():
             c.chips = list(D.DRAMS)
         neg.pf = 0.5
         failed = neg.run(max_iter=iters, t0=t0, pending=failed)
+    # third chance: in the second run only the dropped connections move, so a
+    # byte lane member that lost against its own neighbours stays out. Such a
+    # lane is rerouted as a whole, with its congestion history cleared.
+    lane_of = {}
+    for c in conns:
+        if " segment " in c.name or c.group in ("VPP", "VREFCA"):
+            continue
+        net = c.name.split(" link")[0]
+        for ref in list(getattr(D, "RANK0", D.DRAMS)):
+            if net in D.BY_REF[ref].pins.values():
+                lane_of[c.name] = ref
+                break
+    for ref in sorted({lane_of[c.name] for c in failed if c.name in lane_of}):
+        lane = [c for c in conns if lane_of.get(c.name) == ref]
+        cells = [(i, j) for c in lane for (_, i, j) in list(c.starts) + list(c.targets)]
+        i0 = max(0, min(i for i, _ in cells) - 40)
+        i1 = min(NX, max(i for i, _ in cells) + 41)
+        for h in neg.histT:
+            h[:, i0:i1] = 0
+        neg.histV[:, i0:i1] = 0
+        saved = {id(c): c.path for c in conns}
+        before = failed
+        for c in lane:
+            neg.rip(c)
+        neg.pf = 0.5
+        failed = neg.run(max_iter=iters, t0=t0, pending=lane)
+        if len(failed) > len(before):
+            # worse overall: put the previous paths back
+            moved = [c for c in conns if c.path is not saved[id(c)]]
+            for c in moved:
+                neg.rip(c)
+            for c in moved:
+                if saved[id(c)] is not None:
+                    neg.place(c, saved[id(c)])
+            failed = before
+        print(f"lane {ref} rerouted, {len(failed)} dropped connections left")
     for c in conns:
         if c.path is not None:
             PF.commit(r, c, neg)
@@ -878,6 +1004,8 @@ def main():
         json.dump({"order": ["J1"] + D.FLYBY_ORDER + ["term"], "nets": sections}, f, indent=0)
     print(f"negotiated routing done {time.time() - t0:.0f}s fails={len(r.failed)}")
 
+    mv = merge_close_vias(board)
+    print(f"merged {mv} close vias of one net")
     sn, pr = snap_ends(board)
     print(f"snapped {sn} track ends, pruned {pr} stubs")
     filler = P.ZONE_FILLER(board)

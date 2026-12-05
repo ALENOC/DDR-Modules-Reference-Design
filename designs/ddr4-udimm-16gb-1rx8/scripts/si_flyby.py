@@ -34,6 +34,53 @@ LAYERS = {
 AC_MV = {1.333e9: 100, 1.6e9: 90}   # JESD79-4 CA AC input level, DDR4-2666 uses AC100 here (conservative)
 
 
+CK_RTERM = 36.0     # each clock leg ends in 36 ohm to the AC coupled common node
+
+
+def clock_section(data, drv):
+    """A clock is a fixed 1010 pattern, so it gets a steady state differential check
+    instead of the data eye (FB.clock_diff)."""
+    out = ["", "## Clock pairs (differential)", "",
+           "Each clock pair is driven as a steady square wave at f_CK (1.333 GHz for DDR4-2666,",
+           "1.6 GHz for DDR4-3200) with the N leg inverted, through the routed legs of P and N",
+           "(36 ohm each to the common node). The amplitude is the smallest |P - N| in the middle",
+           "of the high and the low half period at each DRAM; the share is the part of the half",
+           "period where |P - N| stays above 2 x AC (the DDR4 differential AC input level). Pass:",
+           "amplitude above 2 x AC and share at least 0.5.", "",
+           "| Pair | f_CK | min amplitude (mV) | at | min share above 2 x AC | verdict |",
+           "|---|---|---|---|---|---|"]
+    for k_ in range(4):
+        p, n = f"CK{k_}_P", f"CK{k_}_N"
+        if p not in data["nets"] or n not in data["nets"]:
+            continue
+        secs = []
+        for net in (p, n):
+            sd = data["nets"][net]
+            secs.append([sd[str(k)] for k in sorted(int(k) for k in sd)])
+        if any(x is None for sec in secs for x in sec):
+            out.append(f"| CK{k_} | | not fully routed | | | |")
+            continue
+        net = p
+        labels = data["order"][1:-1]
+        loads = None
+        kw = {"loads": loads} if loads else {}
+        fbp = FB.FlyBy(sections=secs[0], layers=LAYERS, r_term=CK_RTERM, **kw)
+        net = n
+        loads = None
+        kw = {"loads": loads} if loads else {}
+        fbn = FB.FlyBy(sections=secs[1], layers=LAYERS, r_term=CK_RTERM, **kw)
+        for rate in (1.333e9, 1.6e9):
+            thr = 2 * AC_MV[rate] / 1000
+            res = FB.clock_diff(fbp, fbn, drv, rate, thr)
+            amps = [a for a, _ in res]
+            k_min = int(np.argmin(amps))
+            share = min(fr for _, fr in res)
+            ok = min(amps) >= thr and share >= 0.5
+            out.append(f"| CK{k_} | {rate / 1e9:.3f} GHz | {min(amps) * 1000:.0f} | {labels[k_min]} | "
+                       f"{share:.2f} | {'pass' if ok else 'FAIL'} |")
+    return out
+
+
 def main():
     data = json.load(open(os.path.join(DOCS, "flyby-sections.json")))
     order = data["order"]
@@ -41,8 +88,8 @@ def main():
     rows = []
     worst = {}
     for net, secs in sorted(data["nets"].items()):
-        if net not in D.CA_TERMINATED and not net.startswith("CK0"):
-            continue    # RESET_N, ALERT_N: unterminated slow chains
+        if net not in D.CA_TERMINATED:
+            continue    # clocks below; RESET_N, ALERT_N: unterminated slow chains
         ks = sorted(int(k) for k in secs)
         if any(secs[str(k)] is None for k in ks):
             rows.append((net, None))
@@ -71,9 +118,9 @@ def main():
            "(500 ps, 1 dB at Nyquist), Gaussian edge 150 ps (20 to 80 %). Worst case (peak",
            "distortion) eye, no jitter, no crosstalk, no equalisation. 1.2 pF is the KiSI `ddr4_ca`",
            "profile value and sits above the CA input capacitance limit of the DRAM data sheet, so the",
-           "eyes are on the safe side. CK0_P and CK0_N run as single ended legs at the 0.10 mm",
-           "impedance (the router widens them to 0.175 mm outside the BGA fields). RESET_N and",
-           "ALERT_N follow the same chain but have no termination and are not part of this check.", "",
+           "eyes are on the safe side. The CK0 pair is checked as a differential clock (last",
+           "section). RESET_N and ALERT_N follow the same chain but have no termination and are",
+           "not part of this check.", "",
            "Pass criterion used here: eye height at least twice the JESD79-4 AC input level",
            "(2 x 100 mV at DDR4-2666, 2 x 90 mV at DDR4-3200) and eye width at that height",
            "of at least 0.5 UI. This is an engineering screen, not a JEDEC compliance test.", "",
@@ -95,6 +142,7 @@ def main():
         net, (rate, rin), h, widths = r
         if rate == 1.333e9 and not math.isfinite(rin):
             out.append(f"| {net} | " + " | ".join(f"{x * 1000:.0f}" for x in h) + f" | {min(widths):.2f} |")
+    out += clock_section(data, drv)
     with open(os.path.join(DOCS, "si-flyby.md"), "w") as f:
         f.write("\n".join(out) + "\n")
     print("\n".join(out[:20]))

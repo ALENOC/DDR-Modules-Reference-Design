@@ -186,6 +186,48 @@ def eyes(fb: FlyBy, drv: Driver, rate, n_isi=40):
     return res, spu
 
 
+def clock_diff(fb_p: FlyBy, fb_n: FlyBy, drv: Driver, f_ck, threshold, n_per=40):
+    """Steady state differential clock at each DRAM node.
+
+    A clock is a fixed 1010 pattern at twice its frequency, so a peak distortion
+    data eye is the wrong measure for it. Both legs are driven with the periodic
+    pattern (N inverted), the waveforms are built by superposing the one bit pulse
+    responses and the differential P - N is taken per node. Returns per DRAM node
+    (amplitude V, share of the half period with |P - N| >= threshold): the
+    amplitude is the smallest |P - N| at the centre of the high and the low half
+    period, the centre being where the differential peaks."""
+    rate = 2 * f_ck
+    t, pp, ui = pulse_responses(fb_p, drv, rate)
+    _, pn, _ = pulse_responses(fb_n, drv, rate)
+    dt = t[1] - t[0]
+    spu = int(round(ui / dt))
+    n = pp.shape[1]
+
+    def periodic(p, phase):
+        # bits 1 at even (phase 0) or odd (phase 1) UIs, steady state around the
+        # middle of the record
+        v = np.zeros(n)
+        for k in range(-n_per, n_per + 1):
+            if (k + phase) % 2 == 0:
+                v += np.roll(p, k * spu)
+        return v
+
+    out = []
+    for k in range(1, pp.shape[0] - 1):
+        vd = periodic(pp[k], 0) - periodic(pn[k], 1)
+        # one clock period in the steady state region: two UIs starting at the
+        # peak of the high half
+        i_pk = int(np.argmax(pp[k]))
+        seg = vd[i_pk - spu // 2: i_pk - spu // 2 + 2 * spu]
+        hi, lo = seg[:spu], seg[spu:]
+        c_hi = int(np.argmax(hi))
+        c_lo = int(np.argmin(lo))
+        amp = min(hi[c_hi], -lo[c_lo])
+        frac = 0.5 * (float(np.sum(hi >= threshold)) + float(np.sum(-lo >= threshold))) / spu
+        out.append((float(amp), frac))
+    return out
+
+
 def dc_levels(fb: FlyBy, drv: Driver):
     """Steady high and low voltage at each DRAM (resistive divider to VTT)."""
     rin = fb.r_in

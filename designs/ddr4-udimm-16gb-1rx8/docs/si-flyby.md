@@ -7,9 +7,9 @@ DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard tr
 (500 ps, 1 dB at Nyquist), Gaussian edge 150 ps (20 to 80 %). Worst case (peak
 distortion) eye, no jitter, no crosstalk, no equalisation. 1.2 pF is the KiSI `ddr4_ca`
 profile value and sits above the CA input capacitance limit of the DRAM data sheet, so the
-eyes are on the safe side. CK0_P and CK0_N run as single ended legs at the 0.10 mm
-impedance (the router widens them to 0.175 mm outside the BGA fields). RESET_N and
-ALERT_N follow the same chain but have no termination and are not part of this check.
+eyes are on the safe side. The CK0 pair is checked as a differential clock (last
+section). RESET_N and ALERT_N follow the same chain but have no termination and are
+not part of this check.
 
 Pass criterion used here: eye height at least twice the JESD79-4 AC input level
 (2 x 100 mV at DDR4-2666, 2 x 90 mV at DDR4-3200) and eye width at that height
@@ -17,40 +17,52 @@ of at least 0.5 UI. This is an engineering screen, not a JEDEC compliance test.
 
 | Rate | DRAM input model | worst eye height | worst net | min width at 2 x AC | verdict |
 |---|---|---|---|---|---|
-| 1.333 Gbit/s | 39 ohm + C (generic profile) | -65 mV | A11 | 0.00 UI | FAIL |
-| 1.333 Gbit/s | C only (DDR4 CA, no ODT) | 273 mV | BG0 | 0.58 UI | pass |
-| 1.600 Gbit/s | 39 ohm + C (generic profile) | -72 mV | A11 | 0.00 UI | FAIL |
-| 1.600 Gbit/s | C only (DDR4 CA, no ODT) | 276 mV | BG0 | 0.44 UI | FAIL |
+| 1.333 Gbit/s | 39 ohm + C (generic profile) | -62 mV | A8 | 0.00 UI | FAIL |
+| 1.333 Gbit/s | C only (DDR4 CA, no ODT) | 259 mV | A10 | 0.52 UI | pass |
+| 1.600 Gbit/s | 39 ohm + C (generic profile) | -69 mV | A8 | 0.00 UI | FAIL |
+| 1.600 Gbit/s | C only (DDR4 CA, no ODT) | 235 mV | A10 | 0.46 UI | FAIL |
 
 ## Per net (DDR4-2666, C only input model)
 
 | Net | U1 | U2 | U3 | U4 | U6 | U7 | U8 | U9 | min width UI |
 |---|---|---|---|---|---|---|---|---|---|
-| A0 | 399 | 419 | 522 | 540 | 471 | 496 | 441 | 454 | 0.72 |
-| A1 | not fully routed | | | | | | | | |
-| A10 | not fully routed | | | | | | | | |
-| A11 | 432 | 454 | 502 | 550 | 474 | 492 | 466 | 480 | 0.68 |
+| A0 | 421 | 376 | 524 | 549 | 446 | 448 | 455 | 454 | 0.70 |
+| A1 | 441 | 420 | 550 | 534 | 472 | 475 | 455 | 479 | 0.72 |
+| A10 | 259 | 439 | 476 | 507 | 409 | 404 | 375 | 367 | 0.58 |
+| A11 | 407 | 444 | 555 | 541 | 437 | 449 | 472 | 475 | 0.72 |
 | A12 | not fully routed | | | | | | | | |
-| A13 | 427 | 370 | 517 | 501 | 450 | 465 | 491 | 514 | 0.65 |
-| A14_WE_N | 290 | 504 | 534 | 521 | 392 | 408 | 430 | 433 | 0.68 |
-| A15_CAS_N | 327 | 506 | 550 | 549 | 416 | 444 | 458 | 474 | 0.68 |
-| A16_RAS_N | 326 | 393 | 524 | 561 | 384 | 407 | 447 | 483 | 0.68 |
-| A2 | 401 | 373 | 534 | 526 | 438 | 420 | 410 | 403 | 0.62 |
-| A3 | not fully routed | | | | | | | | |
+| A13 | 409 | 358 | 529 | 520 | 415 | 433 | 465 | 462 | 0.70 |
+| A14_WE_N | not fully routed | | | | | | | | |
+| A15_CAS_N | 364 | 509 | 552 | 534 | 439 | 430 | 461 | 489 | 0.68 |
+| A16_RAS_N | 329 | 433 | 548 | 547 | 529 | 430 | 499 | 492 | 0.63 |
+| A2 | not fully routed | | | | | | | | |
+| A3 | 284 | 507 | 558 | 551 | 395 | 427 | 420 | 412 | 0.70 |
 | A4 | not fully routed | | | | | | | | |
-| A5 | 531 | 396 | 542 | 549 | 494 | 482 | 451 | 505 | 0.65 |
-| A6 | 312 | 342 | 537 | 560 | 470 | 425 | 455 | 422 | 0.68 |
-| A7 | not fully routed | | | | | | | | |
-| A8 | not fully routed | | | | | | | | |
-| A9 | 463 | 330 | 522 | 527 | 391 | 418 | 466 | 473 | 0.58 |
-| ACT_N | not fully routed | | | | | | | | |
+| A5 | not fully routed | | | | | | | | |
+| A6 | not fully routed | | | | | | | | |
+| A7 | 353 | 447 | 535 | 531 | 404 | 436 | 449 | 477 | 0.65 |
+| A8 | 498 | 387 | 466 | 508 | 421 | 408 | 387 | 442 | 0.68 |
+| A9 | 490 | 406 | 520 | 552 | 495 | 480 | 463 | 458 | 0.70 |
+| ACT_N | 282 | 502 | 561 | 554 | 426 | 399 | 412 | 419 | 0.67 |
 | BA0 | not fully routed | | | | | | | | |
-| BA1 | not fully routed | | | | | | | | |
-| BG0 | 273 | 396 | 537 | 566 | 387 | 407 | 422 | 410 | 0.67 |
-| BG1 | 293 | 510 | 544 | 551 | 410 | 415 | 460 | 431 | 0.62 |
-| CK0_N | 379 | 421 | 529 | 523 | 418 | 425 | 471 | 496 | 0.60 |
-| CK0_P | 308 | 499 | 527 | 530 | 395 | 401 | 414 | 413 | 0.68 |
-| CKE0 | 478 | 442 | 539 | 534 | 426 | 392 | 416 | 421 | 0.67 |
-| CS0_N | 302 | 496 | 536 | 528 | 391 | 418 | 433 | 436 | 0.67 |
-| ODT0 | 289 | 471 | 532 | 540 | 408 | 412 | 407 | 435 | 0.67 |
-| PAR | not fully routed | | | | | | | | |
+| BA1 | 474 | 404 | 519 | 526 | 409 | 423 | 455 | 496 | 0.52 |
+| BG0 | 301 | 472 | 523 | 536 | 400 | 398 | 407 | 403 | 0.68 |
+| BG1 | 345 | 318 | 532 | 559 | 410 | 415 | 439 | 472 | 0.68 |
+| CKE0 | 344 | 519 | 560 | 564 | 416 | 440 | 444 | 428 | 0.68 |
+| CS0_N | 319 | 498 | 553 | 530 | 411 | 412 | 428 | 456 | 0.65 |
+| ODT0 | 296 | 460 | 518 | 529 | 405 | 405 | 408 | 425 | 0.67 |
+| PAR | 301 | 459 | 526 | 550 | 386 | 410 | 419 | 463 | 0.70 |
+
+## Clock pairs (differential)
+
+Each clock pair is driven as a steady square wave at f_CK (1.333 GHz for DDR4-2666,
+1.6 GHz for DDR4-3200) with the N leg inverted, through the routed legs of P and N
+(36 ohm each to the common node). The amplitude is the smallest |P - N| in the middle
+of the high and the low half period at each DRAM; the share is the part of the half
+period where |P - N| stays above 2 x AC (the DDR4 differential AC input level). Pass:
+amplitude above 2 x AC and share at least 0.5.
+
+| Pair | f_CK | min amplitude (mV) | at | min share above 2 x AC | verdict |
+|---|---|---|---|---|---|
+| CK0 | 1.333 GHz | 367 | U3 | 0.63 | pass |
+| CK0 | 1.600 GHz | 320 | U8 | 0.60 | pass |

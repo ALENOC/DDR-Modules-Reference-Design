@@ -220,6 +220,7 @@ def build():
         s.place(p, 40 + 40 * col, 60 + 50 * row)
     s.text("Fly-by CA bus: U1 > U2 > U3 > U4 > U6 > U7 > U8 > U9 > 39 ohm to VTT.", 40, 260)
     s.text("CK0 pair: 2x 36 ohm to a common node, 100 nF to VDD, after U9.", 40, 270)
+    s.text("CK1 pair (driven by the host, unused here): 75 ohm across the pair at J1.218/219.", 40, 275)
 
     # SPD and bulk
     s = sheets["spd_power"]

@@ -25,7 +25,7 @@ CLASSES = [
 PATTERNS = [
     ("DDR_DATA", "DQ?"), ("DDR_DATA", "DQ??"), ("DDR_DATA", "DM?_N"),
     ("DDR_STROBE", "DQS*"),
-    ("DDR_CLK", "CK0_*"),
+    ("DDR_CLK", "CK0_*"), ("DDR_CLK", "CK1_*"),
     ("PWR_AUX", "VPP"), ("PWR_AUX", "VTT"), ("PWR_AUX", "VREFCA"), ("PWR_AUX", "VDDSPD"),
     ("PWR_AUX", "CK_TERM"),
     ("PWR_PLANE", "GND"), ("PWR_PLANE", "VDD"),

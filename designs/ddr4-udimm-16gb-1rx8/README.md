@@ -6,15 +6,18 @@ This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8S
 
 ## Status (rev 0.1)
 
-- Schematic: ERC clean. Board: generated placement, fan-out and routing with the negotiated
-  grid router in `scripts/route.py`; 11 fly-by segments and one strobe leg (listed in
-  [routing-log.txt](docs/routing-log.txt)) are still open and need manual routing before
-  fabrication. Routed tracks also split the VTT strip on F.Cu, which leaves two VTT
-  connections open in [drc.rpt](docs/drc.rpt); the router now keeps that strip clear for the
-  next run. DRC otherwise reports only dangling fan-out vias.
-- Signal integrity ([report](docs/si-report.md)): DQ and DQS eyes above 0.8 UI in KiSI, DQS
-  pairs at 86 to 95 ohm differential, crosstalk below 0.6 %; the fly-by command/address
-  model passes the DDR4-2666 screen with capacitive DRAM inputs
+- Schematic: ERC clean. The unused CK1 pair is terminated with 75 ohm across J1.218/219
+  (R37), as on single rank reference modules.
+- Board: generated placement, fan-out and routing with the negotiated grid router in
+  `scripts/route.py`. Every byte lane and the VTT strip are complete; 7 command/address
+  fly-by segments and one VPP link (listed in [routing-log.txt](docs/routing-log.txt)) are
+  still open and need manual routing before fabrication. [DRC](docs/drc.rpt) otherwise
+  reports only dangling fan-out vias.
+- Signal integrity ([report](docs/si-report.md)): DQ eyes above 0.84 UI in KiSI, crosstalk
+  below 0.7 %. DQS pairs measure 85 to 89 ohm differential except DQS0 (112 ohm and 35 ps
+  intra pair skew where its legs separate). The fly-by command/address model with
+  capacitive DRAM inputs passes the DDR4-2666 screen with little margin (A10 at 0.52 UI)
+  and misses DDR4-3200 (0.46 UI); CK0 passes the differential clock check at both rates
   ([fly-by eyes](docs/si-flyby.md)). Length matching has not been done yet.
 
 ## Open or regenerate

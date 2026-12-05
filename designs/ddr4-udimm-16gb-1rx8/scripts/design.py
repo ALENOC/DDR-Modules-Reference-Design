@@ -74,7 +74,7 @@ def edge_net(pin_name):
     simple = {"VSS": "GND", "VDD": "VDD", "VPP": "VPP", "VTT": "VTT", "VREFCA": "VREFCA",
               "VDDSPD": "VDDSPD", "RESET_n": "RESET_N", "CKE0": "CKE0", "ACT_n": "ACT_N",
               "BG0": "BG0", "BG1": "BG1", "BA0": "BA0", "BA1": "BA1", "CK0_t": "CK0_P",
-              "CK0_c": "CK0_N", "CS0_n": "CS0_N", "ODT0": "ODT0", "PARITY": "PAR",
+              "CK0_c": "CK0_N", "CK1_t": "CK1_P", "CK1_c": "CK1_N", "CS0_n": "CS0_N", "ODT0": "ODT0", "PARITY": "PAR",
               "ALERT_n": "ALERT_N", "A10/AP": "A10", "A12/BC_n": "A12",
               "WE_n/A14": "A14_WE_N", "CAS_n/A15": "A15_CAS_N", "RAS_n/A16": "A16_RAS_N",
               "SA0": "SA0", "SA1": "SA1", "SA2": "SA2", "SCL": "SCL", "SDA": "SDA"}
@@ -88,7 +88,7 @@ def edge_net(pin_name):
         return n.split("_")[0] + "_N"
     if n.startswith("A") and n[1:].isdigit():
         return n
-    return None  # NC, ECC byte, rank 1 controls, CK1, EVENT_n
+    return None  # NC, ECC byte, rank 1 controls, EVENT_n
 
 
 # CA nets terminated to VTT at the end of the fly-by chain
@@ -211,6 +211,9 @@ def build_parts():
         C("10u", "VDD", "GND", "spd_power", fp=FP_C0603, note="VDD bulk")
     C("10u", "VPP", "GND", "spd_power", fp=FP_C0603, note="VPP bulk")
     C("100n", "VDDSPD", "GND", "spd_power", note="SPD")
+    # the host drives CK1 to every slot; a single rank card terminates it across
+    # the pair at the contacts (as in the Micron raw card A modules)
+    R("75 1%", "CK1_P", "CK1_N", "termination", note="CK1 term")
     return parts
 
 

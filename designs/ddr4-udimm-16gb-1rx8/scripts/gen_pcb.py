@@ -297,6 +297,11 @@ def place(bd):
         bd.footprint(p, x, y, rot=0, back=True)
     vpp_bulk = [p for p in D.PARTS if p.note == "VPP bulk"][0]
     bd.footprint(vpp_bulk, 126.0, 26.9, rot=0, back=True)
+    # CK1 termination on the back, right above contacts 218/219, clear of the
+    # band where the contact exits and plane stubs live
+    ck1 = [p for p in D.PARTS if p.note == "CK1 term"][0]
+    xm = (D.EDGE.contact_x(218) + D.EDGE.contact_x(219)) / 2
+    bd.footprint(ck1, xm, D.CONTACT_TOP_Y - 3.0, rot=0, back=True)
     spd_c = [p for p in D.PARTS if p.note == "SPD"][0]
     bd.footprint(spd_c, 125.4, 22.2, rot=90, back=True)
 

@@ -216,8 +216,11 @@ class Negotiator:
                 if i0 <= i <= i1 and j0 <= j <= j1:
                     pall[j - j0, i - i0] = True
             for (l2, i, j) in (partner.path[0], partner.path[-1]):
-                if i0 <= i <= i1 and j0 <= j <= j1:
-                    pv[j - j0, i - i0] = True      # pads and fan-out vias at its ends
+                # fan-out vias at its ends (copper of the net on every layer);
+                # a contact or other pad end is not a drill
+                if i0 <= i <= i1 and j0 <= j <= j1 and all(
+                        g.cu[m][j, i] == partner.net for m in range(nl)):
+                    pv[j - j0, i - i0] = True
             pair_block = dilate(pv, OFF_VT_W)
             via_ok &= ~dilate(pall, OFF_VT_W) & ~dilate(pv, OFF_VV)
         for li in range(nl):
