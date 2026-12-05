@@ -9,9 +9,10 @@ This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8S
 - Schematic: ERC clean. The unused CK1 pair is terminated with 75 ohm across J1.218/219
   (R37), as on single rank reference modules.
 - Board: generated placement, fan-out and routing with the negotiated grid router in
-  `scripts/route.py`. Every byte lane and the VTT strip are complete; 7 command/address
-  fly-by segments and one VPP link (listed in [routing-log.txt](docs/routing-log.txt)) are
-  still open and need manual routing before fabrication. [DRC](docs/drc.rpt) otherwise
+  `scripts/route.py` (seed 11, 110 negotiation passes: the `build.sh` defaults). Every
+  byte lane and the VTT strip are complete; 7 command/address fly-by segments and one VPP
+  link (listed in [routing-log.txt](docs/routing-log.txt)) are still open and need manual
+  routing before fabrication. [DRC](docs/drc.rpt) otherwise
   reports only dangling fan-out vias.
 - Signal integrity ([report](docs/si-report.md)): DQ eyes above 0.84 UI in KiSI, crosstalk
   below 0.7 %. DQS pairs measure 85 to 89 ohm differential except DQS0 (112 ohm and 35 ps

@@ -14,7 +14,7 @@ python3 "$REPO/common/tools/ddrgen/bga_footprint.py"
 python3 "$REPO/common/tools/tests/test_spd_ddr4.py"
 python3 gen_schematic.py
 python3 gen_pcb.py
-PF_FIELD="${PF_FIELD:-2.5}" PF_ITER="${PF_ITER:-80}" PF_SEED="${PF_SEED:-7}" python3 -u route.py
+PF_FIELD="${PF_FIELD:-2.5}" PF_ITER="${PF_ITER:-100}" PF_SEED="${PF_SEED:-23}" python3 -u route.py
 python3 gen_spd.py
 python3 report.py > /dev/null
 python3 si_flyby.py > /dev/null
