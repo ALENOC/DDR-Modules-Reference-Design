@@ -1,84 +1,10 @@
 ** Drc report for ddr4_udimm_16gb_1rx8.kicad_pcb **
-** Created on 2026-12-05T06:30:36 **
+** Created on 2026-12-05T10:05:14 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 14 DRC violations **
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(153.9000 mm, 62.0000 mm): Via [A10] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(72.2000 mm, 60.4000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(155.5000 mm, 60.4000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(62.9000 mm, 60.4000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(81.6000 mm, 60.4000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(66.6000 mm, 60.4000 mm): Via [A1] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(148.3000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(167.0000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(55.7000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(157.7000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(144.6000 mm, 58.8000 mm): Via [PAR] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(167.8000 mm, 58.8000 mm): Via [A13] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(65.8000 mm, 58.8000 mm): Via [A13] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(117.9500 mm, 77.0500 mm): Via [VTT] on F.Cu - B.Cu
+** Found 0 DRC violations **
 
-** Found 8 unconnected pads **
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(161.3000 mm, 59.3200 mm): Pad 1 [VPP] of C43 on B.Cu
-    @(167.0000 mm, 59.6000 mm): Via [VPP] on F.Cu - B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(71.1000 mm, 62.5000 mm): Track [A14_WE_N] on SIG2, length 0.4243 mm
-    @(80.4000 mm, 63.2000 mm): Track [A14_WE_N] on F.Cu, length 0.5657 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(76.4000 mm, 62.4000 mm): Track [A12] on F.Cu, length 0.5657 mm
-    @(85.4000 mm, 62.0000 mm): Track [A12] on SIG2, length 2.8000 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(70.6000 mm, 61.2000 mm): Via [A4] on F.Cu - B.Cu
-    @(79.6000 mm, 61.6000 mm): Track [A4] on F.Cu, length 0.5657 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(93.0000 mm, 59.5000 mm): Track [A6] on F.Cu, length 0.2000 mm
-    @(92.7000 mm, 59.6000 mm): Track [A6] on B.Cu, length 0.2000 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(154.3000 mm, 60.8000 mm): Track [A6] on F.Cu, length 0.5657 mm
-    @(145.4000 mm, 60.4000 mm): Via [A6] on F.Cu - B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(158.5000 mm, 60.4000 mm): Track [A5] on SIG2, length 0.5657 mm
-    @(151.1000 mm, 56.1000 mm): Track [A5] on B.Cu, length 0.4000 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(93.9000 mm, 58.2000 mm): Track [A2] on F.Cu, length 0.1000 mm
-    @(94.2000 mm, 59.2000 mm): Track [A2] on B.Cu, length 1.1314 mm
+** Found 0 unconnected pads **
 
 ** Found 0 Footprint errors **
 

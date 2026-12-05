@@ -15,8 +15,26 @@ python3 "$REPO/common/tools/tests/test_spd_ddr4.py"
 python3 gen_schematic.py
 python3 gen_pcb.py
 PF_FIELD="${PF_FIELD:-2.5}" PF_ITER="${PF_ITER:-110}" PF_SEED="${PF_SEED:-11}" python3 -u route.py
+PCB="$HW/$PRJ.kicad_pcb"
+if [[ "${PF_FIELD:-2.5}" == 2.5 && "${PF_ITER:-110}" == 110 && "${PF_SEED:-11}" == 11 ]]; then
+  python3 replay_routes.py "$PCB" "$PCB"
+  ROUTE_DRC=$(mktemp)
+  trap 'rm -f "$ROUTE_DRC"' EXIT
+  kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all \
+    --format json -o "$ROUTE_DRC" "$PCB"
+  python3 clean_tracks.py "$PCB" "$PCB" --unused-vias "$ROUTE_DRC"
+else
+  echo "Custom router parameters selected; skipping the reference route repair."
+  python3 clean_tracks.py "$PCB" "$PCB"
+fi
+python3 remove_silkscreen.py "$PCB" "$PCB"
+kicad-cli sch erc --severity-all -o ../docs/erc.rpt "$HW/$PRJ.kicad_sch"
+kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all -o ../docs/drc.rpt "$PCB"
+grep -E "^\*\* Found|^\[" ../docs/drc.rpt | sed 's/:.*//' | sort | uniq -c
+
 python3 gen_spd.py
 python3 report.py > /dev/null
+python3 flyby_sections.py
 python3 si_flyby.py > /dev/null
 if [[ -f "${KISI:-$HOME/.local/opt/kisi-release/kisi.mjs}" ]]; then
   python3 si_report.py > /dev/null
@@ -24,14 +42,11 @@ else
   echo "KiSI not found: skipping si_report.py (set KISI=/path/to/kisi.mjs)"
 fi
 
-kicad-cli sch erc --severity-all -o ../docs/erc.rpt "$HW/$PRJ.kicad_sch"
-kicad-cli pcb drc --schematic-parity --severity-all -o ../docs/drc.rpt "$HW/$PRJ.kicad_pcb"
-grep -E "^\*\* Found|^\[" ../docs/drc.rpt | sed 's/:.*//' | sort | uniq -c
 
 if [[ "${1:-}" == "fab" ]]; then
   FAB=../fab
   rm -rf "$FAB/gerbers"; mkdir -p "$FAB/gerbers"
-  kicad-cli pcb export gerbers --layers "F.Cu,In1.Cu,In2.Cu,In3.Cu,In4.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts" \
+  kicad-cli pcb export gerbers --layers "F.Cu,In1.Cu,In2.Cu,In3.Cu,In4.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,Edge.Cuts" \
     --subtract-soldermask -o "$FAB/gerbers/" "$HW/$PRJ.kicad_pcb"
   kicad-cli pcb export drill --format excellon --excellon-separate-th -o "$FAB/gerbers/" "$HW/$PRJ.kicad_pcb"
   kicad-cli pcb export pos --side both --smd-only --format csv --units mm -o "$FAB/$PRJ-pos.csv" "$HW/$PRJ.kicad_pcb"

@@ -22,9 +22,9 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
 | DDR_DATA | 72 | 9 / 63 / 0 | 42 to 58 | 0.84 to 0.90 | 10.3 to 25.8 | - |
-| DDR_STROBE | 8 | 6 / 2 / 0 | 85 to 112 | 0.87 to 0.88 | 12.2 to 17.7 | 11.3 to 35.4 |
-| DDR_CMD | 27 | 0 / 1 / 26 | 57 to 64 | 0.00 to 0.47 | 5.7 to 9.9 | - |
-| DDR_CLK | 1 | 0 / 0 / 1 | 103 to 103 | 0.00 to 0.00 | 8.4 to 8.4 | - |
+| DDR_STROBE | 8 | 6 / 2 / 0 | 85 to 112 | 0.87 to 0.88 | 12.2 to 17.7 | 11.3 to 35.5 |
+| DDR_CMD | 27 | 0 / 0 / 27 | 57 to 63 | 0.00 to 0.33 | 5.2 to 9.2 | - |
+| DDR_CLK | 1 | 0 / 0 / 1 | 103 to 103 | 0.00 to 0.00 | 8.5 to 8.5 | - |
 
 ## How to read the command/address rows
 
@@ -40,15 +40,15 @@ gives the eyes with capacitive inputs, which is the case that applies here.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| A3 | BG0 | 0.43 | 0.66 |
-| A13 | PAR | 0.40 | 0.51 |
-| PAR | A13 | 0.32 | 0.50 |
-| A0 | A10 | 0.49 | 0.47 |
-| A6 | A8 | 0.32 | 0.48 |
-| A2 | A7 | 0.45 | 0.41 |
-| A7 | A2 | 0.39 | 0.44 |
-| A10 | A0 | 0.36 | 0.43 |
-| A8 | A6 | 0.24 | 0.42 |
-| A1 | A3 | 0.37 | 0.42 |
-| A11 | A8 | 0.42 | 0.24 |
-| A9 | ALERT_N | 0.39 | 0.23 |
+| A3 | A1 | 0.38 | 0.63 |
+| A6 | A8 | 0.40 | 0.55 |
+| A13 | PAR | 0.39 | 0.52 |
+| PAR | A13 | 0.29 | 0.50 |
+| A0 | A10 | 0.48 | 0.48 |
+| A2 | A7 | 0.46 | 0.44 |
+| A12 | A14_WE_N | 0.45 | 0.29 |
+| A7 | A2 | 0.38 | 0.44 |
+| A10 | A0 | 0.34 | 0.44 |
+| A8 | A6 | 0.25 | 0.43 |
+| A1 | A3 | 0.36 | 0.42 |
+| A4 | A12 | 0.41 | 0.18 |
