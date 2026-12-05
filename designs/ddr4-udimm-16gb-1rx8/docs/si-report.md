@@ -22,7 +22,7 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
 | DDR_DATA | 72 | 10 / 62 / 0 | 41 to 59 | 0.82 to 0.91 | 9.0 to 32.0 | - |
-| DDR_STROBE | 8 | 4 / 4 / 0 | 85 to 91 | 0.87 to 0.87 | 17.2 to 17.7 | 11.9 to 17.1 |
+| DDR_STROBE | 8 | 6 / 2 / 0 | 86 to 93 | 0.88 to 0.88 | 15.9 to 17.2 | 0.1 to 1.5 |
 | DDR_CMD | 27 | 0 / 0 / 27 | 50 to 58 | 0.00 to 0.00 | 5.9 to 12.4 | - |
 | DDR_CLK | 1 | 0 / 0 / 1 | 101 to 101 | 0.00 to 0.00 | 9.7 to 9.7 | - |
 

@@ -19,3 +19,4 @@ terminations: failed none
 contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 4.6 ps
 VREFCA tree: failed none
 VPP tree: failed none
+DQS leg skew compensation (dqs_skew.py): failed none

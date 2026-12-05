@@ -22,9 +22,9 @@ This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8S
   DDR4-3200 (284 mV, 0.64 UI) with capacitive DRAM inputs; the CK0 pair passes at both rates.
   With loading, the largest CA to CK0 arrival skew is +31 ps (CKE0 at U9, 225 ps margin).
   KiSI has no red data or strobe lanes; its command/address and clock rows assume a 39 ohm
-  receiver at every DRAM and do not apply to DDR4 command/address. Open: 12 to 17 ps of skew
-  between the DQS legs in the KiSI 4-port check. See [fly-by eyes](docs/si-flyby.md) and the
-  [signal integrity report](docs/si-report.md).
+  receiver at every DRAM and do not apply to DDR4 command/address. The two legs of every DQS pair
+  are matched (0.1 to 1.5 ps in the KiSI lane check, down from 12 to 17 ps). See [fly-by eyes](docs/si-flyby.md)
+  and the [signal integrity report](docs/si-report.md).
 
 ## Open or regenerate
 

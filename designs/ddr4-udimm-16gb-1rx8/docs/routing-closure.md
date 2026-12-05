@@ -1,6 +1,6 @@
 # Routing closure
 
-`scripts/build.sh` routes the board in four steps:
+`scripts/build.sh` routes the board in five steps:
 
 1. `route.py` routes the data lanes, the local nets, the supplies and a first
    command/address pass. Its [routing log](routing-log.txt) lists the command/address
@@ -13,7 +13,8 @@
 3. `ca_bus.py` removes all command/address, VPP and VREFCA copper and builds the bus again
    around the cell, then the VPP and VREFCA trees. Its outcome is appended to the routing
    log.
-4. `clean_tracks.py` merges collinear segments, shortens small jogs, cuts square corners
+4. `dqs_skew.py` matches the delay of the two legs of every DQS pair (below).
+5. `clean_tracks.py` merges collinear segments, shortens small jogs, cuts square corners
    and removes the vias that KiCad reports as dangling. `remove_silkscreen.py` empties both
    silkscreen layers.
 
@@ -54,6 +55,19 @@ an inner layer.
 | VPP | 246 | 40 | F.Cu 102, B.Cu 118, In2 9, In4 14, In5 3 |
 | VREFCA | 144 | 15 | F.Cu 19, B.Cu 115, In4 10 |
 
+## DQS pairs
+
+On every DRAM the DQS_P ball sits above the DQS_N ball, while at the contacts DQS_P lies
+right of DQS_N, so the legs cross between the package and the coupled run. The channel on
+the other side of the DQS_N via carries a DQ escape, so the router takes DQS_P over DQS_N on
+In4.Cu for 2.0 to 3.5 mm, with one via more. That made DQS_P 12 to 17 ps slower than DQS_N
+in the KiSI lane check. `dqs_skew.py` lengthens DQS_N on B.Cu with one or two one-sided
+bumps (45 degree bends) at the DRAM end of the coupled run, away from DQS_P, by 2.0 to
+2.7 mm. The target comes from the layer lengths, the delay per mm of each layer and the
+extra via, plus a per-pair correction measured with KiSI (`dqs_skew.py --kisi`, kept in
+`scripts/dqs-tune.json`). `kisi net` now reads at most 0.04 ps between the legs of any
+pair; the KiSI lane check, which adds the connector model, reads 0.1 to 1.5 ps.
+
 ## Cleanup and checks
 
 Track cleanup consolidated 169 segments, shortened 12 paths and cut 7 square corners into
@@ -84,7 +98,7 @@ KiSI screening with its linear DDR4 profiles:
 | Class | Green | Yellow | Red |
 |---|---:|---:|---:|
 | Data | 10 | 62 | 0 |
-| DQS | 4 | 4 | 0 |
+| DQS | 6 | 2 | 0 |
 | Command/address | 0 | 0 | 27 |
 | Clock | 0 | 0 | 1 |
 
@@ -92,6 +106,5 @@ The command/address and clock rows are red because KiSI's `ddr4_ca` profile puts
 receiver at every DRAM, which DDR4 does not have on command/address; see
 [si-report.md](si-report.md). The worst crosstalk in the KiSI scan is 0.18 % NEXT.
 
-Open points: the DQS pairs show 12 to 17 ps of skew between the legs in the KiSI 4-port
-check, and the loaded CA to CK0 skew could be trimmed per layer. A clean DRC and these
+Open point: the loaded CA to CK0 skew could be trimmed per layer. A clean DRC and these
 screens do not characterize operation at 2666 or 3200 MT/s.

@@ -22,6 +22,9 @@ PCB="$HW/$PRJ.kicad_pcb"
 # the default router parameters.
 python3 -u ca_cell.py "$PCB" ca-cell.json
 python3 -u ca_bus.py "$PCB" "$PCB"
+# DQS legs: bumps on the faster leg of each pair (per-pair KiSI trim in
+# dqs-tune.json; `dqs_skew.py --kisi` measures it again)
+python3 -u dqs_skew.py "$PCB" "$PCB"
 ROUTE_DRC=$(mktemp)
 trap 'rm -f "$ROUTE_DRC"' EXIT
 kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all \
