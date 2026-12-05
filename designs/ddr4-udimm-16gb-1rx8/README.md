@@ -14,13 +14,15 @@ This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8S
   front or back silkscreen. See [routing closure](docs/routing-closure.md) and
   [DRC](docs/drc.rpt).
 - Command/address bus: rebuilt as a matched fly-by. Every hop between neighbouring DRAMs is
-  the same copper on one stripline layer per net, the hops are within 0.31 mm of the clock
-  hop, and the contact to U1 lead-ins are tuned to at most 4.6 ps of skew to CK0 at every
-  DRAM (board geometry). All 30 fly-by nets are clean chains with no stubs. VPP and VREFCA
-  are trees routed around the bus.
-- Signal integrity: the fly-by model passes at DDR4-2666 (narrowest eye 293 mV, 0.67 UI) and
-  DDR4-3200 (284 mV, 0.64 UI) with capacitive DRAM inputs; the CK0 pair passes at both rates.
-  With loading, the largest CA to CK0 arrival skew is +31 ps (CKE0 at U9, 225 ps margin).
+  the same copper on one stripline layer per net. Hops are matched in loaded delay: the
+  clock hop on In2 is 11.29 mm, the In4 and In5 hops are 0.968 of it because those
+  striplines have a higher impedance. The contact to U1 lead-ins centre the CA to CK0 skew
+  with the DRAM loading over U1 to U9. All 30 fly-by nets are clean chains with no stubs.
+  VPP and VREFCA are trees routed around the bus.
+- Signal integrity: the fly-by model passes at DDR4-2666 (narrowest eye 303 mV, 0.67 UI) and
+  DDR4-3200 (288 mV, 0.62 UI) with capacitive DRAM inputs; the CK0 pair passes at both rates.
+  With loading, the largest CA to CK0 arrival skew is +9 ps (BG0 at U9, 254 ps margin, the
+  smallest margin of any net is 247 ps); the lead-ins are tuned against the same model.
   KiSI has no red data or strobe lanes; its command/address and clock rows assume a 39 ohm
   receiver at every DRAM and do not apply to DDR4 command/address. The two legs of every DQS pair
   are matched (0.1 to 1.5 ps in the KiSI lane check, down from 12 to 17 ps). See [fly-by eyes](docs/si-flyby.md)

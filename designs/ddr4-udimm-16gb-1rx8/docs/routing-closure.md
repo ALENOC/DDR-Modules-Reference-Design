@@ -24,15 +24,22 @@
   stripline layer from U1 to U9 (In2.Cu: 11 nets including the CK0 pair, In4.Cu: 9,
   In5.Cu: 10), so the only vias on a chain are the DRAM fan-out vias and equal length
   means equal delay on one layer. Between layers the delay per mm differs slightly
-  (6.95 ps/mm on In2, 7.0 on In4 and In5), and more so with the DRAM loading (below).
-- Hop lengths are within 0.31 mm of the clock hop (11.1 mm). The CK0 legs match to
-  0.02 mm.
+  (6.95 ps/mm on In2, 7.0 on In4 and In5), and more so with the DRAM loading: a loaded
+  hop takes about sqrt(L (C + C_DRAM)), and In4 and In5 (53 ohm) have more inductance
+  per mm than In2 (49 ohm).
+- Hops are matched in loaded delay, not in length. The clock hop on In2 is 11.29 mm (the
+  CK0 legs match to 0.014 mm); the In4 and In5 hops target 0.968 of it, 10.93 mm. Every
+  hop is within 0.14 mm of the target of its layer.
 - U4 to U6 are parallel copies of one path per layer, of equal length.
 - U9 leaves on the layer of the hop to the 39 ohm VTT terminations; CK0 ends on its
   36 ohm pair.
-- The lead-ins from the contacts to U1 carry the delay tuning: `ca_bus.py` measures the
-  delay of every section on the board and retunes until the skew to CK0 from the board
-  geometry is at most 4.6 ps at every DRAM (two passes on the current board).
+- The lead-ins from the contacts to U1 carry the delay tuning. `ca_bus.py` measures the
+  delay of every section on the board and retunes until each net meets its target (the
+  clock lead-in plus the offset that centres its hop residue over the eight DRAMs). It then
+  runs the fly-by model of `si_flyby.py` on the measured sections and moves every target by
+  what centres the loaded CA to CK0 skew of its net over U1 to U9, and retunes once more
+  (three passes on the current board). The skew from the board geometry alone is now up to
+  24 ps at a DRAM, by design: it is what offsets the loading.
 - Routing is octilinear: 45 degree bends only, at least 0.3 mm of straight track between
   two bends.
 
@@ -52,8 +59,8 @@ an inner layer.
 
 | Net | Length (mm) | Vias | Layers |
 | --- | ---: | ---: | --- |
-| VPP | 246 | 40 | F.Cu 102, B.Cu 118, In2 9, In4 14, In5 3 |
-| VREFCA | 144 | 15 | F.Cu 19, B.Cu 115, In4 10 |
+| VPP | 279 | 37 | F.Cu 111, B.Cu 132, In2 13, In4 2, In5 21 |
+| VREFCA | 144 | 15 | F.Cu 19, B.Cu 115, In2 2, In5 9 |
 
 ## DQS pairs
 
@@ -65,8 +72,8 @@ in the KiSI lane check. `dqs_skew.py` lengthens DQS_N on B.Cu with one or two on
 bumps (45 degree bends) at the DRAM end of the coupled run, away from DQS_P, by 2.0 to
 2.7 mm. The target comes from the layer lengths, the delay per mm of each layer and the
 extra via, plus a per-pair correction measured with KiSI (`dqs_skew.py --kisi`, kept in
-`scripts/dqs-tune.json`). `kisi net` now reads at most 0.04 ps between the legs of any
-pair; the KiSI lane check, which adds the connector model, reads 0.1 to 1.5 ps.
+`scripts/dqs-tune.json`). `kisi net` reads at most 0.14 ps between the legs of any pair on
+the current board; the KiSI lane check, which adds the connector model, reads 0.1 to 1.5 ps.
 
 ## Cleanup and checks
 
@@ -85,13 +92,15 @@ Fly-by eyes ([si-flyby.md](si-flyby.md), DDR4 command/address inputs are capacit
 
 | Rate | Narrowest eye height | Narrowest eye width | CK0 pair |
 | --- | ---: | ---: | --- |
-| DDR4-2666 | 293 mV (A14_WE_N) | 0.67 UI | 390 mV, pass |
-| DDR4-3200 | 284 mV (A0) | 0.64 UI | 333 mV, pass |
+| DDR4-2666 | 303 mV (A14_WE_N) | 0.67 UI | 389 mV, pass |
+| DDR4-3200 | 288 mV (A8) | 0.62 UI | 332 mV, pass |
 
-With the DRAM loading included, the largest CA to CK0 arrival skew is +31 ps (CKE0 at U9),
-which leaves 225 ps of margin to the edge of the CA eye. The skew grows along the chain on
-In4 and In5 against the clock on In2: the loaded delay per hop differs slightly between the
-layers (about 49 ohm on In2, 53 ohm on In4 and In5).
+With the DRAM loading included, the largest CA to CK0 arrival skew is +9 ps (BG0 at U9),
+and the smallest margin to the edge of the CA eye is 247 ps (before the per layer hop
+targets and the loaded centring: +31 ps and 225 ps). The lead-ins are tuned against this
+same model, so the figure shows that the tuning converged, not an independent check. What
+is left is at U9: the run from U9 to the termination resistors is 5 to 16 mm long depending
+on the net (11.5 and 16.8 mm on the CK0 legs), and the shorter ones make U9 a little late.
 
 KiSI screening with its linear DDR4 profiles:
 
@@ -104,7 +113,6 @@ KiSI screening with its linear DDR4 profiles:
 
 The command/address and clock rows are red because KiSI's `ddr4_ca` profile puts a 39 ohm
 receiver at every DRAM, which DDR4 does not have on command/address; see
-[si-report.md](si-report.md). The worst crosstalk in the KiSI scan is 0.18 % NEXT.
+[si-report.md](si-report.md). The worst crosstalk in the KiSI scan is 0.25 % NEXT.
 
-Open point: the loaded CA to CK0 skew could be trimmed per layer. A clean DRC and these
-screens do not characterize operation at 2666 or 3200 MT/s.
+A clean DRC and these screens do not characterize operation at 2666 or 3200 MT/s.

@@ -10,9 +10,10 @@ VPP/VREFCA, and builds the bus again:
   2. U4 to U6 on the layer of the hop, the same path for every DRAM group;
   3. U9 to the VTT termination resistors (CK0 to its 36 ohm pair);
   4. contacts to U1, matched in delay to CK0 and corrected for the hop residue
-     (ca_cell.py leaves every hop within OUT_TOL of the clock hop; the skew
-     after k hops is k times that residue, so the contact to U1 run of each net
-     is shifted by -3.5 hops of residue, which leaves +-3.5 at U1 and U9);
+     (the skew after k hops is k times the residue of one hop, so the contact
+     to U1 run of each net is shifted by -3.5 hops of residue, which leaves
+     +-3.5 at U1 and U9); once that is met, each target moves again by what
+     centres the skew with the DRAM loading (fly-by model of si_flyby.py);
   5. VPP and VREFCA as trees.
 
 Routing is octilinear (45 degree bends only, at least 0.3 mm of straight
@@ -1284,12 +1285,13 @@ def supply_tree(bd, net):
 # ------------------------------------------------------------------ delay tuning
 def measure(board, tmp):
     """Delay (ps) of every fly-by section, read from a saved copy of the board
-    with flyby_sections.py: {net: [J1-U1, U1-U2, ..., U9-term]}."""
+    with flyby_sections.py: {net: [J1-U1, U1-U2, ..., U9-term]}, and the runs
+    of each section ([layer, mm] and ["via", 0], as in flyby-sections.json)."""
     import flyby_sections as FS
     P.SaveBoard(tmp, board)
     b = P.LoadBoard(tmp)
     vel = {LNAME[i]: v for i, v in VEL.items()}
-    out = {}
+    out, runs = {}, {}
     for net in D.CA_FLYBY:
         adj = FS.net_graph(b, net)
         nodes = FS.chain(net)
@@ -1299,13 +1301,37 @@ def measure(board, tmp):
                 pts = [u for u in adj if u[0] in FS.LAYERS.values() and u[1] == nd[1]]
                 nd = pts[0] if pts else nd
             fixed.append(nd)
-        secs = []
+        secs, rs = [], []
         for k in range(len(fixed) - 1):
             banned = set(fixed) - {fixed[k], fixed[k + 1]}
             e = FS.shortest(adj, fixed[k], fixed[k + 1], banned)
-            secs.append(None if e is None else sum(vel[l] * x for l, x in FS.runs_of(e) if l != "via"))
+            r = None if e is None else [list(x) for x in FS.runs_of(e)]
+            rs.append(r)
+            secs.append(None if r is None else sum(vel[l] * x for l, x in r if l != "via"))
         out[net] = secs
+        runs[net] = rs
     _KEEP.append(b)
+    return out, runs
+
+
+def loaded_skew(runs):
+    """CA to CK0 arrival skew (ps) at U1..U9 with the DRAM loading, from the
+    fly-by model of si_flyby.py on the measured sections. Hops on In4 and In5
+    are a little slower loaded than the clock hop on In2 (higher impedance),
+    so this skew grows along the chain where the unloaded delay does not."""
+    import si_flyby as S
+    FB = S.FB
+    drv = FB.Driver()
+
+    def arr(net, **kw):
+        return FB.arrivals(FB.FlyBy(sections=runs[net], layers=S.LAYERS, **kw), drv, 1.333e9)
+    ck = [(a + b) / 2 for a, b in zip(arr("CK0_P", r_term=S.CK_RTERM), arr("CK0_N", r_term=S.CK_RTERM))]
+    out = {}
+    for n in runs:
+        if n in CLOCKS or n in UNTERMINATED or any(r is None for r in runs[n]):
+            continue
+        t = arr(n)
+        out[n] = [float((t[k] - ck[k]) * 1e12) for k in range(1, len(t) - 1)]
     return out
 
 
@@ -1417,7 +1443,7 @@ def main():
     print("terminations: failed", failed or "none")
     log = [f"terminations: failed {' '.join(failed) or 'none'}"]
     tmp = dst + ".measure.kicad_pcb"
-    tune, tgt = {}, None
+    tune, tgt, loaded = {}, None, {}
     for rnd in range(TUNE_ROUNDS):
         if rnd:
             reset_lead_ins(bd)
@@ -1425,13 +1451,25 @@ def main():
         print(f"lead-ins (pass {rnd}): failed", failed or "none")
         if failed:
             break
-        meas = measure(board, tmp)
+        meas, runs = measure(board, tmp)
         if tgt is None:
             tgt, off = targets(meas)
             print("  clock lead-in target %.1f ps" % tgt["CK0_P"])
         miss = {n: round(tgt[n] - meas[n][0], 1) for n in tgt if tgt[n] is not None}
         tune, worst, short = retune(tune, meas, tgt, geo)
         print(f"  pass {rnd}: worst miss {max(abs(v) for v in miss.values()):.1f} ps", miss)
+        if worst <= 1.0:
+            # the lead-ins meet their targets: each target then moves by what
+            # centres the loaded skew of its net over U1..U9 (a lead-in runs
+            # before the first DRAM, so it shifts every arrival alike)
+            loaded = loaded_skew(runs)
+            shift = {n: -(max(r) + min(r)) / 2 for n, r in loaded.items()}
+            print("  loaded skew to CK0: worst %.1f ps, centring shift up to %.1f ps"
+                  % (max(abs(x) for r in loaded.values() for x in r), max(abs(v) for v in shift.values())))
+            if max(abs(v) for v in shift.values()) > LOAD_TOL:
+                tgt = {n: (t + shift.get(n, 0.0) if t is not None else None) for n, t in tgt.items()}
+                tune, worst, short = retune(tune, meas, tgt, geo)
+                worst = max(worst, 2.0)
         if short > 0.5:
             # a net cannot be made short enough: every target rises with it
             tgt = {n: (t + short if t is not None else None) for n, t in tgt.items()}
@@ -1445,8 +1483,10 @@ def main():
             json.dump({"targets_ps": tgt, "tune": tune}, f, indent=1, sort_keys=True)
         sk = skew_table(meas)
         worst = max(abs(x) for r in sk.values() for x in r)
-        print("  skew to CK0 at U1..U9 (ps): worst %.1f" % worst)
-        log.append(f"contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 {worst:.1f} ps")
+        lw = max((abs(x) for r in loaded.values() for x in r), default=float("nan"))
+        print("  skew to CK0 at U1..U9 (ps): worst %.1f unloaded, %.1f loaded" % (worst, lw))
+        log.append(f"contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 {lw:.1f} ps "
+                   f"with the DRAM loading ({worst:.1f} ps unloaded)")
     else:
         log.append(f"contact to U1 lead-ins: failed {' '.join(failed)}")
     for net in ("VREFCA", "VPP"):
@@ -1466,7 +1506,8 @@ def main():
     print("board written to", dst)
 
 
-TUNE_ROUNDS = 6
+TUNE_ROUNDS = 10
+LOAD_TOL = 1.0               # ps: loaded skew centring left after the last pass
 
 
 if __name__ == "__main__":

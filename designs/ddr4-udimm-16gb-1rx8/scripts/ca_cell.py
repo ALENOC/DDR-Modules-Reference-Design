@@ -581,7 +581,25 @@ def route_layer(loops, ok_layer, layer):
     return order, failed
 
 TUNE_TOL = 0.04          # mm: hop length tolerance after tuning
-OUT_TOL = 0.4            # mm: hops further than this from the clock hop get bumps
+OUT_TOL = 0.1            # mm: hops further than this from their loaded target get bumps
+def loaded_ratio(layer, clock_mm, ref="In2.Cu"):
+    """Hop length on layer whose delay with the DRAM load at its end equals
+    that of a clock hop of clock_mm on ref, as a share of clock_mm. A loaded
+    hop takes sqrt(L (C + c_dram)); the striplines differ in impedance (KiSI,
+    si_flyby.LAYERS), so equal loaded delay is not equal length."""
+    import si_flyby as S
+    fb = S.FB.FlyBy(sections=[], layers=S.LAYERS)
+    c_dram = fb.c_in_pf + fb.c_node_pf     # pF: DRAM input, pad and fan-out at the end of a hop
+
+    def lc(name):
+        lay = S.LAYERS[name]
+        tpd = math.sqrt(lay.er_eff) / 0.299792458          # ps/mm
+        return lay.z0 * tpd, tpd / lay.z0                  # pH/mm, pF/mm
+    lr, cr = lc(ref)
+    t2 = lr * clock_mm * (cr * clock_mm + c_dram)
+    lx, cx = lc(layer)
+    a, b = lx * cx, lx * c_dram
+    return (-b + math.sqrt(b * b + 4 * a * t2)) / (2 * a) / clock_mm
 DISC3 = [(dx, dy) for dx in range(-3, 4) for dy in range(-3, 4) if dx * dx + dy * dy <= 8]
 
 
@@ -861,11 +879,14 @@ def main():
         order = sorted([lp for lp in loops if lp.layer == L], key=lambda lp: (via_row(lp.points[0][1]), lp.pri))
         print("est/natural", L, " ".join(f"{lp.net}={e:.2f}/{length_mm(lp.cells):.2f}" for lp, e in zip(order, est_lengths(order)) if lp.cells and e))
     print("natural:", " ".join(f"{lp.net}={length_mm(lp.cells):.2f}" for lp in sorted(loops, key=lambda l: -length_mm(l.cells) if l.cells else 0) if lp.cells))
-    # Hop length matching. What counts is every hop against the clock hop:
-    # the clock pair is matched to 0.05 mm, the command/address loops further
-    # than OUT_TOL from it get bumps, and the rest of the difference is taken
-    # out of the U4 to U6 run and the contact to U1 run (ca_bus.py), which
-    # leaves 1.5 times the hop difference as skew at the worst DRAM.
+    # Hop length matching. What counts is the delay of every hop with the
+    # DRAM load at its end against the clock hop: the clock pair is matched to
+    # 0.05 mm, and the command/address loops further than OUT_TOL from their
+    # loaded target (the clock hop on In2, 0.968 of it on In4 and In5, see
+    # loaded_ratio) get bumps. The clock hop target is swept in 0.06 mm steps
+    # and the best result kept (pair match first, then the worst hop, then
+    # the number of bends). What is left is centred by the contact to U1
+    # runs (ca_bus.py).
     snap = {lp.net: list(lp.cells) for lp in loops if lp.cells}
     pn = [lp for lp in loops if lp.net in ("CK0_P", "CK0_N")]
     t0 = max(length_mm(lp.cells) for lp in pn)
@@ -878,11 +899,12 @@ def main():
         tune_layer([lp for lp in loops if lp.layer == "In2.Cu"], ok_layer, "In2.Cu", target,
                    tol=0.03, nets={"CK0_P", "CK0_N"})
         ck = sum(length_mm(lp.cells) for lp in pn) / 2
+        goal = {L: ck * loaded_ratio(L, ck) for L in LAYERS}
         for L in LAYERS:
-            tune_layer([lp for lp in loops if lp.layer == L], ok_layer, L, ck, tol=OUT_TOL,
+            tune_layer([lp for lp in loops if lp.layer == L], ok_layer, L, goal[L], tol=OUT_TOL,
                        nets={lp.net for lp in loops if lp.net not in ("CK0_P", "CK0_N")})
         dpn = abs(length_mm(pn[0].cells) - length_mm(pn[1].cells))
-        worst = max(abs(length_mm(lp.cells) - ck) for lp in loops if lp.cells)
+        worst = max(abs(length_mm(lp.cells) - goal[lp.layer]) for lp in loops if lp.cells)
         nb = sum(bends(lp.cells) for lp in loops if lp.cells)
         print(f"  target {target:.3f}: clock {ck:.3f} pair {dpn:.3f} worst {worst:.3f} bends {nb}")
         key = (dpn > 0.05 + 1e-9, round(worst, 2), nb)
@@ -892,8 +914,10 @@ def main():
         if lp.net in best[1]:
             lp.cells = best[1][lp.net]
     ck = best[2]
-    print(f"hop lengths against the clock ({ck:.3f} mm):",
-          " ".join(f"{lp.net}={length_mm(lp.cells) - ck:+.2f}" for lp in loops if lp.cells))
+    goal = {L: ck * loaded_ratio(L, ck) for L in LAYERS}
+    print(f"hop lengths against their loaded target (clock {ck:.3f} mm, "
+          + ", ".join(f"{L} {g:.3f}" for L, g in goal.items()) + "):",
+          " ".join(f"{lp.net}={length_mm(lp.cells) - goal[lp.layer]:+.2f}" for lp in loops if lp.cells))
     res = {"period": PERIOD, "step": STEP, "x0": X0, "y0": Y0, "clock_hop_mm": round(ck, 3),
            "loops": {lp.net: {"layer": lp.layer,
                               "cells": lp.cells,
