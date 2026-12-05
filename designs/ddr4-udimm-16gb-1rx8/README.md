@@ -4,6 +4,25 @@ This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8S
 
 **Engineering draft.** The current routing, signal integrity, mechanics, assembly, and bring-up need validation before fabrication or use in a host.
 
+![Oblique 3D render of the module, DRAM side](docs/images/board-oblique.png)
+
+## Board
+
+KiCad 3D renders of the current board. The DRAMs sit on the front in two groups of four
+(U1 to U4 and U6 to U9), with the command/address terminations at the right end. The back
+carries the decoupling capacitors, the SPD EEPROM (U5) and much of the data routing.
+
+| Front | Back |
+| --- | --- |
+| ![Front](docs/images/board-top.png) | ![Back](docs/images/board-bottom.png) |
+
+Inner signal layers In2, In4 and In5: the command/address fly-by from the contacts through
+the eight DRAMs to the terminations, with the tuned lead-ins in the middle of the board.
+
+![Inner signal layers In2, In4 and In5](docs/images/board-inner-signal.png)
+
+`scripts/render_images.sh` regenerates these images (the build runs it).
+
 ## Status (rev 0.1)
 
 - Schematic: ERC clean. The unused CK1 pair is terminated with 75 ohm across J1.218/219

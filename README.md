@@ -2,6 +2,8 @@
 
 KiCad projects for socketed DRAM modules, with reusable footprints, symbols, and generation tools. The first board is a 16 GB DDR4 UDIMM for assembly with eight new FBGA DRAM packages.
 
+![DDR4 UDIMM 16 GB 1Rx8, 3D render of the current board](designs/ddr4-udimm-16gb-1rx8/docs/images/board-oblique.png)
+
 | Module | Status |
 | --- | --- |
 | [DDR4 UDIMM 16 GB 1Rx8](designs/ddr4-udimm-16gb-1rx8/) | Engineering draft: all connections closed (zero DRC findings), matched command/address fly-by, fly-by eyes pass at 2666 and 3200 |
