@@ -29,10 +29,21 @@ supports 16 Gb based dual rank modules; the Z370 boards that the 16 GB design ta
   ([fly-by eyes](docs/si-flyby.md)). The narrowest eye is at the first package position,
   where two inputs share each mirrored via. Two rank unbuffered modules often run 2N
   command timing; that case and the clocks still need a complete route to be checked.
-- Options for rev 0.2, to be decided before more routing work: finer via and track rules
-  in the BGA fields (two tracks per channel instead of one), decoupling moved out of the
-  1.8 mm gaps between packages, or both. Each changes the fabrication class and the
-  design rules, so neither is applied yet.
+- Why it does not close: after 100 negotiation passes about 230 connections still overlap.
+  The router's congestion history (seed 23, `PF_DUMP`) puts 57 % of the cost inside the BGA
+  fields, which cover 16 % of the card, and 75 % between U8 and the termination block,
+  where 33 terminated fly-by chains (29 to VTT, plus the four clock legs) funnel through the
+  1.6 mm between U9 and a two column resistor array. The strip above the packages
+  carries 7 % of the cost on 27 % of the area.
+- Options for rev 0.2, to be decided before more routing work:
+  1. Spread the terminations along the top edge above U8 and U9, with the VTT island
+     extended under them, instead of the column at the right end. No change to the
+     fabrication class.
+  2. Finer via and track rules in the BGA fields (two tracks per channel instead of one).
+     This changes the fabrication class and every design rule file.
+  3. Move decoupling out of the 1.8 mm gaps between packages (the gaps hold 26 % of the
+     cost on 20 % of the area, a weaker lever).
+  None of them is applied yet.
 
 ## What differs from the 16 GB card
 
