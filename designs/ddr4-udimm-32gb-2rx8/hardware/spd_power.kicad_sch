@@ -1,0 +1,211 @@
+(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") (uuid "8b9d530f-0c4a-581d-bd3a-a148e62aba47") (paper "A3") (title_block (title "DDR4 UDIMM 32 GB 2Rx8 (16x 16 Gb x8) - SPD EEPROM and bulk decoupling") (date "2026-12-05") (rev "0.1") (company "DDR Module Reference Designs") (comment 1 "License: CERN-OHL-S-2.0") (comment 2 "Generated from scripts/design.py, edit the script and regenerate")) (lib_symbols (symbol "Device:C"
+		(pin_numbers
+			(hide yes)
+		)
+		(pin_names
+			(offset 0.254)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "C"
+			(at 0.635 2.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "C"
+			(at 0.635 -2.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 0.9652 -3.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "cap capacitor"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_fp_filters" "C_*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "C_0_1"
+			(polyline
+				(pts
+					(xy -2.032 0.762) (xy 2.032 0.762)
+				)
+				(stroke
+					(width 0.508)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy -2.032 -0.762) (xy 2.032 -0.762)
+				)
+				(stroke
+					(width 0.508)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+		)
+		(symbol "C_1_1"
+			(pin passive line
+				(at 0 3.81 270)
+				(length 2.794)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0 -3.81 90)
+				(length 2.794)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	) (symbol "ddr_modules:34AA04-ST" (pin_names (offset 0.762)) (exclude_from_sim no) (in_bom yes) (on_board yes) (property "Reference" "U" (at 0 11.43 0) (effects (font (size 1.27 1.27)))) (property "Value" "34AA04-I/ST" (at 0 -10.16 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Package_SO:TSSOP-8_4.4x3mm_P0.65mm" (at 0 -12.7 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "https://www.microchip.com/34AA04" (at 0 -15.24 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Description" "4 Kbit I2C EEPROM for DDR4 SPD, JEDEC EE1004-v compliant, TSSOP-8" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "ki_keywords" "SPD EEPROM DDR4 EE1004 I2C" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "ki_fp_filters" "TSSOP*4.4x3mm*P0.65mm*" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes))) (symbol "34AA04-ST_1_1" (rectangle (start -7.62 7.62) (end 7.62 -7.62) (stroke (width 0.254) (type default)) (fill (type background))) (pin input line (at -10.16 5.08 0) (length 2.54) (name "A0" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin input line (at -10.16 2.54 0) (length 2.54) (name "A1" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27))))) (pin input line (at -10.16 0 0) (length 2.54) (name "A2" (effects (font (size 1.27 1.27)))) (number "3" (effects (font (size 1.27 1.27))))) (pin power_in line (at -10.16 -5.08 0) (length 2.54) (name "VSS" (effects (font (size 1.27 1.27)))) (number "4" (effects (font (size 1.27 1.27))))) (pin power_in line (at 10.16 5.08 180) (length 2.54) (name "VCC" (effects (font (size 1.27 1.27)))) (number "8" (effects (font (size 1.27 1.27))))) (pin bidirectional line (at 10.16 0 180) (length 2.54) (name "SDA" (effects (font (size 1.27 1.27)))) (number "5" (effects (font (size 1.27 1.27))))) (pin input line (at 10.16 -2.54 180) (length 2.54) (name "SCL" (effects (font (size 1.27 1.27)))) (number "6" (effects (font (size 1.27 1.27))))) (pin no_connect line (at 10.16 -5.08 180) (length 2.54) (name "NC" (effects (font (size 1.27 1.27)))) (number "7" (effects (font (size 1.27 1.27)))))))) (symbol (lib_id "ddr_modules:34AA04-ST") (at 80.01 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "f221a42b-d90f-5b71-ad05-9d1d4aa30120") (property "Reference" "U5" (at 80.01 80.01 0) (effects (font (size 1.27 1.27)))) (property "Value" "34AA04-I/ST" (at 80.01 100.33 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Package_SO:TSSOP-8_4.4x3mm_P0.65mm" (at 80.01 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 80.01 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "MPN" "34AA04-I/ST" (at 80.01 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "36dfc072-4d09-59b0-b667-313a079b6ccd")) (pin "2" (uuid "d6b1c628-4329-55cc-a27a-c067665bd53b")) (pin "3" (uuid "d16161c9-4d91-5e5f-babd-8de23e49be9c")) (pin "4" (uuid "6e00ad8a-1e2b-5c20-aeec-4c74689830ce")) (pin "8" (uuid "797a4ce0-457f-546f-b9c5-04846a01086b")) (pin "5" (uuid "4e416ef0-b28d-553f-bd45-5ecd2e91cb78")) (pin "6" (uuid "8236c93d-f347-505c-b098-c70ad671b93a")) (pin "7" (uuid "4246ec67-f023-5f35-bead-d3a66990dfe1")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "U5") (unit 1)))))
+(wire (pts (xy 69.85 85.09) (xy 67.31 85.09)) (stroke (width 0) (type default)) (uuid "ecad722b-f843-546a-b40c-959aaddc2927"))
+(global_label "SA0" (shape passive) (at 67.31 85.09 180) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "6b60f8df-69e4-5e80-8764-3586ddf38bc3") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 67.31 85.09 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 69.85 87.63) (xy 67.31 87.63)) (stroke (width 0) (type default)) (uuid "eb5744f1-c912-5953-89ce-7b13992efcd5"))
+(global_label "SA1" (shape passive) (at 67.31 87.63 180) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a9827e5d-36af-541f-bde0-fc86e9a50029") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 67.31 87.63 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 69.85 90.17) (xy 67.31 90.17)) (stroke (width 0) (type default)) (uuid "ddb70337-e5d0-5f73-83c9-b6c06dda570a"))
+(global_label "SA2" (shape passive) (at 67.31 90.17 180) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "d24584ab-e16b-5737-9a42-362c257c98e5") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 67.31 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 69.85 95.25) (xy 67.31 95.25)) (stroke (width 0) (type default)) (uuid "58ca3f61-cfd6-5355-87e6-96c75b9e71e9"))
+(global_label "GND" (shape passive) (at 67.31 95.25 180) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "7c12cebc-ea51-582a-a4c1-9e2d9e7e272c") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 67.31 95.25 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 90.17 85.09) (xy 92.71 85.09)) (stroke (width 0) (type default)) (uuid "52743a09-426d-5f33-b203-091574fa9b16"))
+(global_label "VDDSPD" (shape passive) (at 92.71 85.09 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "b4b2e6ee-1c0d-5006-9720-cf623f4b4401") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 92.71 85.09 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 90.17 90.17) (xy 92.71 90.17)) (stroke (width 0) (type default)) (uuid "2e4fa81f-0745-5671-912d-d62689cc4726"))
+(global_label "SDA" (shape passive) (at 92.71 90.17 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "7939a381-69f1-5898-b3a7-4ef8746affc6") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 92.71 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 90.17 92.71) (xy 92.71 92.71)) (stroke (width 0) (type default)) (uuid "bf6ca45f-8561-5c24-af7c-21e8eb60bbbf"))
+(global_label "SCL" (shape passive) (at 92.71 92.71 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "0cfff3e9-c83e-5a10-9385-f5783913494b") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 92.71 92.71 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 160.02 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "e30015a6-eebf-5470-bd11-cec694c5ead3") (property "Reference" "C61" (at 162.56 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 162.56 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 160.02 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 160.02 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VDD bulk" (at 160.02 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "b0523ba5-c84a-516d-87a2-6025947c29a1")) (pin "2" (uuid "1ae2d4ac-bcaf-5f4b-b724-6487af3b2c31")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C61") (unit 1)))))
+(wire (pts (xy 160.02 86.36) (xy 160.02 83.82)) (stroke (width 0) (type default)) (uuid "4d2cea07-c52e-5a95-8e00-c25b921d4ded"))
+(global_label "VDD" (shape passive) (at 160.02 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "5ce53301-e22e-53c1-a0ed-a5221470a252") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 160.02 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 160.02 93.98) (xy 160.02 96.52)) (stroke (width 0) (type default)) (uuid "83d38910-a258-58fe-8d02-021c848bc22b"))
+(global_label "GND" (shape passive) (at 160.02 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "b2466fc0-6566-5d68-a34d-fffe0b9a6e4f") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 160.02 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 185.42 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "51e8c9b4-ce2e-5a0f-9557-b031e6d306a0") (property "Reference" "C62" (at 187.96 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 187.96 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 185.42 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 185.42 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VDD bulk" (at 185.42 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "61479bc7-8df6-5190-bbf1-72ae55f8e8d7")) (pin "2" (uuid "5d8b773c-5c0c-5f92-9387-8782ba88d711")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C62") (unit 1)))))
+(wire (pts (xy 185.42 86.36) (xy 185.42 83.82)) (stroke (width 0) (type default)) (uuid "e4aca3c4-b966-5be6-8147-94848a418a2e"))
+(global_label "VDD" (shape passive) (at 185.42 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "ed835377-1461-5967-81a8-42f311adff08") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 185.42 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 185.42 93.98) (xy 185.42 96.52)) (stroke (width 0) (type default)) (uuid "496de3d5-80b8-5069-a7bd-28dd84c47f60"))
+(global_label "GND" (shape passive) (at 185.42 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "3ce5dcb2-f05f-52b5-b8cf-196e4ba87001") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 185.42 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 209.55 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "9b37ba31-6c37-57b6-ad9e-63f582d3d1e9") (property "Reference" "C63" (at 212.09 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 212.09 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 209.55 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 209.55 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VDD bulk" (at 209.55 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "6a065406-f3ad-507a-a5f5-80e4511dc630")) (pin "2" (uuid "4823109d-e629-5175-84d1-38590ae791ee")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C63") (unit 1)))))
+(wire (pts (xy 209.55 86.36) (xy 209.55 83.82)) (stroke (width 0) (type default)) (uuid "ba4ead3a-ff78-5029-b34f-198605f508ad"))
+(global_label "VDD" (shape passive) (at 209.55 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "b4b37f56-ecee-5375-8c3c-0fcb0d630206") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 209.55 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 209.55 93.98) (xy 209.55 96.52)) (stroke (width 0) (type default)) (uuid "025f341a-b261-5c42-a833-7328bee33c8c"))
+(global_label "GND" (shape passive) (at 209.55 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "1180f8cc-ebd8-5e72-9ebc-d9428cb3189b") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 209.55 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 234.95 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "d58ca287-1570-5034-8fbe-17a85f865d1f") (property "Reference" "C64" (at 237.49 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 237.49 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 234.95 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 234.95 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VDD bulk" (at 234.95 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "dce0e8e2-80a6-5136-8a30-052c4e98b41e")) (pin "2" (uuid "e1e3c899-cf5f-566d-9e03-1fc05a95447d")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C64") (unit 1)))))
+(wire (pts (xy 234.95 86.36) (xy 234.95 83.82)) (stroke (width 0) (type default)) (uuid "47d6143c-2db3-58b5-8f0a-105bc72995e2"))
+(global_label "VDD" (shape passive) (at 234.95 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "8582e656-cc88-52c3-9ed8-311ccce2f761") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 234.95 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 234.95 93.98) (xy 234.95 96.52)) (stroke (width 0) (type default)) (uuid "a92a9d34-8503-5657-99ca-70b620353174"))
+(global_label "GND" (shape passive) (at 234.95 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "49465103-89be-5332-9f8d-6d1148581aea") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 234.95 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 260.35 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "111fa274-d2d5-5670-b94b-64036cb9dd7f") (property "Reference" "C65" (at 262.89 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 262.89 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 260.35 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 260.35 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VDD bulk" (at 260.35 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "7eec36d7-4db5-542e-bed3-e9658f0b8f00")) (pin "2" (uuid "81123abf-4681-5952-b7f4-71b5944ead89")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C65") (unit 1)))))
+(wire (pts (xy 260.35 86.36) (xy 260.35 83.82)) (stroke (width 0) (type default)) (uuid "169dcde2-7a04-5f35-bcf8-d61a4d9452e1"))
+(global_label "VDD" (shape passive) (at 260.35 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "c10f5f0d-f264-5cb0-8e3b-dc05e9269759") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 260.35 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 260.35 93.98) (xy 260.35 96.52)) (stroke (width 0) (type default)) (uuid "7e017020-ebc2-5292-aa61-bcf5384dff2e"))
+(global_label "GND" (shape passive) (at 260.35 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "24e70896-f676-5f74-a7a7-c0ab29010c70") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 260.35 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 284.48 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "bf7e63c2-d2a1-5423-9c80-3ba9a5824ebe") (property "Reference" "C66" (at 287.02 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 287.02 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 284.48 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 284.48 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VDD bulk" (at 284.48 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "c3535b25-152c-5f50-898b-64bcf98a2658")) (pin "2" (uuid "2393506f-0349-5680-8df9-6d7618b794b1")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C66") (unit 1)))))
+(wire (pts (xy 284.48 86.36) (xy 284.48 83.82)) (stroke (width 0) (type default)) (uuid "b8bac78c-f47e-5156-819c-ba4a9ccfe330"))
+(global_label "VDD" (shape passive) (at 284.48 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "16311930-089f-5314-b2d3-ef6a0d13ca4c") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 284.48 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 284.48 93.98) (xy 284.48 96.52)) (stroke (width 0) (type default)) (uuid "bacc5160-b649-59d3-861b-fe266f0787e3"))
+(global_label "GND" (shape passive) (at 284.48 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "2aac5225-dc33-5934-a681-a13dc07c3e12") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 284.48 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 309.88 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "ec173767-2784-5f9e-bfbe-048dda8f7542") (property "Reference" "C67" (at 312.42 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "10u" (at 312.42 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 309.88 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 309.88 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "VPP bulk" (at 309.88 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "47bfda86-7a6e-57a1-aa89-b1045bba39b7")) (pin "2" (uuid "e61633f9-798e-5481-9792-a58f4124517f")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C67") (unit 1)))))
+(wire (pts (xy 309.88 86.36) (xy 309.88 83.82)) (stroke (width 0) (type default)) (uuid "83968363-2eb5-5572-b27f-25196ec27581"))
+(global_label "VPP" (shape passive) (at 309.88 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "861335a6-0530-58dd-a63a-ca04473bec82") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 309.88 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 309.88 93.98) (xy 309.88 96.52)) (stroke (width 0) (type default)) (uuid "3fcf815d-6ee8-5cb1-af59-1cd543e9ae60"))
+(global_label "GND" (shape passive) (at 309.88 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "b3b1dae5-3c0e-50cf-90e7-2efb38be7c6b") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 309.88 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(symbol (lib_id "Device:C") (at 335.28 90.17 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "5b81fff7-9d2e-5315-a53e-767b5a5dc4a1") (property "Reference" "C68" (at 337.82 88.9 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Value" "100n" (at 337.82 91.44 0) (effects (font (size 1.27 1.27)) (justify left))) (property "Footprint" "Capacitor_SMD:C_0402_1005Metric" (at 335.28 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 335.28 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Note" "SPD" (at 335.28 90.17 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "adecaf1f-702f-5d2c-90c6-5bcfed5564bd")) (pin "2" (uuid "3a92685e-a78b-5028-85ef-96be7e717519")) (instances (project "ddr4_udimm_32gb_2rx8" (path "/b966dd89-a4c9-50b3-804e-40ff9230e469/8b9d530f-0c4a-581d-bd3a-a148e62aba47" (reference "C68") (unit 1)))))
+(wire (pts (xy 335.28 86.36) (xy 335.28 83.82)) (stroke (width 0) (type default)) (uuid "e9584ab6-7110-5145-8891-24898bc5a71d"))
+(global_label "VDDSPD" (shape passive) (at 335.28 83.82 90) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "4a29e283-3b8c-5d19-aed7-6ee43eeea96a") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 335.28 83.82 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(wire (pts (xy 335.28 93.98) (xy 335.28 96.52)) (stroke (width 0) (type default)) (uuid "3293d47b-e12b-59ff-ab83-592cab5e701a"))
+(global_label "GND" (shape passive) (at 335.28 96.52 270) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right)) (uuid "9abc0fe2-6748-5cc5-9c8d-91e4e1fbba47") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 335.28 96.52 0) (effects (font (size 1.27 1.27)) (hide yes))))
+(text "SPD: EE1004-v EEPROM (4 Kbit), address from SA0-SA2, powered from VDDSPD (2.5 V)." (exclude_from_sim no) (at 30 150 0) (effects (font (size 2.0 2.0)) (justify left)) (uuid "a8271211-3888-5243-9fd0-3c6192955ed9"))
+(text "Program the SPD image (spd/*.bin) before first use, see docs/spd-programming.md." (exclude_from_sim no) (at 30 158 0) (effects (font (size 2.0 2.0)) (justify left)) (uuid "0e541226-9138-545e-b72c-41f45f8bbe6f")))

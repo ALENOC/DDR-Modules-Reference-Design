@@ -5,8 +5,8 @@ KiCad projects for socketed DRAM modules, with reusable footprints, symbols, and
 | Module | Status |
 | --- | --- |
 | [DDR4 UDIMM 16 GB 1Rx8](designs/ddr4-udimm-16gb-1rx8/) | Engineering draft, routing and signal integrity work in progress |
-| DDR4 UDIMM 32 GB | Planned |
-| DDR4 RDIMM 128 GB | Planned |
+| [DDR4 UDIMM 32 GB 2Rx8](designs/ddr4-udimm-32gb-2rx8/) | Routing draft on eight layers, command/address fly-by not yet complete |
+| DDR4 RDIMM 128 GB | Planned, waiting for the register clock driver ball map |
 | [DDR5 UDIMM 64 GB 2Rx8](designs/ddr5-udimm-64gb-2rx8/) | Engineering draft, first routing and signal integrity screening |
 
 The planned modules require their own platform, component, and manufacturing reviews. Routing and signal integrity are checked per design.
