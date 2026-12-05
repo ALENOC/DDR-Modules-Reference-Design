@@ -52,6 +52,9 @@ class FlyBy:
     c_term_pf: float = 0.3
     extra_pf: dict = field(default_factory=dict)
     loads: dict = field(default_factory=dict)   # node -> number of DRAM inputs (default 1)
+    # node -> runs of a stub from the chain to that DRAM: the node sits at the
+    # junction on the chain, the DRAM at the end of the stub
+    stubs: dict = field(default_factory=dict)
 
 
 def _line_abcd(f, length_m, lay: Layer):
@@ -112,20 +115,25 @@ def transfer(fb: FlyBy, drv: Driver, f, rate):
             y = y + 1.0 / fb.r_term + 1j * w * fb.c_term_pf * 1e-12
         y = y + 1j * w * fb.extra_pf.get(k, 0.0) * 1e-12
         yn.append(y)
+    # a DRAM on a stub: the junction sees the stub's input admittance, the DRAM
+    # gets the junction voltage divided by A + B * Y_load of the stub
+    one = np.ones_like(f, dtype=complex)
+    stub_div = {}
+    for k, runs in fb.stubs.items():
+        k = int(k)
+        st = _runs_abcd(fb, f, w, runs)
+        a, b, c, d = st
+        y_load = yn[k]
+        yn[k] = (c + d * y_load) / (a + b * y_load)
+        stub_div[k] = a + b * y_load
     # chain from node k to the far end as ABCD, built backwards
     # M_k: from node k (after its shunt) to the end
-    one = np.ones_like(f, dtype=complex)
     Mtail = (one, 0 * one, 0 * one, one)
     mats = [None] * n_nodes
     Mtail = _mul(_shunt(f, yn[-1]), Mtail)
     mats[-1] = Mtail
     for k in range(n_nodes - 2, -1, -1):
-        sec = (one, 0 * one, 0 * one, one)
-        for kind, length in fb.sections[k]:
-            if kind == "via":
-                sec = _mul(sec, _shunt(f, 1j * w * fb.c_via_pf * 1e-12))
-            else:
-                sec = _mul(sec, _line_abcd(f, length * 1e-3, fb.layers[kind]))
+        sec = _runs_abcd(fb, f, w, fb.sections[k])
         Mtail = _mul(_shunt(f, yn[k]), _mul(sec, mats[k + 1]))
         mats[k] = Mtail
     # source: EMF -> driver R -> motherboard line -> node 0
@@ -135,7 +143,20 @@ def transfer(fb: FlyBy, drv: Driver, f, rate):
     out = np.zeros((n_nodes, len(f)), complex)
     for k in range(n_nodes):
         out[k] = v_end * mats[k][0]
+        if k in stub_div:
+            out[k] = out[k] / stub_div[k]
     return out
+
+
+def _runs_abcd(fb, f, w, runs):
+    one = np.ones_like(f, dtype=complex)
+    sec = (one, 0 * one, 0 * one, one)
+    for kind, length in runs:
+        if kind == "via":
+            sec = _mul(sec, _shunt(f, 1j * w * fb.c_via_pf * 1e-12))
+        else:
+            sec = _mul(sec, _line_abcd(f, length * 1e-3, fb.layers[kind]))
+    return sec
 
 
 def pulse_responses(fb: FlyBy, drv: Driver, rate, fmax=40e9, t_window=40e-9):
@@ -237,3 +258,31 @@ def dc_levels(fb: FlyBy, drv: Driver):
         gs = 1.0 / drv.r
         return (v * gs + fb.v_tt / fb.r_term) / (gs + g)
     return level(drv.v_high), level(drv.v_low)
+
+
+def arrivals(fb: FlyBy, drv: Driver, rate):
+    """Time (s) at which the step response at every node crosses half way between
+    its start and final level: the flight time from the source to that node,
+    loading included. Comparing two nets at the same node gives their skew."""
+    df = 1.0 / 40e-9
+    n = int(40e9 / df)
+    f = np.arange(n + 1) * df
+    f[0] = df * 1e-3
+    H = transfer(fb, drv, f, rate)
+    H[:, 0] = H[:, 0].real
+    sigma = drv.rise_ps * 1e-12 / 1.683
+    edge = np.exp(-0.5 * (2 * np.pi * f * sigma) ** 2)
+    N = 2 * n
+    dt = 1.0 / (N * df)
+    step = np.cumsum(np.fft.irfft(H * edge, N), axis=1)
+    out = []
+    for k in range(step.shape[0]):
+        v = step[k]
+        half = 0.5 * v[N // 2]
+        i = int(np.argmax(v >= half))
+        if i == 0:
+            out.append(float("nan"))
+            continue
+        frac = (half - v[i - 1]) / (v[i] - v[i - 1])
+        out.append((i - 1 + frac) * dt)
+    return out

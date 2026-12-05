@@ -1,7 +1,7 @@
 """Fly-by command/address eye per DRAM from the routed geometry.
 
-Reads docs/flyby-sections.json (written by route.py) and writes
-docs/si-flyby.md. Line impedances per layer are the KiSI field solver values of
+Reads docs/flyby-sections.json (written from the board by flyby_sections.py)
+and writes docs/si-flyby.md; both paths can be given on the command line. Line impedances per layer are the KiSI field solver values of
 the routed 0.1 mm tracks on this stackup (kisi net, median per layer).
 
 The same model is also run with a 39 ohm resistive load at every DRAM input,
@@ -37,6 +37,10 @@ AC_MV = {1.333e9: 100, 1.6e9: 90}   # JESD79-4 CA AC input level, DDR4-2666 uses
 CK_RTERM = 36.0     # each clock leg ends in 36 ohm to the AC coupled common node
 
 
+def stubs_of(data, net):
+    return {int(k): v for k, v in data.get("stubs", {}).get(net, {}).items()}
+
+
 def clock_section(data, drv):
     """A clock is a fixed 1010 pattern, so it gets a steady state differential check
     instead of the data eye (FB.clock_diff)."""
@@ -64,11 +68,11 @@ def clock_section(data, drv):
         labels = data["order"][1:-1]
         loads = None
         kw = {"loads": loads} if loads else {}
-        fbp = FB.FlyBy(sections=secs[0], layers=LAYERS, r_term=CK_RTERM, **kw)
+        fbp = FB.FlyBy(sections=secs[0], layers=LAYERS, r_term=CK_RTERM, stubs=stubs_of(data, p), **kw)
         net = n
         loads = None
         kw = {"loads": loads} if loads else {}
-        fbn = FB.FlyBy(sections=secs[1], layers=LAYERS, r_term=CK_RTERM, **kw)
+        fbn = FB.FlyBy(sections=secs[1], layers=LAYERS, r_term=CK_RTERM, stubs=stubs_of(data, n), **kw)
         for rate in (1.333e9, 1.6e9):
             thr = 2 * AC_MV[rate] / 1000
             res = FB.clock_diff(fbp, fbn, drv, rate, thr)
@@ -81,12 +85,54 @@ def clock_section(data, drv):
     return out
 
 
+def arrival_section(data, drv, widths_2666):
+    """CA against CK0 flight time at every DRAM: the CK0 edge has to land inside
+    the CA eye, so the skew is compared with half the eye width."""
+    rate = 1.333e9
+    ui = 1.0 / rate
+    ck = []
+    for leg in ("CK0_P", "CK0_N"):
+        sd = data["nets"].get(leg)
+        if not sd or any(v is None for v in sd.values()):
+            return ["", "## CA arrival against CK0", "", "CK0 is not fully routed."]
+        fb = FB.FlyBy(sections=[sd[k] for k in sorted(sd, key=int)], layers=LAYERS, r_term=CK_RTERM,
+                      stubs=stubs_of(data, leg))
+        ck.append(FB.arrivals(fb, drv, rate))
+    t_ck = [(a + b) / 2 for a, b in zip(*ck)]
+    labels = data["order"][1:-1]
+    out = ["", "## CA arrival against CK0 (DDR4-2666)", "",
+           "Flight time from the contact to every DRAM input (half way point of the step response,",
+           "loading included) for each command/address net minus the mean of CK0_P and CK0_N at the",
+           "same DRAM. With 1T timing the controller centres CA on the clock as seen at the contact, so",
+           "a DRAM sees CK0 off the CA eye centre by this skew. Margin: half the eye width at 2 x AC",
+           "minus the largest skew; below zero the clock edge falls outside the CA eye at that DRAM.", "",
+           "| Net | largest skew (ps) | at | half eye width (ps) | margin (ps) |",
+           "|---|---|---|---|---|"]
+    for net, secs in sorted(data["nets"].items()):
+        if net not in D.CA_TERMINATED:
+            continue
+        if any(v is None for v in secs.values()):
+            out.append(f"| {net} | not a fly-by chain | | | |")
+            continue
+        fb = FB.FlyBy(sections=[secs[k] for k in sorted(secs, key=int)], layers=LAYERS,
+                      stubs=stubs_of(data, net))
+        t = FB.arrivals(fb, drv, rate)
+        sk = [(t[k] - t_ck[k]) * 1e12 for k in range(1, len(t) - 1)]
+        i = int(np.argmax(np.abs(sk)))
+        half = widths_2666.get(net, 0) * ui * 1e12 / 2
+        out.append(f"| {net} | {sk[i]:+.0f} | {labels[i]} | {half:.0f} | {half - abs(sk[i]):+.0f} |")
+    return out
+
+
 def main():
-    data = json.load(open(os.path.join(DOCS, "flyby-sections.json")))
+    src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DOCS, "flyby-sections.json")
+    dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(DOCS, "si-flyby.md")
+    data = json.load(open(src))
     order = data["order"]
     drv = FB.Driver()
     rows = []
     worst = {}
+    w2666 = {}
     for net, secs in sorted(data["nets"].items()):
         if net not in D.CA_TERMINATED:
             continue    # clocks below; RESET_N, ALERT_N: unterminated slow chains
@@ -97,7 +143,7 @@ def main():
         sections = [secs[str(k)] for k in ks]
         for rate in (1.333e9, 1.6e9):
             for rin in (math.inf, 39.0):
-                fb = FB.FlyBy(sections=sections, layers=LAYERS, r_in=rin)
+                fb = FB.FlyBy(sections=sections, layers=LAYERS, r_in=rin, stubs=stubs_of(data, net))
                 res, spu = FB.eyes(fb, drv, rate)
                 h = [r[0] for r in res[1:-1]]          # DRAM nodes only
                 widths = []
@@ -106,12 +152,16 @@ def main():
                     widths.append(float(np.sum(hh >= need)) / spu)
                 key = (rate, rin)
                 rows.append((net, key, h, widths))
+                if rate == 1.333e9 and not math.isfinite(rin):
+                    w2666[net] = min(widths)
                 w = worst.setdefault(key, [1e9, 1e9, None])
                 if min(h) < w[0]:
                     w[0], w[2] = min(h), net
                 w[1] = min(w[1], min(widths))
     out = ["# Fly-by command/address eyes", "",
-           "Generated by `scripts/si_flyby.py` from the routed sections in `flyby-sections.json`.",
+           "Generated by `scripts/si_flyby.py` from the sections in `flyby-sections.json`, which",
+           "`scripts/flyby_sections.py` reads from the board copper. A DRAM that hangs on a stub",
+           "(copper shared by the segments before and after it) is modelled at the end of that stub.",
            "Model: lossy RLGC lines per routed layer run (KiSI field solver impedances of the",
            "0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.25 pF pad and fan-out per",
            "DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace",
@@ -137,13 +187,21 @@ def main():
             "|---|" + "---|" * (len(order) - 2) + "---|"]
     for r in rows:
         if r[1] is None:
-            out.append(f"| {r[0]} | not fully routed |" + " |" * (len(order) - 2))
+            out.append(f"| {r[0]} | not a fly-by chain |" + " |" * (len(order) - 2))
             continue
         net, (rate, rin), h, widths = r
         if rate == 1.333e9 and not math.isfinite(rin):
             out.append(f"| {net} | " + " | ".join(f"{x * 1000:.0f}" for x in h) + f" | {min(widths):.2f} |")
     out += clock_section(data, drv)
-    with open(os.path.join(DOCS, "si-flyby.md"), "w") as f:
+    out += arrival_section(data, drv, w2666)
+    st = data.get("stubs", {})
+    if st:
+        out += ["", "## Stubs", "", "DRAMs that hang on a stub instead of sitting on the chain:", "",
+                "| Net | DRAM | stub length (mm) |", "|---|---|---|"]
+        for net in sorted(st):
+            for k, runs in sorted(st[net].items(), key=lambda x: int(x[0])):
+                out.append(f"| {net} | {order[int(k)]} | {sum(x for t, x in runs if t != 'via'):.2f} |")
+    with open(dst, "w") as f:
         f.write("\n".join(out) + "\n")
     print("\n".join(out[:20]))
 
