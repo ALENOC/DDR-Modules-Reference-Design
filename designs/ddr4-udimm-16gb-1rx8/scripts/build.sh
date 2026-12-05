@@ -44,6 +44,7 @@ if [[ -f "${KISI:-$HOME/.local/opt/kisi-release/kisi.mjs}" ]]; then
 else
   echo "KiSI not found: skipping si_report.py (set KISI=/path/to/kisi.mjs)"
 fi
+python3 si_figures.py
 ./render_images.sh "$PCB" ../docs/images
 
 

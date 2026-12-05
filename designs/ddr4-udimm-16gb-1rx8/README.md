@@ -23,6 +23,16 @@ the eight DRAMs to the terminations, with the tuned lead-ins in the middle of th
 
 `scripts/render_images.sh` regenerates these images (the build runs it).
 
+## Signal integrity
+
+Worst command/address eye at DDR4-3200 (fly-by model, capacitive DRAM inputs) and the loaded
+command/address to CK0 skew at every DRAM. Method, results and open points are in the
+[signal integrity report](docs/signal-integrity.md).
+
+| Worst CA eye, DDR4-3200 | CA to CK0 skew, loaded |
+| --- | --- |
+| ![Worst CA eye at DDR4-3200](docs/images/si-eye-3200.svg) | ![Loaded CA to CK0 skew](docs/images/si-ca-skew.svg) |
+
 ## Status (rev 0.1)
 
 - Schematic: ERC clean. The unused CK1 pair is terminated with 75 ohm across J1.218/219
@@ -44,8 +54,9 @@ the eight DRAMs to the terminations, with the tuned lead-ins in the middle of th
   smallest margin of any net is 247 ps); the lead-ins are tuned against the same model.
   KiSI has no red data or strobe lanes; its command/address and clock rows assume a 39 ohm
   receiver at every DRAM and do not apply to DDR4 command/address. The two legs of every DQS pair
-  are matched (0.1 to 1.5 ps in the KiSI lane check, down from 12 to 17 ps). See [fly-by eyes](docs/si-flyby.md)
-  and the [signal integrity report](docs/si-report.md).
+  are matched (0.1 to 1.5 ps in the KiSI lane check, down from 12 to 17 ps). See the
+  [signal integrity report](docs/signal-integrity.md), with the [fly-by eyes](docs/si-flyby.md)
+  and the [KiSI tables](docs/si-report.md).
 
 ## Open or regenerate
 
@@ -60,7 +71,8 @@ The build rewrites the generated schematic and PCB. Keep manual layout work in a
 ## Prototype preparation
 
 - [Stackup, routing rules, and fabrication review](docs/stackup-and-rules.md)
-- [Signal integrity report](docs/si-report.md) and [fly-by command/address eyes](docs/si-flyby.md)
+- [Signal integrity report](docs/signal-integrity.md), with the [KiSI tables](docs/si-report.md)
+  and the [fly-by command/address eyes](docs/si-flyby.md)
 - [SPD programming and readback](docs/spd-programming.md)
 - [Hot-air BGA assembly](docs/assembly.md)
 - [Mechanical checks and bring-up](docs/bring-up.md)
