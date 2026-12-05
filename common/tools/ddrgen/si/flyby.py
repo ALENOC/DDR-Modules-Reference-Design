@@ -1,0 +1,197 @@
+"""Fly-by (multi-drop) channel model for DIMM command/address nets.
+
+Frequency domain cascade of lossy RLGC line sections, shunt capacitances for
+vias and DRAM inputs, a far end termination to VTT and a driver behind a
+motherboard line. The pulse response at every DRAM comes from an inverse FFT;
+the eye is the worst case (peak distortion) eye for NRZ data.
+
+numpy only. Units: SI unless the name says otherwise.
+"""
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+C0 = 299_792_458.0
+RHO_CU = 1.72e-8
+
+
+@dataclass
+class Layer:
+    z0: float              # characteristic impedance of the routed width (ohm)
+    er_eff: float          # effective permittivity
+    width_mm: float = 0.1
+    cu_um: float = 35.0
+    tand: float = 0.02
+
+
+@dataclass
+class Driver:
+    r: float = 34.0        # output impedance
+    v_high: float = 1.2
+    v_low: float = 0.0
+    rise_ps: float = 150.0  # 20-80 %
+    mb_z0: float = 45.0    # motherboard trace
+    mb_delay_ps: float = 500.0
+    mb_loss_db_nyq: float = 1.0
+
+
+@dataclass
+class FlyBy:
+    """sections[k] is the list of runs from node k to node k+1; node 0 is the
+    contact, nodes 1..n are DRAMs, the last node is the termination resistor."""
+    sections: list
+    layers: dict
+    c_in_pf: float = 1.2   # DRAM input capacitance (CA pins, no ODT on DDR4 CA)
+    r_in: float = math.inf  # set to 39 to reproduce a model with a resistive receiver
+    c_node_pf: float = 0.25  # pad, fan-out via and dog-bone at each DRAM
+    c_via_pf: float = 0.3  # each via along the route
+    r_term: float = 39.0
+    v_tt: float = 0.6
+    c_term_pf: float = 0.3
+    extra_pf: dict = field(default_factory=dict)
+    loads: dict = field(default_factory=dict)   # node -> number of DRAM inputs (default 1)
+
+
+def _line_abcd(f, length_m, lay: Layer):
+    w = 2 * np.pi * f
+    L = lay.z0 * math.sqrt(lay.er_eff) / C0
+    C = math.sqrt(lay.er_eff) / (C0 * lay.z0)
+    rdc = RHO_CU / (lay.width_mm * 1e-3 * lay.cu_um * 1e-6)
+    delta = np.sqrt(RHO_CU / (np.pi * np.maximum(f, 1.0) * 4e-7 * np.pi))
+    rac = RHO_CU / (2 * (lay.width_mm * 1e-3) * delta)     # both faces of the strip
+    R = np.maximum(rdc, rac)
+    G = w * C * lay.tand
+    Z = R + 1j * w * L
+    Y = G + 1j * w * C
+    gam = np.sqrt(Z * Y)
+    zc = np.sqrt(Z / Y)
+    gl = gam * length_m
+    ch, sh = np.cosh(gl), np.sinh(gl)
+    return ch, zc * sh, sh / zc, ch
+
+
+def _mb_abcd(f, drv: Driver, rate):
+    """Motherboard trace: lossless delay with a loss that is drv.mb_loss_db_nyq at Nyquist,
+    growing with sqrt(f)."""
+    fn = rate / 2
+    a = drv.mb_loss_db_nyq / 8.686 * np.sqrt(np.maximum(f, 1.0) / fn)
+    gl = a + 1j * 2 * np.pi * f * drv.mb_delay_ps * 1e-12
+    ch, sh = np.cosh(gl), np.sinh(gl)
+    z = drv.mb_z0
+    return ch, z * sh, sh / z, ch
+
+
+def _mul(m1, m2):
+    a1, b1, c1, d1 = m1
+    a2, b2, c2, d2 = m2
+    return a1 * a2 + b1 * c2, a1 * b2 + b1 * d2, c1 * a2 + d1 * c2, c1 * b2 + d1 * d2
+
+
+def _shunt(f, y):
+    one = np.ones_like(f, dtype=complex)
+    return one, 0 * one, y * one, one
+
+
+def transfer(fb: FlyBy, drv: Driver, f, rate):
+    """Voltage at every node (contact, DRAMs, termination) per volt of source EMF.
+    Returns an array (nodes, freqs)."""
+    w = 2 * np.pi * f
+    n_nodes = len(fb.sections) + 1
+    # admittance to ground at each node
+    yn = []
+    for k in range(n_nodes):
+        y = np.zeros_like(f, dtype=complex)
+        if 0 < k < n_nodes - 1:
+            m = fb.loads.get(k, 1)
+            y = y + m * 1j * w * (fb.c_in_pf + fb.c_node_pf) * 1e-12
+            if math.isfinite(fb.r_in) and m:
+                y = y + m / fb.r_in
+        if k == n_nodes - 1:
+            y = y + 1.0 / fb.r_term + 1j * w * fb.c_term_pf * 1e-12
+        y = y + 1j * w * fb.extra_pf.get(k, 0.0) * 1e-12
+        yn.append(y)
+    # chain from node k to the far end as ABCD, built backwards
+    # M_k: from node k (after its shunt) to the end
+    one = np.ones_like(f, dtype=complex)
+    Mtail = (one, 0 * one, 0 * one, one)
+    mats = [None] * n_nodes
+    Mtail = _mul(_shunt(f, yn[-1]), Mtail)
+    mats[-1] = Mtail
+    for k in range(n_nodes - 2, -1, -1):
+        sec = (one, 0 * one, 0 * one, one)
+        for kind, length in fb.sections[k]:
+            if kind == "via":
+                sec = _mul(sec, _shunt(f, 1j * w * fb.c_via_pf * 1e-12))
+            else:
+                sec = _mul(sec, _line_abcd(f, length * 1e-3, fb.layers[kind]))
+        Mtail = _mul(_shunt(f, yn[k]), _mul(sec, mats[k + 1]))
+        mats[k] = Mtail
+    # source: EMF -> driver R -> motherboard line -> node 0
+    Mfull = _mul((one, drv.r * one, 0 * one, one), _mul(_mb_abcd(f, drv, rate), mats[0]))
+    # the far end is open (all loads are shunts): V_end = EMF / A_full
+    v_end = 1.0 / Mfull[0]
+    out = np.zeros((n_nodes, len(f)), complex)
+    for k in range(n_nodes):
+        out[k] = v_end * mats[k][0]
+    return out
+
+
+def pulse_responses(fb: FlyBy, drv: Driver, rate, fmax=40e9, t_window=40e-9):
+    df = 1.0 / t_window
+    n = int(fmax / df)
+    f = np.arange(n + 1) * df
+    f[0] = df * 1e-3
+    H = transfer(fb, drv, f, rate)
+    H[:, 0] = H[:, 0].real
+    ui = 1.0 / rate
+    # Gaussian edge with the given 20-80 % rise time
+    sigma = drv.rise_ps * 1e-12 / 1.683
+    edge = np.exp(-0.5 * (2 * np.pi * f * sigma) ** 2)
+    # pulse of one UI
+    spec = (1 - np.exp(-2j * np.pi * f * ui)) / (2j * np.pi * f)
+    spec[0] = ui
+    swing = drv.v_high - drv.v_low
+    N = 2 * n
+    dt = 1.0 / (N * df)
+    p = np.fft.irfft(H * spec * edge * swing, N) / dt
+    t = np.arange(N) * dt
+    s = np.fft.irfft(H * edge / (2j * np.pi * f) * swing, N) / dt  # step (for the DC levels)
+    return t, p, ui
+
+
+def eyes(fb: FlyBy, drv: Driver, rate, n_isi=40):
+    """Worst case eye per node: (height V, width UI, high level, low level)."""
+    t, p, ui = pulse_responses(fb, drv, rate)
+    dt = t[1] - t[0]
+    spu = int(round(ui / dt))
+    res = []
+    for k in range(p.shape[0]):
+        pk = p[k]
+        i_peak = int(np.argmax(pk))
+        best = (-1e9, 0)
+        heights = []
+        for off in range(-spu // 2, spu // 2):
+            i0 = i_peak + off
+            cur = pk[i0]
+            isi = np.array([pk[i0 + m * spu] for m in range(-n_isi, n_isi + 1)
+                            if m != 0 and 0 <= i0 + m * spu < len(pk)])
+            h = cur - np.sum(np.abs(isi))
+            heights.append(h)
+            if h > best[0]:
+                best = (h, off)
+        heights = np.array(heights)
+        res.append((float(best[0]), heights))
+    return res, spu
+
+
+def dc_levels(fb: FlyBy, drv: Driver):
+    """Steady high and low voltage at each DRAM (resistive divider to VTT)."""
+    rin = fb.r_in
+    g = 1.0 / fb.r_term + (0 if not math.isfinite(rin) else (len(fb.sections) - 1) / rin)
+    # Thevenin: source through driver R, loads to VTT (term) and to ground (rx, if any)
+    def level(v):
+        gs = 1.0 / drv.r
+        return (v * gs + fb.v_tt / fb.r_term) / (gs + g)
+    return level(drv.v_high), level(drv.v_low)

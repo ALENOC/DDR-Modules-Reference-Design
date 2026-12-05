@@ -1,0 +1,12 @@
+router run: 7935 items added, 11 connections failed
+A3 segment 3
+A3 segment 5
+A4 segment 2
+A7 segment 7
+A8 segment 6
+A10 segment 1
+BA1 segment 3
+ACT_N segment 1
+PAR segment 2
+RESET_N segment 4
+DQS4_N

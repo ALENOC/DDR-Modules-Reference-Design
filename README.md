@@ -1,0 +1,16 @@
+# DDR Module Reference Designs
+
+KiCad projects for socketed DRAM modules, with reusable footprints, symbols, and generation tools. The first board is a 16 GB DDR4 UDIMM for assembly with eight new FBGA DRAM packages.
+
+| Module | Status |
+| --- | --- |
+| [DDR4 UDIMM 16 GB 1Rx8](designs/ddr4-udimm-16gb-1rx8/) | Engineering draft, routing and signal integrity work in progress |
+| DDR4 UDIMM 32 GB | Planned |
+| DDR4 RDIMM 128 GB | Planned |
+| [DDR5 UDIMM 64 GB 2Rx8](designs/ddr5-udimm-64gb-2rx8/) | Engineering draft, first routing and signal integrity screening |
+
+The planned modules require their own platform, component, and manufacturing reviews. Routing and signal integrity are checked per design.
+
+`common/kicad/` contains the shared KiCad libraries. `common/tools/` contains Python generators and tests. Each project under `designs/` contains its own hardware, SPD images, scripts, and documentation.
+
+Licensed under [CERN-OHL-S-2.0](LICENSE).
