@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") (uuid "d2c419e3-c005-546f-9aaf-1c25b1898f93") (paper "A1") (title_block (title "DDR4 UDIMM 16 GB 1Rx8 (8x 16 Gb x8) - DRAM byte lanes 0-3") (date "2026-12-05") (rev "0.1") (company "DDR Module Reference Designs") (comment 1 "License: CERN-OHL-S-2.0") (comment 2 "Generated from scripts/design.py, edit the script and regenerate")) (lib_symbols (symbol "Device:C"
+(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") (uuid "d2c419e3-c005-546f-9aaf-1c25b1898f93") (paper "A1") (title_block (title "DDR4 UDIMM 16 GB 1Rx8 (8x 16 Gb x8) - DRAM byte lanes 0-3") (date "2026-12-05") (rev "0.1") (company "DDR Modules Reference Design") (comment 1 "License: CERN-OHL-S-2.0") (comment 2 "Generated from scripts/design.py, edit the script and regenerate")) (lib_symbols (symbol "Device:C"
 		(pin_numbers
 			(hide yes)
 		)

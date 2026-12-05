@@ -165,7 +165,7 @@ class Sheet:
         w, h = PAPER[self.paper]
         libs = " ".join(lib_symbol(lid)[0] for lid in sorted(self.libs))
         tb = (f'(title_block (title {q(D.TITLE + " - " + self.title)}) (date {q(DATE)}) (rev {q(D.REVISION)}) '
-              f'(company "DDR Module Reference Designs") (comment 1 "License: CERN-OHL-S-2.0") '
+              f'(company "DDR Modules Reference Design") (comment 1 "License: CERN-OHL-S-2.0") '
               f'(comment 2 "Generated from scripts/design.py, edit the script and regenerate"))')
         body = (f'(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") '
                 f'(uuid {q(self.uuid)}) (paper {q(self.paper)}) {tb} (lib_symbols {libs}) ' +
@@ -258,7 +258,7 @@ def write_root(sheets):
     for i, n in enumerate(notes):
         items.append(f'(text {q(n)} (exclude_from_sim no) (at 30 {num(90 + 8 * i)} 0) (effects (font (size 2 2)) (justify left)) (uuid {q(uid("root", "note", i))}))')
     tb = (f'(title_block (title {q(D.TITLE)}) (date {q(DATE)}) (rev {q(D.REVISION)}) '
-          f'(company "DDR Module Reference Designs") (comment 1 "License: CERN-OHL-S-2.0"))')
+          f'(company "DDR Modules Reference Design") (comment 1 "License: CERN-OHL-S-2.0"))')
     body = (f'(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") '
             f'(uuid {q(ROOT_UUID)}) (paper "A3") {tb} (lib_symbols) ' + "\n".join(items) +
             ' (sheet_instances (path "/" (page "1"))) (embedded_fonts no))\n')
@@ -270,11 +270,11 @@ def write_project_files():
     with open(os.path.join(HW, "sym-lib-table"), "w") as f:
         f.write('(sym_lib_table (version 7)\n  (lib (name "ddr_modules")(type "KiCad")'
                 '(uri "${KIPRJMOD}/../../../common/kicad/symbols/ddr_modules.kicad_sym")'
-                '(options "")(descr "DDR Module Reference Designs shared symbols"))\n)\n')
+                '(options "")(descr "DDR Modules Reference Design shared symbols"))\n)\n')
     with open(os.path.join(HW, "fp-lib-table"), "w") as f:
         f.write('(fp_lib_table (version 7)\n  (lib (name "ddr_modules")(type "KiCad")'
                 '(uri "${KIPRJMOD}/../../../common/kicad/footprints/ddr_modules.pretty")'
-                '(options "")(descr "DDR Module Reference Designs shared footprints"))\n)\n')
+                '(options "")(descr "DDR Modules Reference Design shared footprints"))\n)\n')
 
 
 if __name__ == "__main__":
