@@ -22,7 +22,7 @@ REVISION = "0.1"
 
 # ------------------------------------------------------------------ parts
 DRAM_MPN = "MT40A2G8SA-062E:F"
-DRAM_ALT = "Samsung K4AAG085WB-MCWE / SK hynix H5ANAG8NCJR-XNC (78-ball 16 Gb x8)"
+DRAM_ALT = "Micron MT40A2G8SA-062E IT:F (7.5x11 mm); other vendors: docs/dram-alternatives.md"
 SPD_MPN = "34AA04-I/ST"
 
 FP_DRAM = "ddr_modules:FBGA-78_7.5x11mm_P0.8mm_DIMM"

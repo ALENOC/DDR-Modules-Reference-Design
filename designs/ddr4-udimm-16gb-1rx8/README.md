@@ -1,6 +1,6 @@
 # DDR4 UDIMM 16 GB 1Rx8
 
-This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8SA-062E:F devices for one 64-bit rank. The board targets the Gigabyte Z370P D3 validation setup, with one module tested first and four 16 GB modules as the eventual 64 GB configuration. Platform compatibility and achievable speed remain to be tested. [Micron part catalog](https://www.micron.com/products/memory/dram-components/ddr4-sdram/part-catalog), [Gigabyte motherboard specifications](https://www.gigabyte.com/Motherboard/Z370P-D3-rev-10/sp)
+This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8SA-062E:F devices for one 64-bit rank. The board targets the Gigabyte Z370P D3 validation setup, with one module tested first and four 16 GB modules as the eventual 64 GB configuration. Platform compatibility and achievable speed remain to be tested. 16 Gb x8 parts of other vendors are compared in [DRAM alternatives](docs/dram-alternatives.md). [Micron part catalog](https://www.micron.com/products/memory/dram-components/ddr4-sdram/part-catalog), [Gigabyte motherboard specifications](https://www.gigabyte.com/Motherboard/Z370P-D3-rev-10/sp)
 
 **Engineering draft.** The current routing, signal integrity, mechanics, assembly, and bring-up need validation before fabrication or use in a host.
 
@@ -73,6 +73,8 @@ The build rewrites the generated schematic and PCB. Keep manual layout work in a
 - [Stackup, routing rules, and fabrication review](docs/stackup-and-rules.md)
 - [Signal integrity report](docs/signal-integrity.md), with the [KiSI tables](docs/si-report.md)
   and the [fly-by command/address eyes](docs/si-flyby.md)
+- [DRAM alternatives](docs/dram-alternatives.md): 16 Gb x8 parts from Samsung, Nanya,
+  Intelligent Memory, ISSI and CXMT checked against this board
 - [SPD programming and readback](docs/spd-programming.md)
 - [Hot-air BGA assembly](docs/assembly.md)
 - [Mechanical checks and bring-up](docs/bring-up.md)
