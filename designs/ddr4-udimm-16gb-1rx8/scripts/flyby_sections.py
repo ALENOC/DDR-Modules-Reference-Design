@@ -4,7 +4,7 @@ Writes docs/flyby-sections.json for si_flyby.py: for every fly-by net the
 copper path between consecutive chain nodes (contact, the fan-out via of each
 DRAM in fly-by order, the termination pad) as runs of [layer, length mm] with
 a ["via", 0] entry at every layer change. The geometry comes from the board
-itself, so route repairs and track cleanup after route.py are included.
+itself, so the command/address rebuild and track cleanup after route.py are included.
 
 A node that does not sit on the path between its neighbours hangs on a stub:
 the path to the next node runs back over copper that the previous segment
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import design as D  # noqa: E402
 import gen_pcb  # noqa: E402
 
-LAYERS = {P.F_Cu: "F.Cu", P.In2_Cu: "In2.Cu", P.In3_Cu: "In3.Cu", P.B_Cu: "B.Cu"}
+LAYERS = {P.F_Cu: "F.Cu", P.In2_Cu: "In2.Cu", P.In4_Cu: "In4.Cu", P.In5_Cu: "In5.Cu", P.B_Cu: "B.Cu"}
 TOL = 1000          # nm: a point on a track body closer than this splits the track
 STUB_MIN = 0.5      # mm: shared copper shorter than this is the joint at a via rim
 HW = 50000          # nm: half the narrowest track; an end this close to a via or pad touches it

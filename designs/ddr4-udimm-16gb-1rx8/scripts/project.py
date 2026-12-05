@@ -10,7 +10,7 @@ import design as D  # noqa: E402
 
 HW = os.path.join(os.path.dirname(D.HERE), "hardware")
 
-# Routing widths are a density compromise for 0.8 mm pitch BGAs on a 6-layer
+# Routing widths are a density compromise for 0.8 mm pitch BGAs on an 8-layer
 # card; see docs/stackup-and-rules.md for the impedance discussion.
 CLASSES = [
     # name, track, clearance, via_d, via_drill, dp_width, dp_gap

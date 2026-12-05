@@ -8,26 +8,23 @@ This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8S
 
 - Schematic: ERC clean. The unused CK1 pair is terminated with 75 ohm across J1.218/219
   (R37), as on single rank reference modules.
-- Board: all eight previously open connections are closed. KiCad reports zero DRC violations,
-  unconnected items and schematic parity differences. The layout has no front or back
-  silkscreen. Track cleanup consolidated 1,201 segments and removed 14 unused vias.
-  See [routing closure](docs/routing-closure.md) and [DRC](docs/drc.rpt).
-- Fly-by topology: the closure repairs give continuity, but five command/address nets are
-  no longer clean fly-by chains. `scripts/flyby_sections.py` follows the copper of every
-  fly-by net from the contact through each DRAM fan-out via to the termination and finds
-  DRAMs that hang on a stub: A2 at U3 (10.7 mm), A6 at U6 (11.0 mm) and U1 (5.6 mm), A12 at
-  U3 (7.7 mm). A4 has no path from U2 to U3 that avoids the other DRAM vias, and the A2 and
-  A14_WE_N repairs take long detours (the A2 hop from U3 to U4 is 67.6 mm). BA0 (2.9 mm at
-  U3), RESET_N and ALERT_N carry short stubs from the first routing pass. These repairs have
-  to be redone so that they join only at the fan-out vias.
-- Signal integrity: fails. With capacitive DRAM inputs the narrowest command/address eye at
-  DDR4-2666 is 0.28 UI wide (A2), against the 0.5 UI screen; A12 and A6 are below 0.4 UI.
-  The CA to CK0 arrival check in [fly-by eyes](docs/si-flyby.md) puts the CK0 edge outside
-  the CA eye on A2, A12 and A14_WE_N (repairs) and on A9 and BA1 (first routing pass, no
-  length matching), with A6 (+1 ps) and A16_RAS_N (+19 ps) at the edge. The CK0 pair passes
-  (380 mV, 0.63 of the half period at 2666). The earlier DDR4-2666 pass covered only the
-  nets that the first routing pass had closed and is withdrawn. Repairing the stubs and
-  matching command/address lengths to CK0 are both needed before fabrication.
+- Board: eight layers (three stripline signal layers between ground and VDD planes, see
+  [stackup](docs/stackup-and-rules.md)). KiCad reports zero DRC violations, unconnected items
+  and schematic parity differences. No square corners remain on any net. The layout has no
+  front or back silkscreen. See [routing closure](docs/routing-closure.md) and
+  [DRC](docs/drc.rpt).
+- Command/address bus: rebuilt as a matched fly-by. Every hop between neighbouring DRAMs is
+  the same copper on one stripline layer per net, the hops are within 0.31 mm of the clock
+  hop, and the contact to U1 lead-ins are tuned to at most 4.6 ps of skew to CK0 at every
+  DRAM (board geometry). All 30 fly-by nets are clean chains with no stubs. VPP and VREFCA
+  are trees routed around the bus.
+- Signal integrity: the fly-by model passes at DDR4-2666 (narrowest eye 293 mV, 0.67 UI) and
+  DDR4-3200 (284 mV, 0.64 UI) with capacitive DRAM inputs; the CK0 pair passes at both rates.
+  With loading, the largest CA to CK0 arrival skew is +31 ps (CKE0 at U9, 225 ps margin).
+  KiSI has no red data or strobe lanes; its command/address and clock rows assume a 39 ohm
+  receiver at every DRAM and do not apply to DDR4 command/address. Open: 12 to 17 ps of skew
+  between the DQS legs in the KiSI 4-port check. See [fly-by eyes](docs/si-flyby.md) and the
+  [signal integrity report](docs/si-report.md).
 
 ## Open or regenerate
 
@@ -37,7 +34,7 @@ Open [the KiCad project](hardware/ddr4_udimm_16gb_1rx8.kicad_pro). Keep the repo
 ./scripts/build.sh
 ```
 
-The build rewrites the generated schematic and PCB. Keep manual layout work in a separate copy or branch before regenerating. Check the reports under `docs/`. ERC covers the schematic, DRC reports board rules and connectivity, and the routing log records generator misses before the reference-board repairs.
+The build rewrites the generated schematic and PCB. Keep manual layout work in a separate copy or branch before regenerating. Check the reports under `docs/`. ERC covers the schematic, DRC reports board rules and connectivity, and the routing log records the router's misses and the outcome of the command/address rebuild that replaces them. A full build takes about 25 minutes.
 
 ## Prototype preparation
 

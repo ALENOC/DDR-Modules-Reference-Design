@@ -68,7 +68,7 @@ def pt(x, y):
 class Builder:
     def __init__(self):
         self.b = P.CreateEmptyBoard()
-        self.b.SetCopperLayerCount(6)
+        self.b.SetCopperLayerCount(8)
         ds = self.b.GetDesignSettings()
         ds.SetBoardThickness(mm(1.40))
         self.nets = {}
@@ -332,15 +332,16 @@ def vtt_feed(bd):
     bd.track((x, top + 0.3), (x, top - 0.9), P.B_Cu, 0.6, "VTT")
     for y in (top - 0.9, top - 1.6):
         bd.via((x, y), "VTT")
-    # stitch the top-layer VTT strip to the VTT island on In4
+    # stitch the top-layer VTT strip to the VTT island on In3
     for i in range(6):
         bd.via((128.15, 2.25 + 2.6 * i), "VTT")
 
 
 def zones(bd):
     bd.zone(P.In1_Cu, "GND", 0, 0, W, H, 0, "GND plane")
-    bd.zone(P.In4_Cu, "VDD", 0, 0, W, H, 0, "VDD plane")
-    bd.zone(P.In4_Cu, "VTT", 124.9, 0.6, 131.4, 17.95, 2, "VTT island")
+    bd.zone(P.In3_Cu, "VDD", 0, 0, W, H, 0, "VDD plane")
+    bd.zone(P.In3_Cu, "VTT", 124.9, 0.6, 131.4, 17.95, 2, "VTT island")
+    bd.zone(P.In6_Cu, "GND", 0, 0, W, H, 0, "GND plane 2")
     bd.zone(P.F_Cu, "VTT", 126.75, 0.9, 129.55, 17.95, 2, "VTT strip")
     bd.zone(P.F_Cu, "GND", 0, 0, W, H, 0, "GND top")
     bd.zone(P.B_Cu, "GND", 0, 0, W, H, 0, "GND bottom")
@@ -356,11 +357,15 @@ STACKUP = """    (stackup
       (layer "In1.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 2" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In2.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 3" (type "prepreg") (thickness 0.87) (material "PP 7628x4") (epsilon_r 4.4) (loss_tangent 0.02))
+      (layer "dielectric 3" (type "prepreg") (thickness 0.2) (material "PP 1080x2") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In3.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 4" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In4.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 5" (type "prepreg") (thickness 0.0994) (material "PP 2116") (epsilon_r 4.16) (loss_tangent 0.02))
+      (layer "dielectric 5" (type "prepreg") (thickness 0.54) (material "PP 7628x3") (epsilon_r 4.4) (loss_tangent 0.02))
+      (layer "In5.Cu" (type "copper") (thickness 0.0152))
+      (layer "dielectric 6" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+      (layer "In6.Cu" (type "copper") (thickness 0.0152))
+      (layer "dielectric 7" (type "prepreg") (thickness 0.0994) (material "PP 2116") (epsilon_r 4.16) (loss_tangent 0.02))
       (layer "B.Cu" (type "copper") (thickness 0.035))
       (layer "B.Mask" (type "Bottom Solder Mask") (thickness 0.01))
       (layer "B.Paste" (type "Bottom Solder Paste"))
@@ -379,7 +384,8 @@ def patch_stackup(path):
     s = s.replace("(setup\n", "(setup\n" + STACKUP, 1)
     # layer names for the inner layers
     for old, new in (('"In1.Cu" signal', '"In1.Cu" power "GND"'), ('"In2.Cu" signal', '"In2.Cu" signal "SIG2"'),
-                     ('"In3.Cu" signal', '"In3.Cu" signal "SIG3"'), ('"In4.Cu" signal', '"In4.Cu" power "VDD"')):
+                     ('"In3.Cu" signal', '"In3.Cu" power "VDD"'), ('"In4.Cu" signal', '"In4.Cu" signal "SIG4"'),
+                     ('"In5.Cu" signal', '"In5.Cu" signal "SIG5"'), ('"In6.Cu" signal', '"In6.Cu" power "GND2"')):
         s = s.replace(old, new, 1)
     open(path, "w").write(s)
 

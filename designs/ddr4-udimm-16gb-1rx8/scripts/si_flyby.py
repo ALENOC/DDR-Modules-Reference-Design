@@ -24,12 +24,15 @@ from ddrgen.si import flyby as FB  # noqa: E402
 
 DOCS = os.path.join(os.path.dirname(D.HERE), "docs")
 
-# KiSI field solver, routed 0.1 mm tracks (kisi net, rev 0.1 stackup): median per layer
+# KiSI field solver, routed 0.1 mm tracks (kisi net on A2, A3, ACT_N and CK0_P,
+# 8-layer stackup): length weighted median per layer; er_eff from the field
+# solver delay per mm (ca_bus.VEL: 6.06 ps/mm outer, 6.95 In2, 7.0 In4 and In5)
 LAYERS = {
-    "F.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 62)), er_eff=3.3, cu_um=35),
-    "B.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 62)), er_eff=3.3, cu_um=35),
-    "In2.Cu": FB.Layer(z0=float(os.environ.get("Z_IN", 54)), er_eff=4.5, cu_um=15.2),
-    "In3.Cu": FB.Layer(z0=float(os.environ.get("Z_IN", 54)), er_eff=4.5, cu_um=15.2),
+    "F.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 61)), er_eff=3.3, cu_um=35),
+    "B.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 61)), er_eff=3.3, cu_um=35),
+    "In2.Cu": FB.Layer(z0=float(os.environ.get("Z_IN2", 49.4)), er_eff=4.34, cu_um=15.2),
+    "In4.Cu": FB.Layer(z0=float(os.environ.get("Z_IN", 53.4)), er_eff=4.40, cu_um=15.2),
+    "In5.Cu": FB.Layer(z0=float(os.environ.get("Z_IN", 53.4)), er_eff=4.40, cu_um=15.2),
 }
 AC_MV = {1.333e9: 100, 1.6e9: 90}   # JESD79-4 CA AC input level, DDR4-2666 uses AC100 here (conservative)
 

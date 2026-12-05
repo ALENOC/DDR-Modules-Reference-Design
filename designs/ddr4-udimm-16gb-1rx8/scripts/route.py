@@ -1,7 +1,7 @@
 """Grid router for the DDR4 UDIMM board.
 
 A deterministic A* router on a 0.1 mm grid over the four signal layers
-(F.Cu, In2.Cu, In3.Cu, B.Cu). It is written for this card, not as a general
+(F.Cu, In2.Cu, In4.Cu, B.Cu). It is written for this card, not as a general
 autorouter:
 
   * fly-by nets (clock, command, address, control) are routed as a chain
@@ -33,8 +33,8 @@ from ddrgen.pinouts import ddr4_x8_fbga78 as X8  # noqa: E402
 
 GRID = 0.1
 OX, OY = gen_pcb.OX, gen_pcb.OY
-LAYERS = [P.F_Cu, P.In2_Cu, P.In3_Cu, P.B_Cu]
-LNAME = ["F.Cu", "In2.Cu", "In3.Cu", "B.Cu"]
+LAYERS = [P.F_Cu, P.In2_Cu, P.In4_Cu, P.B_Cu]
+LNAME = ["F.Cu", "In2.Cu", "In4.Cu", "B.Cu"]
 CLR = 0.10                    # copper clearance (net classes)
 TW = 0.10                     # routed track width
 MARGIN = 0.025                # grid safety margin

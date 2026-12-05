@@ -1,20 +1,97 @@
 # Routing closure
 
-The generated board previously had seven open command/address segments and one open VPP link. The reference route repair closes all eight. The repairs join the two disconnected sections of each net, but not always at the fan-out vias. `scripts/flyby_sections.py` shows that the A2, A6 and A12 repairs meet already routed copper of the same net away from the target via, which leaves a DRAM on a stub (A2 10.7 mm at U3, A6 11.0 mm at U6 and 5.6 mm at U1, A12 7.7 mm at U3); A4 has no chain path from U2 to U3. Several routes take long detours through available routing space (A2 from U3 to U4 is 67.6 mm, A14_WE_N skews 0.4 ns against CK0 at U7). These nets are not valid fly-by chains and the repairs have to be redone. The repair preserves the BGA pads and the original functional fan-out vias.
+`scripts/build.sh` routes the board in four steps:
 
-Track cleanup merged collinear copper and shortened 117 paths with local jog reductions. It preserved the original clock and strobe lengths. Fourteen vias flagged as dangling by KiCad were removed. Both silkscreen layers are empty. Fabrication layers retain their reference data.
+1. `route.py` routes the data lanes, the local nets, the supplies and a first
+   command/address pass. Its [routing log](routing-log.txt) lists the command/address
+   segments it could not close.
+2. `ca_cell.py` routes one fly-by hop on a periodic cell one package pitch wide. The four
+   DRAMs of each half sit at a 9.3 mm pitch with the same package, rotation and fan-out,
+   so the copper between two neighbouring packages can be the same at every position.
+   The layer and order of every net in the cell come from a simulated annealing search
+   that is kept in `ca-assign.json`; the routed cell is `ca-cell.json`.
+3. `ca_bus.py` removes all command/address, VPP and VREFCA copper and builds the bus again
+   around the cell, then the VPP and VREFCA trees. Its outcome is appended to the routing
+   log.
+4. `clean_tracks.py` merges collinear segments, shortens small jogs, cuts square corners
+   and removes the vias that KiCad reports as dangling. `remove_silkscreen.py` empties both
+   silkscreen layers.
 
-KiCad 10.0.8 reported zero ERC errors, zero DRC violations, zero unconnected items, and zero differences from the schematic. The full route repair, track cleanup and silkscreen removal were replayed on an independent copy of the preceding reference board with the same DRC result.
+## Command/address bus
+
+- Every hop from U1 to U4 and from U6 to U9 is the same copper. Each net keeps one
+  stripline layer from U1 to U9 (In2.Cu: 11 nets including the CK0 pair, In4.Cu: 9,
+  In5.Cu: 10), so the only vias on a chain are the DRAM fan-out vias and equal length
+  means equal delay on one layer. Between layers the delay per mm differs slightly
+  (6.95 ps/mm on In2, 7.0 on In4 and In5), and more so with the DRAM loading (below).
+- Hop lengths are within 0.31 mm of the clock hop (11.1 mm). The CK0 legs match to
+  0.02 mm.
+- U4 to U6 are parallel copies of one path per layer, of equal length.
+- U9 leaves on the layer of the hop to the 39 ohm VTT terminations; CK0 ends on its
+  36 ohm pair.
+- The lead-ins from the contacts to U1 carry the delay tuning: `ca_bus.py` measures the
+  delay of every section on the board and retunes until the skew to CK0 from the board
+  geometry is at most 4.6 ps at every DRAM (two passes on the current board).
+- Routing is octilinear: 45 degree bends only, at least 0.3 mm of straight track between
+  two bends.
+
+`flyby_sections.py` follows every fly-by net from the contact through each DRAM fan-out
+via to the termination: all 30 nets are clean chains, with no DRAM on a stub.
+
+## VPP and VREFCA
+
+Both are routed last, around the finished bus, as trees grown from the edge contacts. Each
+decoupling capacitor joins the fan-out via of its own DRAM on B.Cu, so the decoupling loop
+stays under the package and no capacitor sits in series with the trunk. The two VPP balls of
+each DRAM are joined next, then every part still apart joins the nearest copper of the
+tree. The outer layers sit behind a ground plane (In1, In6) from the command/address
+striplines, so they are preferred. VREFCA uses an inner layer only to cross the bus between
+U4 and U6. No VPP or VREFCA track runs within 0.45 mm (centre to centre) of another net on
+an inner layer.
+
+| Net | Length (mm) | Vias | Layers |
+| --- | ---: | ---: | --- |
+| VPP | 246 | 40 | F.Cu 102, B.Cu 118, In2 9, In4 14, In5 3 |
+| VREFCA | 144 | 15 | F.Cu 19, B.Cu 115, In4 10 |
+
+## Cleanup and checks
+
+Track cleanup consolidated 169 segments, shortened 12 paths and cut 7 square corners into
+45 degree bends. No corner sharper than 45 degrees and no acute junction remains on any
+net. Length matched copper (CK0, CK1, DQS pairs and the command/address bus) gets collinear
+merges only, so the tuned lengths stay as built. One dangling via was removed. Both
+silkscreen layers are empty.
+
+KiCad 10.0.8 reports zero ERC errors, zero DRC violations, zero unconnected items and zero
+differences from the schematic.
 
 ## Signal integrity
 
-KiSI screening on the closed board produced the following results with its linear DDR4 profiles. The command/address profile uses a simplified receiver model. The fly-by model in [si-flyby.md](si-flyby.md) now reads the closed board and fails: see the README status.
+Fly-by eyes ([si-flyby.md](si-flyby.md), DDR4 command/address inputs are capacitive):
+
+| Rate | Narrowest eye height | Narrowest eye width | CK0 pair |
+| --- | ---: | ---: | --- |
+| DDR4-2666 | 293 mV (A14_WE_N) | 0.67 UI | 390 mV, pass |
+| DDR4-3200 | 284 mV (A0) | 0.64 UI | 333 mV, pass |
+
+With the DRAM loading included, the largest CA to CK0 arrival skew is +31 ps (CKE0 at U9),
+which leaves 225 ps of margin to the edge of the CA eye. The skew grows along the chain on
+In4 and In5 against the clock on In2: the loaded delay per hop differs slightly between the
+layers (about 49 ohm on In2, 53 ohm on In4 and In5).
+
+KiSI screening with its linear DDR4 profiles:
 
 | Class | Green | Yellow | Red |
 |---|---:|---:|---:|
-| Data | 9 | 63 | 0 |
-| DQS | 6 | 2 | 0 |
+| Data | 10 | 62 | 0 |
+| DQS | 4 | 4 | 0 |
 | Command/address | 0 | 0 | 27 |
 | Clock | 0 | 0 | 1 |
 
-The next layout validation still needs stage-level CA/CK timing, length matching and review of coupled sections. A clean DRC confirms continuity and compliance with the configured layout rules. It does not characterize operation at 2666 or 3200 MT/s.
+The command/address and clock rows are red because KiSI's `ddr4_ca` profile puts a 39 ohm
+receiver at every DRAM, which DDR4 does not have on command/address; see
+[si-report.md](si-report.md). The worst crosstalk in the KiSI scan is 0.18 % NEXT.
+
+Open points: the DQS pairs show 12 to 17 ps of skew between the legs in the KiSI 4-port
+check, and the loaded CA to CK0 skew could be trimmed per layer. A clean DRC and these
+screens do not characterize operation at 2666 or 3200 MT/s.

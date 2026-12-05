@@ -49,10 +49,22 @@ def _byte_pins(b):
     return [p for p, n in EDGE.PINS.items() if n in names]
 
 
-def dram_center(ref):
-    b = DRAMS[ref]
+DRAM_PITCH = 9.3  # mm: one pitch in each group of four, so the command/address
+                  # copper between two packages repeats exactly (scripts/ca_cell.py)
+
+
+def _lane_center(b):
     xs = [EDGE.contact_x(p) for p in _byte_pins(b)]
-    return (round((min(xs) + max(xs)) / 2, 1), DRAM_Y)
+    return (min(xs) + max(xs)) / 2
+
+
+def dram_center(ref):
+    """Package centre: the four DRAMs of each half sit at DRAM_PITCH, the
+    group centred on its byte lanes (within 0.1 mm of each lane centre)."""
+    b = DRAMS[ref]
+    group = range(0, 4) if b < 4 else range(4, 8)
+    base = sum(_lane_center(g) - DRAM_PITCH * (g - group[0]) for g in group) / 4
+    return (round(round(base, 1) + DRAM_PITCH * (b - group[0]), 2), DRAM_Y)
 
 
 def ball_xy(ref, ball):

@@ -1,9 +1,21 @@
-router run: 8352 items added, 8 connections failed
-A2 segment 3
-A4 segment 2
-A5 segment 6
-A6 segment 1
-A6 segment 5
-A12 segment 3
-A14_WE_N segment 2
-VPP link 23
+router run: 8107 items added, 15 connections failed
+A1 segment 0
+A2 segment 5
+A4 segment 6
+A4 segment 7
+A5 segment 2
+A7 segment 2
+A10 segment 1
+A10 segment 2
+A12 segment 1
+BA1 segment 3
+PAR segment 3
+RESET_N segment 6
+RESET_N segment 7
+ALERT_N segment 2
+ALERT_N segment 3
+command/address rebuild (ca_bus.py) replaces the command/address, VPP and VREFCA copper above
+terminations: failed none
+contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 4.6 ps
+VREFCA tree: failed none
+VPP tree: failed none
