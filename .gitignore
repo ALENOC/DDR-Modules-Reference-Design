@@ -11,3 +11,6 @@ fp-info-cache
 *-backups/
 
 .DS_Store
+
+# Reference documents (vendor data sheets, JEDEC standards): local only, never published
+/docs/
