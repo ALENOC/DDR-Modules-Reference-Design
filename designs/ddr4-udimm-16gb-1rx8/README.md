@@ -73,8 +73,8 @@ The build rewrites the generated schematic and PCB. Keep manual layout work in a
 - [Stackup, routing rules, and fabrication review](docs/stackup-and-rules.md)
 - [Signal integrity report](docs/signal-integrity.md), with the [KiSI tables](docs/si-report.md)
   and the [fly-by command/address eyes](docs/si-flyby.md)
-- [DRAM alternatives](docs/dram-alternatives.md): 16 Gb x8 parts from Samsung, Nanya,
-  Intelligent Memory, ISSI and CXMT checked against this board
+- [DRAM alternatives](docs/dram-alternatives.md): 16 Gb x8 part comparison, package fit,
+  speed bins and datasheet links
 - [SPD programming and readback](docs/spd-programming.md)
 - [Hot-air BGA assembly](docs/assembly.md)
 - [Mechanical checks and bring-up](docs/bring-up.md)
