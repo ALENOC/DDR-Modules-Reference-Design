@@ -117,14 +117,15 @@ def main():
     if base:
         out += ["## First routing pass (baseline)", ""] + table(base) + [""]
     out += ["## Current routing", ""] + table(cur) + [""]
-    out += ["## How to read the command/address rows", "",
-            "KiSI's `ddr4_ca` profile models every receiver as 39 ohm plus 1.2 pF. That is right",
-            "for a point to point controller to DRAM link with the termination at the DRAM, but on",
-            "this module the eight DRAMs are high impedance inputs (DDR4 has no on die termination",
-            "on command/address) and the 39 ohm resistors to VTT sit after the last DRAM. With",
-            "eight resistive loads the generic check closes the eye at the far DRAMs. The fly-by",
-            "model in [si-flyby.md](si-flyby.md) reproduces that result with 39 ohm inputs and",
-            "gives the eyes with capacitive inputs, which is the case that applies here.", "",
+    if tag == "current":
+        out += ["## DQS intra-pair skew", "",
+                "![Absolute skew between the legs of each DQS pair](images/si-dqs-skew.svg)", ""]
+    out += ["## How to read the command/address and clock rows", "",
+            "The generic KiSI CA profile applies 39 ohm plus 1.2 pF at every DRAM.",
+            "The board uses high-impedance CA inputs and one far-end 39 ohm termination",
+            "to VTT per signal. Use the [fly-by eye results](si-flyby.md#routed-board-ca-result)",
+            "for CA and the differential clock check in the same report for CK0.",
+            "The generic CA and CK eye verdicts are excluded from board sign-off.", "",
             "## Worst crosstalk (KiSI scan)", "",
             "| Victim | worst aggressor | NEXT % | FEXT % |", "|---|---|---|---|"]
     for x in cur["xtalk"]:

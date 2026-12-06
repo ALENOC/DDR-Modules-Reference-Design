@@ -168,22 +168,36 @@ def main():
            "0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.25 pF pad and fan-out per",
            "DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace",
            "(500 ps, 1 dB at Nyquist), Gaussian edge 150 ps (20 to 80 %). Worst case (peak",
-           "distortion) eye, no jitter, no crosstalk, no equalisation. 1.2 pF is the KiSI `ddr4_ca`",
-           "profile value and sits above the CA input capacitance limit of the DRAM data sheet, so the",
-           "eyes are on the safe side. The CK0 pair is checked as a differential clock (last",
-           "section). RESET_N and ALERT_N follow the same chain but have no termination and are",
+           "distortion) eye, no jitter, no crosstalk, no equalisation. The 1.2 pF input",
+           "load comes from KiSI's DDR4 CA profile. The clock uses a differential model.",
+           "RESET_N and ALERT_N follow the same chain without end termination and are",
            "not part of this check.", "",
-           "Pass criterion used here: eye height at least twice the JESD79-4 AC input level",
-           "(2 x 100 mV at DDR4-2666, 2 x 90 mV at DDR4-3200) and eye width at that height",
-           "of at least 0.5 UI. This is an engineering screen, not a JEDEC compliance test.", "",
-           "| Rate | DRAM input model | worst eye height | worst net | min width at 2 x AC | verdict |",
-           "|---|---|---|---|---|---|"]
-    for (rate, rin), (h, wmin, net) in sorted(worst.items()):
-        need = 2 * AC_MV[rate] / 1000
-        ok = h >= need and wmin >= 0.5
-        model = "C only (DDR4 CA, no ODT)" if not math.isfinite(rin) else "39 ohm + C (generic profile)"
-        out.append(f"| {rate / 1e9:.3f} Gbit/s | {model} | {h * 1000:.0f} mV | {net} | {wmin:.2f} UI | "
+           "## Routed-board CA result", "",
+           "The eight DRAM CA inputs are high impedance and the bus has one 39 ohm resistor",
+           "to VTT per signal at the far end. The pass criterion is an eye height of at",
+           "least 2 x the AC input level (200 mV at DDR4-2666, 180 mV at DDR4-3200) and",
+           "a width of at least 0.5 UI at that level. This is a simulation screening criterion.", "",
+           "| Rate | Worst eye height | Worst net | Min width at 2 x AC | Verdict |",
+           "|---|---|---|---|---|"]
+    for rate in AC_MV:
+        h, wmin, net = worst[(rate, math.inf)]
+        ok = h >= 2 * AC_MV[rate] / 1000 and wmin >= 0.5
+        out.append(f"| {rate / 1e9:.3f} Gbit/s | {h * 1000:.0f} mV | {net} | {wmin:.2f} UI | "
                    f"{'pass' if ok else 'FAIL'} |")
+    out += ["", "![Worst command/address eye at DDR4-2666](images/si-eye-2666.svg)",
+            "", "![Worst command/address eye at DDR4-3200](images/si-eye-3200.svg)", "",
+            "## Diagnostic comparison with 39 ohm at each receiver", "",
+            "This comparison adds a 39 ohm shunt at each of the eight DRAM inputs on top",
+            "of the far-end termination. It reproduces the heavy loading of the generic",
+            "KiSI CA setup. The negative signed opening means the worst-case high and low",
+            "voltage levels overlap even at the best sampling time. These rows are excluded",
+            "from the board verdict. Use the high-impedance fly-by model for CA and the",
+            "differential clock result below for CK0.", "",
+            "| Rate | Worst signed eye opening | Worst net | Min width at 2 x AC |",
+            "|---|---|---|---|"]
+    for rate in AC_MV:
+        h, wmin, net = worst[(rate, 39.0)]
+        out.append(f"| {rate / 1e9:.3f} Gbit/s | {h * 1000:.0f} mV | {net} | {wmin:.2f} UI |")
     out += ["", "## Per net (DDR4-2666, C only input model)", "",
             "| Net | " + " | ".join(order[1:-1]) + " | min width UI |",
             "|---|" + "---|" * (len(order) - 2) + "---|"]
@@ -195,8 +209,9 @@ def main():
         if rate == 1.333e9 and not math.isfinite(rin):
             out.append(f"| {net} | " + " | ".join(f"{x * 1000:.0f}" for x in h) + f" | {min(widths):.2f} |")
     out += clock_section(data, drv)
-    for rate in AC_MV:
+    for rate, name in ((1.333e9, "si-ca-skew.svg"), (1.6e9, "si-ca-skew-3200.svg")):
         out += arrival_section(data, drv, ca_widths[rate], rate)
+        out += ["", f"![Loaded CA to CK0 skew at DDR4-{round(2e-6 * rate)}](images/{name})"]
     st = data.get("stubs", {})
     if st:
         out += ["", "## Stubs", "", "DRAMs that hang on a stub instead of sitting on the chain:", "",

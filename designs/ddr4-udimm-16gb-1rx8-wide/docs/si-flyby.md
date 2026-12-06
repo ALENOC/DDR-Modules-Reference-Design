@@ -7,22 +7,40 @@ Model: lossy RLGC lines per routed layer run (KiSI field solver impedances of th
 0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.25 pF pad and fan-out per
 DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace
 (500 ps, 1 dB at Nyquist), Gaussian edge 150 ps (20 to 80 %). Worst case (peak
-distortion) eye, no jitter, no crosstalk, no equalisation. 1.2 pF is the KiSI `ddr4_ca`
-profile value and sits above the CA input capacitance limit of the DRAM data sheet, so the
-eyes are on the safe side. The CK0 pair is checked as a differential clock (last
-section). RESET_N and ALERT_N follow the same chain but have no termination and are
+distortion) eye, no jitter, no crosstalk, no equalisation. The 1.2 pF input
+load comes from KiSI's DDR4 CA profile. The clock uses a differential model.
+RESET_N and ALERT_N follow the same chain without end termination and are
 not part of this check.
 
-Pass criterion used here: eye height at least twice the JESD79-4 AC input level
-(2 x 100 mV at DDR4-2666, 2 x 90 mV at DDR4-3200) and eye width at that height
-of at least 0.5 UI. This is an engineering screen, not a JEDEC compliance test.
+## Routed-board CA result
 
-| Rate | DRAM input model | worst eye height | worst net | min width at 2 x AC | verdict |
-|---|---|---|---|---|---|
-| 1.333 Gbit/s | 39 ohm + C (generic profile) | -52 mV | BG1 | 0.00 UI | FAIL |
-| 1.333 Gbit/s | C only (DDR4 CA, no ODT) | 355 mV | A15_CAS_N | 0.68 UI | pass |
-| 1.600 Gbit/s | 39 ohm + C (generic profile) | -61 mV | BG1 | 0.00 UI | FAIL |
-| 1.600 Gbit/s | C only (DDR4 CA, no ODT) | 341 mV | A15_CAS_N | 0.66 UI | pass |
+The eight DRAM CA inputs are high impedance and the bus has one 39 ohm resistor
+to VTT per signal at the far end. The pass criterion is an eye height of at
+least 2 x the AC input level (200 mV at DDR4-2666, 180 mV at DDR4-3200) and
+a width of at least 0.5 UI at that level. This is a simulation screening criterion.
+
+| Rate | Worst eye height | Worst net | Min width at 2 x AC | Verdict |
+|---|---|---|---|---|
+| 1.333 Gbit/s | 355 mV | A15_CAS_N | 0.68 UI | pass |
+| 1.600 Gbit/s | 341 mV | A15_CAS_N | 0.66 UI | pass |
+
+![Worst command/address eye at DDR4-2666](images/si-eye-2666.svg)
+
+![Worst command/address eye at DDR4-3200](images/si-eye-3200.svg)
+
+## Diagnostic comparison with 39 ohm at each receiver
+
+This comparison adds a 39 ohm shunt at each of the eight DRAM inputs on top
+of the far-end termination. It reproduces the heavy loading of the generic
+KiSI CA setup. The negative signed opening means the worst-case high and low
+voltage levels overlap even at the best sampling time. These rows are excluded
+from the board verdict. Use the high-impedance fly-by model for CA and the
+differential clock result below for CK0.
+
+| Rate | Worst signed eye opening | Worst net | Min width at 2 x AC |
+|---|---|---|---|
+| 1.333 Gbit/s | -52 mV | BG1 | 0.00 UI |
+| 1.600 Gbit/s | -61 mV | BG1 | 0.00 UI |
 
 ## Per net (DDR4-2666, C only input model)
 
@@ -106,6 +124,8 @@ minus the largest skew; below zero the clock edge falls outside the CA eye at th
 | ODT0 | -16 | U1 | 263 | +247 |
 | PAR | +15 | U9 | 263 | +248 |
 
+![Loaded CA to CK0 skew at DDR4-2666](images/si-ca-skew.svg)
+
 ## CA arrival against CK0 (DDR4-3200)
 
 Flight time from the contact to every DRAM input (half way point of the step response,
@@ -142,3 +162,5 @@ minus the largest skew; below zero the clock edge falls outside the CA eye at th
 | CS0_N | -44 | U1 | 219 | +175 |
 | ODT0 | -16 | U1 | 219 | +203 |
 | PAR | +14 | U9 | 213 | +198 |
+
+![Loaded CA to CK0 skew at DDR4-3200](images/si-ca-skew-3200.svg)

@@ -3,56 +3,20 @@
 <rect width="760" height="420" fill="#ffffff"/>
 <path d="M70.0 375.0 L600.0 375.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
 <text x="62.0" y="379.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-65</text>
-<path d="M70.0 362.1 L600.0 362.1" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="366.1" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-60</text>
-<path d="M70.0 349.2 L600.0 349.2" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="353.2" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-55</text>
-<path d="M70.0 336.3 L600.0 336.3" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="340.3" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-50</text>
-<path d="M70.0 323.5 L600.0 323.5" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="327.5" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-45</text>
-<path d="M70.0 310.6 L600.0 310.6" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="314.6" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-40</text>
-<path d="M70.0 297.7 L600.0 297.7" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="301.7" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-35</text>
-<path d="M70.0 284.8 L600.0 284.8" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="288.8" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-30</text>
-<path d="M70.0 271.9 L600.0 271.9" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="275.9" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-25</text>
-<path d="M70.0 259.0 L600.0 259.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="263.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-20</text>
-<path d="M70.0 246.2 L600.0 246.2" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="250.2" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-15</text>
-<path d="M70.0 233.3 L600.0 233.3" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="237.3" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-10</text>
-<path d="M70.0 220.4 L600.0 220.4" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="224.4" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-5</text>
+<path d="M70.0 333.1 L600.0 333.1" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
+<text x="62.0" y="337.1" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-49</text>
+<path d="M70.0 291.2 L600.0 291.2" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
+<text x="62.0" y="295.2" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-32</text>
+<path d="M70.0 249.4 L600.0 249.4" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
+<text x="62.0" y="253.4" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">-16</text>
 <path d="M70.0 207.5 L600.0 207.5" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
 <text x="62.0" y="211.5" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0</text>
-<path d="M70.0 194.6 L600.0 194.6" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="198.6" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+5</text>
-<path d="M70.0 181.7 L600.0 181.7" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="185.7" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+10</text>
-<path d="M70.0 168.8 L600.0 168.8" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="172.8" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+15</text>
-<path d="M70.0 156.0 L600.0 156.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="160.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+20</text>
-<path d="M70.0 143.1 L600.0 143.1" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="147.1" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+25</text>
-<path d="M70.0 130.2 L600.0 130.2" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="134.2" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+30</text>
-<path d="M70.0 117.3 L600.0 117.3" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="121.3" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+35</text>
-<path d="M70.0 104.4 L600.0 104.4" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="108.4" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+40</text>
-<path d="M70.0 91.5 L600.0 91.5" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="95.5" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+45</text>
-<path d="M70.0 78.7 L600.0 78.7" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="82.7" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+50</text>
-<path d="M70.0 65.8 L600.0 65.8" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="69.8" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+55</text>
-<path d="M70.0 52.9 L600.0 52.9" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="56.9" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+60</text>
+<path d="M70.0 165.6 L600.0 165.6" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
+<text x="62.0" y="169.6" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+16</text>
+<path d="M70.0 123.8 L600.0 123.8" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
+<text x="62.0" y="127.8" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+32</text>
+<path d="M70.0 81.9 L600.0 81.9" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
+<text x="62.0" y="85.9" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+49</text>
 <path d="M70.0 40.0 L600.0 40.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
 <text x="62.0" y="44.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">+65</text>
 <path d="M97.2 40.0 L97.2 375.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>

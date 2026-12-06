@@ -75,7 +75,9 @@ DQS results and 1.1 ps maximum intra-pair DQS skew. The generic CA/CK
 profile shows failures with its receiver termination model. The fly-by
 check represents the actual far-end termination.
 
-See the [fly-by eye and timing
-report](docs/si-flyby.md), the [KiSI channel checks](docs/si-report.md) and
-the [routing lengths](docs/routing-report.md). The design still requires
+![Worst command/address eye at DDR4-3200](docs/images/si-eye-3200.svg)
+
+See the [fly-by eye and timing plots](docs/si-flyby.md), the
+[KiSI channel checks and DQS plot](docs/si-report.md) and the
+[routing lengths](docs/routing-report.md). The design still requires
 assembly and qualification on the intended platform.

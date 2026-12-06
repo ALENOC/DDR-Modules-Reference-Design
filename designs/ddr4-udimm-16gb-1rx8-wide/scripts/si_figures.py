@@ -1,16 +1,6 @@
-"""Figures for docs/signal-integrity.md, as SVG (numpy only).
+"""Generate the fly-by eye, CA-to-CK0 skew and KiSI DQS skew plots as SVG.
 
-- si-eye-2666.svg, si-eye-3200.svg: the command/address net with the
-  smallest eye (C only DRAM input model of si_flyby.py) at its worst DRAM:
-  PRBS7 traces built from the pulse response, the worst case (peak
-  distortion) opening and the 2 x AC by 0.5 UI screen.
-- si-ca-skew.svg: loaded CA to CK0 arrival skew at every DRAM, one line per
-  net, coloured by the stripline layer of its hops.
-- si-dqs-skew.svg: skew between the legs of every DQS pair in the KiSI lane
-  check, first routing pass against the current board (docs/si/*-check.json,
-  written by si_report.py; skipped when those are missing).
-
-usage: si_figures.py [SECTIONS_JSON] [OUT_DIR]
+Usage: si_figures.py [SECTIONS_JSON] [OUT_DIR]
 """
 
 import json
@@ -202,9 +192,8 @@ def eye_figure(data, rate, path):
     return net, labels[k - 1], h_worst
 
 
-def ca_skew_figure(data, path):
+def ca_skew_figure(data, rate, path):
     drv = FB.Driver()
-    rate = 1.333e9
     ch = chains(data)
     ck = [FB.arrivals(FB.FlyBy(sections=ch[n], layers=S.LAYERS, r_term=S.CK_RTERM,
                                stubs=S.stubs_of(data, n)), drv, rate) for n in ("CK0_P", "CK0_N")]
@@ -219,9 +208,9 @@ def ca_skew_figure(data, path):
     top = max(10.0, math.ceil(max(abs(x) for _, r in rows.values() for x in r) / 5 + 0.5) * 5)
     g = Svg(760, 420, (70, 40, 600, 375), (-0.4, len(labels) - 0.6), (-top, top))
     g.axes([(i, lab) for i, lab in enumerate(labels)],
-           [(v, f"{v:+.0f}" if v else "0") for v in np.arange(-top, top + 0.1, 5)],
+           [(v, f"{v:+.0f}" if v else "0") for v in np.linspace(-top, top, 9)],
            "DRAM (fly-by order)", "CA minus CK0 arrival (ps)",
-           "Loaded CA to CK0 arrival skew, DDR4-2666 edge")
+           f"Loaded CA to CK0 arrival skew, {RATES[rate]} edge")
     g.line([(-0.4, 0), (len(labels) - 0.6, 0)], "#555555", 1.0, 0.8)
     for net, (layer, r) in sorted(rows.items()):
         g.line(list(enumerate(r)), LAYER_COLOUR.get(layer, "#7f7f7f"), 1.4, 0.75)
@@ -234,39 +223,34 @@ def ca_skew_figure(data, path):
 
 
 def dqs_figure(si_dir, path):
-    vals = {}
-    for tag in ("baseline", "current"):
-        f = os.path.join(si_dir, f"{tag}-check.json")
-        if not os.path.exists(f):
-            return None
-        for r in json.load(open(f))["rows"]:
-            if r["class"] != "DDR_STROBE":
-                continue
-            for c in r["criteria"]:
-                if c["key"] == "skew" and c["value"] is not None:
-                    vals.setdefault(r["lane"].rsplit("_", 1)[0], {})[tag] = abs(c["value"])
-                    limit = c["hi"]
-    names = sorted(vals, key=lambda s: int(s[3:]))
-    top = math.ceil(max(max(v.values()) for v in vals.values()) / 5 + 0.2) * 5
-    g = Svg(760, 400, (70, 40, 600, 355), (-0.6, len(names) - 0.4), (0, top))
-    g.axes([(i, n) for i, n in enumerate(names)],
-           [(v, f"{v:.0f}") for v in np.arange(0, top + 0.1, 5)],
-           "DQS pair", "skew between P and N (ps)", "DQS intra pair skew, KiSI lane check")
-    for i, n in enumerate(names):
-        for j, (tag, colour) in enumerate((("baseline", "#9e9e9e"), ("current", "#1f77b4"))):
-            v = vals[n].get(tag)
-            if v is None:
-                continue
-            x0, y0 = g.px(i - 0.36 + 0.36 * j, v)
-            x1, y1 = g.px(i - 0.36 + 0.36 * j + 0.34, 0)
-            g.add(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" '
-                  f'fill="{colour}"/>')
-    g.line([(-0.6, limit), (len(names) - 0.4, limit)], "#d62728", 1.4, 0.9, "6 4")
-    g.legend(615, 70, [("bar", "#9e9e9e", "first routing pass"), ("bar", "#1f77b4", "current board"),
-                       ("dash", "#d62728", f"KiSI limit {limit:.1f} ps")])
+    check = os.path.join(si_dir, "current-check.json")
+    if not os.path.isfile(check):
+        return None
+    with open(check) as f:
+        rows = json.load(f)["rows"]
+    pairs = sorted((row["lane"].rsplit("_", 1)[0], abs(c["value"]), c["hi"])
+                   for row in rows if row["class"] == "DDR_STROBE"
+                   for c in row["criteria"] if c["key"] == "skew" and c["value"] is not None)
+    if not pairs:
+        return None
+    values = [value for _, value, _ in pairs]
+    limit = min(hi for _, _, hi in pairs)
+    top = max(0.5, math.ceil(max(values) * 2 + 0.5) / 2)
+    g = Svg(760, 400, (70, 55, 735, 355), (-0.6, len(pairs) - 0.4), (0, top))
+    g.axes([(i, name) for i, (name, _, _) in enumerate(pairs)],
+           [(v, f"{v:g}") for v in np.linspace(0, top, 7)],
+           "DQS pair", "absolute skew between P and N (ps)", "DQS intra-pair skew, KiSI lane check")
+    g.text(380, 42, f"KiSI limit {limit:.2f} ps", size=12)
+    for i, (_, value, _) in enumerate(pairs):
+        x0, y0 = g.px(i - 0.26, value)
+        x1, y1 = g.px(i + 0.26, 0)
+        g.add(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" '
+              f'fill="#1f77b4"/>')
+        g.text((x0 + x1) / 2, y0 - 7, f"{value:.2f}", size=12)
+    if limit <= top:
+        g.line([(-0.6, limit), (len(pairs) - 0.4, limit)], "#d62728", 1.4, 0.9, "6 4")
     g.save(path)
-    cur = [v["current"] for v in vals.values() if "current" in v]
-    return min(cur), max(cur)
+    return min(values), max(values)
 
 
 def main():
@@ -277,8 +261,9 @@ def main():
     for rate, name in ((1.333e9, "si-eye-2666.svg"), (1.6e9, "si-eye-3200.svg")):
         net, at, h = eye_figure(data, rate, os.path.join(out, name))
         print(f"{name}: {net} at {at}, worst case eye {h * 1000:.0f} mV")
-    net, at, x = ca_skew_figure(data, os.path.join(out, "si-ca-skew.svg"))
-    print(f"si-ca-skew.svg: largest {x:+.1f} ps ({net} at {at})")
+    for rate, name in ((1.333e9, "si-ca-skew.svg"), (1.6e9, "si-ca-skew-3200.svg")):
+        net, at, x = ca_skew_figure(data, rate, os.path.join(out, name))
+        print(f"{name}: largest {x:+.1f} ps ({net} at {at})")
     r = dqs_figure(os.path.join(S.DOCS, "si"), os.path.join(out, "si-dqs-skew.svg"))
     print("si-dqs-skew.svg: " + ("no KiSI check results" if r is None else f"current {r[0]:.2f} to {r[1]:.2f} ps"))
 
