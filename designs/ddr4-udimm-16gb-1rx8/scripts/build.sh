@@ -51,6 +51,7 @@ python3 "$SCRIPTS/si_figures.py"
 python3 "$SCRIPTS/si_pdn.py"
 if [[ -f "../models/ibis/as4c1g16d4a-ibis.ibs" ]]; then
   python3 "$SCRIPTS/si_ibis.py"
+  python3 "$SCRIPTS/si_overclock.py"
 fi
 "$SCRIPTS/render_images.sh" "$PWD/$PCB" "$PWD/../docs/images"
 

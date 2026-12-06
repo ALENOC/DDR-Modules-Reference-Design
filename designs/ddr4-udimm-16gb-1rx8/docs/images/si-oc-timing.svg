@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="410" viewBox="0 0 760 410">
+<defs><clipPath id="plot"><rect x="72" y="46" width="663" height="309"/></clipPath></defs>
+<rect width="760" height="410" fill="#ffffff"/>
+<text x="380.0" y="24" font-size="15" font-weight="bold" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">CA-to-CK0 timing margin vs data rate: Command Rate 1T vs 2T / GDM</text>
+<path d="M97.5 46 L97.5 355" fill="none" stroke="#e6e6e6"/>
+<text x="97.5" y="373" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">3200</text>
+<path d="M301.5 46 L301.5 355" fill="none" stroke="#e6e6e6"/>
+<text x="301.5" y="373" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">3600</text>
+<path d="M403.5 46 L403.5 355" fill="none" stroke="#e6e6e6"/>
+<text x="403.5" y="373" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">3800</text>
+<path d="M505.5 46 L505.5 355" fill="none" stroke="#e6e6e6"/>
+<text x="505.5" y="373" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">4000</text>
+<path d="M641.2 46 L641.2 355" fill="none" stroke="#e6e6e6"/>
+<text x="641.2" y="373" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">4266</text>
+<path d="M709.5 46 L709.5 355" fill="none" stroke="#e6e6e6"/>
+<text x="709.5" y="373" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">4400</text>
+<path d="M72 355.0 L735 355.0" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="359.0" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">0</text>
+<path d="M72 299.8 L735 299.8" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="303.8" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">100</text>
+<path d="M72 244.6 L735 244.6" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="248.6" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">200</text>
+<path d="M72 189.5 L735 189.5" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="193.5" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">300</text>
+<path d="M72 134.3 L735 134.3" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="138.3" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">400</text>
+<path d="M72 79.1 L735 79.1" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="83.1" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">500</text>
+<rect x="72" y="46" width="663" height="309" fill="none" stroke="#555"/>
+<polyline points="97.5,67.5 301.5,116.6 403.5,132.4 505.5,146.8 641.2,163.5 709.5,172.3" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="67.5" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="97.5" y="59.5" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+521</text>
+<circle cx="301.5" cy="116.6" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="301.5" y="108.6" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+432</text>
+<circle cx="403.5" cy="132.4" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="403.5" y="124.4" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+403</text>
+<circle cx="505.5" cy="146.8" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="505.5" y="138.8" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+377</text>
+<circle cx="641.2" cy="163.5" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="641.2" y="155.5" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+347</text>
+<circle cx="709.5" cy="172.3" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="709.5" y="164.3" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+331</text>
+<polyline points="97.5,74.4 301.5,123.6 403.5,139.3 505.5,153.7 641.2,166.9 709.5,179.3" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="74.4" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="123.6" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="139.3" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="153.7" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="166.9" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="179.3" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<polyline points="97.5,240.0 301.5,269.9 403.5,277.6 505.5,284.8 641.2,292.8 709.5,297.7" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="240.0" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="97.5" y="232.0" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+208</text>
+<circle cx="301.5" cy="269.9" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="301.5" y="261.9" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+154</text>
+<circle cx="403.5" cy="277.6" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="403.5" y="269.6" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+140</text>
+<circle cx="505.5" cy="284.8" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="505.5" y="276.8" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+127</text>
+<circle cx="641.2" cy="292.8" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="641.2" y="284.8" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+113</text>
+<circle cx="709.5" cy="297.7" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="709.5" y="289.7" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+104</text>
+<polyline points="97.5,246.9 301.5,276.8 403.5,284.5 505.5,291.7 641.2,296.3 709.5,304.7" fill="none" stroke="#d62728" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="246.9" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="276.8" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="284.5" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="291.7" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="296.3" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="304.7" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<text x="403.5" y="400" font-size="13" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">data rate (MT/s)</text>
+<text x="18" y="200.5" font-size="13" text-anchor="middle" fill="#222" transform="rotate(-90 18 200.5)" font-family="Helvetica, Arial, sans-serif">CA timing margin to CK0 (ps)</text>
+<rect x="477" y="46" width="242" height="80" fill="#ffffff" fill-opacity="0.92" stroke="#cccccc"/>
+<polyline points="485,56 509,56" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0"/>
+<text x="515" y="60" font-size="12" fill="#222" font-family="Helvetica, Arial, sans-serif">2T / GDM at 1.35 V (IBIS Typ)</text>
+<polyline points="485,74 509,74" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4"/>
+<text x="515" y="78" font-size="12" fill="#222" font-family="Helvetica, Arial, sans-serif">2T / GDM at 1.20 V (IBIS Typ)</text>
+<polyline points="485,92 509,92" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0"/>
+<text x="515" y="96" font-size="12" fill="#222" font-family="Helvetica, Arial, sans-serif">1T at 1.35 V (IBIS Typ)</text>
+<polyline points="485,110 509,110" fill="none" stroke="#d62728" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4"/>
+<text x="515" y="114" font-size="12" fill="#222" font-family="Helvetica, Arial, sans-serif">1T at 1.20 V (IBIS Typ)</text>
+</svg>

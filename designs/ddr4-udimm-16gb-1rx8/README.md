@@ -92,6 +92,28 @@ fabricator stackup approval plus motherboard qualification.
 See the [fly-by eye and timing plots](docs/si-flyby.md), the
 [KiSI channel checks and DQS plot](docs/si-report.md), the
 [IBIS and multi-vendor DRAM screening](docs/si-ibis.md), the
-[PDN impedance profile](docs/si-pdn.md), and the
+[PDN impedance profile](docs/si-pdn.md), the
+[overclocking headroom analysis](docs/overclocking.md), and the
 [routing lengths](docs/routing-report.md). The design still requires
 assembly and qualification on the intended platform.
+
+## Overclocking headroom
+
+Simulated PCB channel headroom above JEDEC DDR4-3200 (`AS4C2G8D4A-62BCN` IBIS 5.0 / Micron Rev. F
+package + die corner, plus `1.45 pF` conservative lumped check; `2 x AC90 = 180 mV` screen):
+
+| Target speed | CA IBIS `1.35 V` (FR-4) | CA IBIS `1.35 V` (Low-Loss) | `CK0` diff `1.35 V` | `DQ` Write `1.35 V` | `1T` / `2T` margin | Outlook (1DPC) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **DDR4-3600** | 406 mV (`0.73 UI`) | 416 mV (`0.73 UI`) | 385 mV | 578 mV (`0.82 UI`) | +154 / +432 ps | Sweet spot (`1T` or `2T`/GDM) |
+| **DDR4-3800** | 412 mV (`0.71 UI`) | 422 mV (`0.71 UI`) | 359 mV | 576 mV (`0.81 UI`) | +140 / +403 ps | Sweet spot (`1T` or `2T`/GDM) |
+| **DDR4-4000** | 410 mV (`0.70 UI`) | 421 mV (`0.70 UI`) | 353 mV | 574 mV (`0.80 UI`) | +127 / +377 ps | High OC (`2T`/GDM recommended) |
+| **DDR4-4266** | 408 mV (`0.68 UI`) | 411 mV (`0.68 UI`) | 342 mV | 565 mV (`0.79 UI`) | +113 / +347 ps | Limit zone (low-loss PCB helps) |
+| **DDR4-4400** | 385 mV (`0.67 UI`) | 390 mV (`0.67 UI`) | 318 mV | 563 mV (`0.78 UI`) | +104 / +331 ps | Limit zone (low-loss + `2T`) |
+
+![Overclocking headroom sweep](docs/images/si-oc-headroom.svg)
+
+![Worst-case DDR4-4000 CA eye at 1.35 V](docs/images/si-oc-eye-4000.svg)
+
+See [docs/overclocking.md](docs/overclocking.md) for the full sweep (`1.20 V` vs `1.35 V`,
+standard FR-4 vs low-loss laminate), the `1T` vs `2T`/GDM timing margin plot, and BIOS/hardware
+notes (`>= 6.3 V / 10 V` MLCCs, cooling, 1DPC vs 2DPC).

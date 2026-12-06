@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="450" viewBox="0 0 760 450">
+<defs><clipPath id="plot"><rect x="72" y="46" width="663" height="346"/></clipPath></defs>
+<rect width="760" height="450" fill="#ffffff"/>
+<text x="380.0" y="24" font-size="15" font-weight="bold" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">DDR4-3200 to DDR4-4400 overclocking headroom (CA eye &amp; CK0 amplitude)</text>
+<path d="M97.5 46 L97.5 392" fill="none" stroke="#e6e6e6"/>
+<text x="97.5" y="410" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">3200</text>
+<path d="M301.5 46 L301.5 392" fill="none" stroke="#e6e6e6"/>
+<text x="301.5" y="410" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">3600</text>
+<path d="M403.5 46 L403.5 392" fill="none" stroke="#e6e6e6"/>
+<text x="403.5" y="410" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">3800</text>
+<path d="M505.5 46 L505.5 392" fill="none" stroke="#e6e6e6"/>
+<text x="505.5" y="410" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">4000</text>
+<path d="M641.2 46 L641.2 392" fill="none" stroke="#e6e6e6"/>
+<text x="641.2" y="410" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">4266</text>
+<path d="M709.5 46 L709.5 392" fill="none" stroke="#e6e6e6"/>
+<text x="709.5" y="410" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">4400</text>
+<path d="M72 392.0 L735 392.0" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="396.0" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">100</text>
+<path d="M72 360.0 L735 360.0" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="364.0" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">150</text>
+<path d="M72 327.9 L735 327.9" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="331.9" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">200</text>
+<path d="M72 295.9 L735 295.9" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="299.9" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">250</text>
+<path d="M72 263.9 L735 263.9" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="267.9" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">300</text>
+<path d="M72 231.8 L735 231.8" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="235.8" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">350</text>
+<path d="M72 199.8 L735 199.8" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="203.8" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">400</text>
+<path d="M72 167.7 L735 167.7" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="171.7" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">450</text>
+<path d="M72 135.7 L735 135.7" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="139.7" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">500</text>
+<path d="M72 103.7 L735 103.7" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="107.7" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">550</text>
+<path d="M72 71.6 L735 71.6" fill="none" stroke="#e6e6e6"/>
+<text x="64" y="75.6" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">600</text>
+<rect x="72" y="340.7" width="663" height="51.3" fill="#d62728" fill-opacity="0.06"/>
+<polyline points="72,340.7 735,340.7" fill="none" stroke="#d62728" stroke-width="1.6" stroke-opacity="1.0" stroke-dasharray="6 4"/>
+<text x="727" y="334.7" font-size="11" text-anchor="end" fill="#d62728" font-family="Helvetica, Arial, sans-serif">2 x AC90 minimum screen (180 mV)</text>
+<rect x="72" y="46" width="663" height="346" fill="none" stroke="#555"/>
+<polyline points="97.5,148.1 301.5,189.6 403.5,185.7 505.5,186.1 641.2,192.7 709.5,206.3" fill="none" stroke="#1b7837" stroke-width="2.1" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="148.1" r="3.2" fill="#1b7837" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="189.6" r="3.2" fill="#1b7837" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="185.7" r="3.2" fill="#1b7837" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="186.1" r="3.2" fill="#1b7837" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="192.7" r="3.2" fill="#1b7837" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="206.3" r="3.2" fill="#1b7837" clip-path="url(#plot)"/>
+<polyline points="97.5,156.4 301.5,196.1 403.5,192.0 505.5,193.3 641.2,194.7 709.5,209.5" fill="none" stroke="#2ca02c" stroke-width="2.1" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="156.4" r="3.2" fill="#2ca02c" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="196.1" r="3.2" fill="#2ca02c" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="192.0" r="3.2" fill="#2ca02c" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="193.3" r="3.2" fill="#2ca02c" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="194.7" r="3.2" fill="#2ca02c" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="209.5" r="3.2" fill="#2ca02c" clip-path="url(#plot)"/>
+<polyline points="97.5,196.5 301.5,227.7 403.5,225.5 505.5,228.4 641.2,227.4 709.5,238.2" fill="none" stroke="#1f77b4" stroke-width="2.1" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="196.5" r="3.2" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="227.7" r="3.2" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="225.5" r="3.2" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="228.4" r="3.2" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="227.4" r="3.2" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="238.2" r="3.2" fill="#1f77b4" clip-path="url(#plot)"/>
+<polyline points="97.5,213.2 301.5,209.5 403.5,225.8 505.5,229.6 641.2,236.8 709.5,252.4" fill="none" stroke="#ff7f0e" stroke-width="2.1" stroke-opacity="1.0" stroke-dasharray="6 3" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="213.2" r="3.2" fill="#ff7f0e" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="209.5" r="3.2" fill="#ff7f0e" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="225.8" r="3.2" fill="#ff7f0e" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="229.6" r="3.2" fill="#ff7f0e" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="236.8" r="3.2" fill="#ff7f0e" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="252.4" r="3.2" fill="#ff7f0e" clip-path="url(#plot)"/>
+<polyline points="97.5,238.7 301.5,253.4 403.5,237.8 505.5,254.6 641.2,273.5 709.5,290.4" fill="none" stroke="#7f7f7f" stroke-width="2.1" stroke-opacity="1.0" stroke-dasharray="4 4" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="238.7" r="3.2" fill="#7f7f7f" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="253.4" r="3.2" fill="#7f7f7f" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="237.8" r="3.2" fill="#7f7f7f" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="254.6" r="3.2" fill="#7f7f7f" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="273.5" r="3.2" fill="#7f7f7f" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="290.4" r="3.2" fill="#7f7f7f" clip-path="url(#plot)"/>
+<polyline points="97.5,253.6 301.5,256.1 403.5,270.9 505.5,276.1 641.2,283.8 709.5,298.3" fill="none" stroke="#9467bd" stroke-width="2.1" stroke-opacity="1.0" stroke-dasharray="3 3" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="253.6" r="3.2" fill="#9467bd" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="256.1" r="3.2" fill="#9467bd" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="270.9" r="3.2" fill="#9467bd" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="276.1" r="3.2" fill="#9467bd" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="283.8" r="3.2" fill="#9467bd" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="298.3" r="3.2" fill="#9467bd" clip-path="url(#plot)"/>
+<text x="403.5" y="440" font-size="13" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">data rate (MT/s)</text>
+<text x="18" y="219.0" font-size="13" text-anchor="middle" fill="#222" transform="rotate(-90 18 219.0)" font-family="Helvetica, Arial, sans-serif">worst eye height / CK0 amplitude (mV)</text>
+<rect x="460" y="45" width="266" height="103" fill="#ffffff" fill-opacity="0.92" stroke="#cccccc"/>
+<polyline points="468,54 492,54" fill="none" stroke="#1b7837" stroke-width="2.2" stroke-opacity="1.0"/>
+<text x="498" y="58" font-size="11" fill="#222" font-family="Helvetica, Arial, sans-serif">CA IBIS 1.35 V (low-loss tan d=0.008)</text>
+<polyline points="468,70 492,70" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0"/>
+<text x="498" y="74" font-size="11" fill="#222" font-family="Helvetica, Arial, sans-serif">CA IBIS 1.35 V (std FR-4 tan d=0.020)</text>
+<polyline points="468,86 492,86" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0"/>
+<text x="498" y="90" font-size="11" fill="#222" font-family="Helvetica, Arial, sans-serif">CA IBIS 1.20 V (std FR-4)</text>
+<polyline points="468,102 492,102" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 3"/>
+<text x="498" y="106" font-size="11" fill="#222" font-family="Helvetica, Arial, sans-serif">CK0 diff 1.35 V (std FR-4)</text>
+<polyline points="468,118 492,118" fill="none" stroke="#7f7f7f" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="4 4"/>
+<text x="498" y="122" font-size="11" fill="#222" font-family="Helvetica, Arial, sans-serif">CA 1.45 pF conservative 1.20 V</text>
+<polyline points="468,134 492,134" fill="none" stroke="#9467bd" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="3 3"/>
+<text x="498" y="138" font-size="11" fill="#222" font-family="Helvetica, Arial, sans-serif">CK0 diff 1.20 V (std FR-4)</text>
+</svg>
