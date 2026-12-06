@@ -276,8 +276,8 @@ def place(bd):
             bd.footprint(p, 126.4, rows[row], rot=0)          # signal pad left
         else:
             bd.footprint(p, 129.9, rows[row], rot=180)        # signal pad right
-    bd.footprint(ck_r[0], 126.4, 18.3, rot=0)
-    bd.footprint(ck_r[1], 126.4, 19.5, rot=0)
+    bd.footprint(ck_r[0], 126.4, 19.5, rot=0)
+    bd.footprint(ck_r[1], 126.4, 18.3, rot=0)
     bd.footprint(ck_c[0], 128.4, 18.9, rot=0)
     vtt_c = [p for p in D.PARTS if p.note == "VTT decoupling"]
     for i, p in enumerate(vtt_c):
@@ -317,7 +317,7 @@ def place(bd):
         (58.20,  0.80,  0, False),   # BG0, A12
         (59.20,  3.20,  0, False),   # A11, A9, A5, A6
         (65.80,  3.60,  0, False),   # A1
-        (73.80,  3.80,  0, True),    # BA0
+        (75.50,  3.80,  0, True),    # BA0 (clear of BA1 lane at 73.8)
         (78.18, 25.00, 90, True),    # A16_RAS_N, CS0_N, A14_WE_N
         (103.80, 23.60, 90, False),  # DQ52
         (106.10, 21.30, 90, False),  # DQ43, DM6_N, DQ48

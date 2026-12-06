@@ -12,5 +12,7 @@ fp-info-cache
 
 .DS_Store
 
-# Reference documents (vendor data sheets, JEDEC standards): local only, never published
+# Reference documents and third-party vendor IBIS models: local only, never published
 /docs/
+*.ibs
+designs/*/models/ibis/*.zip

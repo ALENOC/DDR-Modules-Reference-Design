@@ -12,10 +12,10 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
-| DDR_DATA | 72 | 71 / 1 / 0 | 36 to 47 | 0.79 to 0.88 | 16.0 to 44.3 | - |
+| DDR_DATA | 72 | 72 / 0 / 0 | 36 to 44 | 0.79 to 0.88 | 16.0 to 35.2 | - |
 | DDR_STROBE | 8 | 8 / 0 / 0 | 76 to 78 | 0.85 to 0.86 | 26.6 to 32.1 | 0.0 to 1.0 |
 | DDR_CMD | 27 | 0 / 0 / 27 | 49 to 53 | 0.00 to 0.00 | 8.3 to 13.5 | - |
-| DDR_CLK | 1 | 0 / 0 / 1 | 96 to 96 | 0.00 to 0.00 | 15.2 to 15.2 | - |
+| DDR_CLK | 1 | 0 / 0 / 1 | 96 to 96 | 0.00 to 0.00 | 15.1 to 15.1 | - |
 
 ## DQS intra-pair skew
 
@@ -34,14 +34,14 @@ The generic CA and CK eye verdicts are excluded from board sign-off.
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
 | A1 | ALERT_N | 0.14 | 0.05 |
-| A4 | BG0 | 0.13 | 0.03 |
 | A6 | A4 | 0.13 | 0.02 |
+| A4 | BG0 | 0.12 | 0.02 |
 | A10 | ACT_N | 0.12 | 0.02 |
+| A7 | A1 | 0.11 | 0.05 |
 | ACT_N | CKE0 | 0.11 | 0.02 |
+| BA1 | A12 | 0.10 | 0.01 |
 | BG0 | A4 | 0.10 | 0.01 |
-| A2 | PAR | 0.10 | 0.03 |
 | A16_RAS_N | CS0_N | 0.10 | 0.01 |
-| BA1 | A12 | 0.09 | 0.01 |
 | A12 | BA1 | 0.09 | 0.01 |
+| A2 | PAR | 0.09 | 0.02 |
 | ALERT_N | A1 | 0.09 | 0.01 |
-| BG1 | A12 | 0.09 | 0.01 |

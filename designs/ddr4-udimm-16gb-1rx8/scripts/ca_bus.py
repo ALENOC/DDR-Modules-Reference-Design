@@ -439,7 +439,7 @@ TERM_ROWS = [2.5 + 1.2 * i for i in range(13)]
 TERM_BOX = (124.85, 17.95)            # x from, y up to: the block of gen_pcb
 TERM_COL = ((126.2, 180), (130.1, 0))  # resistor columns: x, rotation (signal pad inwards)
 TERM_VIA_X = (127.35, 128.95)         # signal vias of the left and the right column
-CK_VIA = {"CK0_P": (125.25, 18.3), "CK0_N": (125.25, 19.5)}
+CK_VIA = {"CK0_P": (125.25, 19.5), "CK0_N": (125.25, 18.3)}
 VTT_STRIPS = ((125.3, 1.0, 126.15, 17.4), (130.2, 1.0, 131.65, 17.4))
 VTT_ISLAND = (124.9, 0.6, 132.9, 17.95)
 DECAP_AT = [(x, y) for y in (3.0, 6.0, 9.0, 12.0) for x in (131.5, 132.55)]
@@ -606,7 +606,7 @@ def terminate(bd, ports, vias):
 # layer left of U1, between the two latch notches of the edge.
 TOP_COUNT = {1: 6, 2: 7, 3: 7}        # top-class nets per inner layer (In2, In4, In5)
 TRUNK_X = 67.95                       # the VTT trunk on F.Cu: lanes stay on one side of it
-ZONES = {"L": (47.5, 66.9), "R": (69.2, 84.0)}
+ZONES = {"L": (47.5, 66.9), "R": (69.0, 84.0)}
 VIA_COL = 0.8                         # a lane keeps this far from a low via column
 TOP_GAP = 0.45                        # top lanes of the two sides keep this far apart (vias)
 LOW_SHIFT = 0.45                      # a low lane that would pass a low via moves this far aside
@@ -779,13 +779,15 @@ def plan_lanes(con, top, low, lows):
                            and (hi_n is None or con[n][1] < con[hi_n][1])]
                 lo = z0 if lo_n is None else lanes[lo_n] + VIA_COL
                 hi = z1 if hi_n is None else lanes[hi_n] - VIA_COL
+                if zone == "R" and g == 0 and hi - lo >= 3.5:
+                    hi = min(hi, 73.8)
                 ivs = subtract([(lo, hi)], holes)
                 if side == 0:
                     xs = place_in(ivs, len(members))
                 else:
                     # back lanes fit between the front ones: the slot nearest
                     # each contact, in order
-                    xs = assign([con[n][1] for n in members], slots_in(ivs)) if members else []
+                    xs = assign([con[n][1] for n in members], slots_in(ivs, step=0.7)) if members else []
                 for n, x in zip(members, xs):
                     lanes[n] = round(x, 1)
     # Keep these lanes clear of U6 fan-out and its ZQ resistor.

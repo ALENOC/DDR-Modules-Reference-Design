@@ -27,6 +27,7 @@ python3 -u "$SCRIPTS/ca_bus.py" "$PCB" "$PCB"
 # DQS legs: bumps on the faster leg of each pair (per-pair KiSI trim in
 # dqs-tune.json; `dqs_skew.py --kisi` measures it again)
 python3 -u "$SCRIPTS/dqs_skew.py" --kisi "$PCB" "$PCB"
+python3 -u "$SCRIPTS/dq_match.py" "$PCB" "$PCB"
 ROUTE_DRC=$(mktemp)
 trap 'rm -f "$ROUTE_DRC"' EXIT
 kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all \
@@ -47,6 +48,10 @@ else
   echo "KiSI not found: skipping si_report.py (set KISI=/path/to/kisi.mjs)"
 fi
 python3 "$SCRIPTS/si_figures.py"
+python3 "$SCRIPTS/si_pdn.py"
+if [[ -f "../models/ibis/as4c1g16d4a-ibis.ibs" ]]; then
+  python3 "$SCRIPTS/si_ibis.py"
+fi
 "$SCRIPTS/render_images.sh" "$PWD/$PCB" "$PWD/../docs/images"
 
 

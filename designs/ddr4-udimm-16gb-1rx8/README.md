@@ -64,25 +64,34 @@ DDR4-3200. [ERC](docs/erc.rpt) · [DRC](docs/drc.rpt) · [BOM](docs/bom.csv)
 
 | Routed-board simulation | DDR4-2666 | DDR4-3200 |
 | --- | ---: | ---: |
-| Worst CA eye height | 346 mV | 336 mV |
+| Worst CA eye height (lumped `1.2 pF` ref / IBIS Typ) | 346 mV / 423 mV | 336 mV / 399 mV |
 | Minimum CA eye width above the AC threshold | 0.77 UI | 0.66 UI |
-| Minimum CA margin relative to the loaded clock edge | 240 ps | 152 ps |
-| Minimum CK0 differential amplitude | 346 mV | 299 mV |
+| Minimum CA margin relative to the loaded clock edge | 246 ps | 158 ps |
+| Minimum CK0 differential amplitude | 348 mV | 301 mV |
 
-The worst modelled CA-to-CK0 skew is 54 ps, on A13 at U4, and intra-pair CK0 skew
-stays within 1.4 ps across U1 to U9 (-21.6 ps at the far-end termination). Both speed
-bins keep positive timing margin in the routed-board model. KiSI reports zero via
-return-path warnings, 8/8 green DQS pairs (76 to 78 ohm differential, 0.0 to 1.0 ps
-intra-pair skew, 26.6 to 32.1 dB return loss), 71/72 green DQ/DM lanes with zero red
-results (sole yellow warning is DQ62 impedance at 46.8 ohm with green eye and return
-loss), and worst crosstalk of 0.14 % NEXT / 0.05 % FEXT. The generic CA/CK profile
-shows failures with its receiver termination model; the fly-by check represents the
-actual far-end termination. Note that both checks are pre-production transmission-line
-models without vendor IBIS models, jitter or crosstalk in the eye plots.
+The worst modelled CA-to-CK0 skew is 48 ps, on A13 at U4, and intra-pair CK0 skew
+stays within 0.5 ps across U1 to U9 (-2.0 ps at the far-end termination). Both speed
+bins keep positive timing margin in the routed-board model; total fly-by length
+(`244 to 257 mm` across terminated CA/CK0 nets) is bounded by the JEDEC 288-pin
+right-side contact positions and the 11.2 mm DRAM pitch required for 10.3 x 11 mm
+packages. KiSI reports zero via return-path warnings, 8/8 green DQS pairs (76 to 78
+ohm differential, 0.0 to 1.0 ps intra-pair skew, 26.6 to 32.1 dB return loss),
+72/72 green DQ/DM lanes (36.4 to 43.8 ohm, zero yellow/red, intra-byte length
+spread matched to 0.24 to 1.70 mm), and worst crosstalk of 0.14 % NEXT / 0.05 %
+FEXT. The generic CA/CK profile shows failures with its receiver termination model;
+the fly-by check represents the actual far-end termination. PDN screening passes
+`100 kHz–100 MHz` targets (`13.5 mOhm` peak on `VDD` vs `50 mOhm`, `60.1 mOhm` peak
+on `VTT` vs `85 mOhm`), and IBIS/corner screening passes DDR4-2666 and DDR4-3200
+across Alliance Memory `AS4C2G8D4A-62BCN` (direct IBIS 5.0), Micron Rev. F, SK hynix,
+and Intelligent Memory capacitance bounds. All checks remain pre-production
+simulation models (without jitter or crosstalk in the eye plots) and require
+fabricator stackup approval plus motherboard qualification.
 
 ![Worst command/address eye at DDR4-3200](docs/images/si-eye-3200.svg)
 
 See the [fly-by eye and timing plots](docs/si-flyby.md), the
-[KiSI channel checks and DQS plot](docs/si-report.md) and the
+[KiSI channel checks and DQS plot](docs/si-report.md), the
+[IBIS and multi-vendor DRAM screening](docs/si-ibis.md), the
+[PDN impedance profile](docs/si-pdn.md), and the
 [routing lengths](docs/routing-report.md). The design still requires
 assembly and qualification on the intended platform.

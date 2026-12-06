@@ -25,7 +25,7 @@ Track widths written by the router:
 | Nets | Inside the BGA fields and next to the contacts | Elsewhere |
 | --- | ---: | ---: |
 | Command, address, control, clock (fly-by) | 0.10 mm | 0.10 mm (about 49 to 54 ohm inner, 50 ohm outer unloaded; the DRAM input capacitance brings the loaded line near the 39 ohm termination) |
-| DQ, DM | 0.10 mm | 0.18 mm outer, 0.21 mm inner |
+| DQ, DM | 0.10 mm | 0.18 mm outer (widened outside BGA fields and intra-byte length-matched to `<= 1.70 mm` spread by `dq_match.py`), 0.21 mm inner |
 | DQS pairs | 0.10 mm | 0.175 mm, 0.30 mm pitch, coupled |
 | VPP, VREFCA | 0.20 mm fan-out | 0.10 mm trees, outer layers preferred |
 
@@ -45,8 +45,23 @@ of the signal integrity runs are in [si-report.md](si-report.md).
 - Use the selected DRAM and controller drive, ODT, reference voltage, and channel models for time-domain checks. Record corners, data rate, and any model substitutions with the results.
 - Review VDD, VPP, VTT, and VREFCA separately for supply and reference integrity. Re-run checks after routing changes.
 
+## Fabricator stackup and impedance control specification
+
+Before releasing gerbers to a board house (e.g. JLCPCB custom 8-layer 1.40 mm, PCBWay Advanced 1.40 mm, or Eurocircuits), submit this stackup and impedance coupon specification and approve the fabricator's pressed-thickness EQ before fabrication:
+
+| Parameter | Target / requirement |
+| --- | --- |
+| Finished board thickness | `1.40 mm ± 0.10 mm` (JEDEC MO-309 UDIMM edge-connector compatibility) |
+| Layer count & base material | 8 layers, Tg >= 150 °C FR-4 (e.g. Shengyi S1000-2M / Isola FR408HR / equivalent low-loss mid-Tg) |
+| Copper weight | Outer (`F.Cu`/`B.Cu`) 1 oz finished (`35 µm`); inner planes/signals (`In1`–`In6`) 0.5 oz (`15.2–17.5 µm`) |
+| Minimum feature / via | `0.10 mm / 0.10 mm` trace/space (including inner-plane antipad webs); `0.20 mm` drill / `0.40 mm` pad through-vias |
+| Edge-connector fingers | Hard gold (`>= 0.76 µm` / 30 µin Au over `>= 3 µm` Ni) with `30°` mating bevel (`0.25–0.35 mm` setback); ENIG on SMD pads |
+| Impedance coupon 1 (CA/CK SE) | `50 ohm ± 10%` on `In2.Cu` (`ref In1`), `In4.Cu` (`ref In3`), `In5.Cu` (`ref In6`), and `F.Cu`/`B.Cu` (`ref In1`/`In6`) at `0.10 mm` width (fab may trim outer/inner width ±0.015 mm on coupon) |
+| Impedance coupon 2 (DQ/DM SE) | `40 ohm ± 10%` on `F.Cu`/`B.Cu` (`0.18 mm` nominal) and `In4.Cu` (`0.21 mm` nominal) |
+| Impedance coupon 3 (DQS Diff) | `78–80 ohm ± 10%` differential on `B.Cu` (`0.175 mm` width, `0.125 mm` gap / `0.30 mm` pitch) |
+
 ## Fabricator review
 
 Request a DIMM-compatible finished thickness and tolerance, routed key and latch features, and a bevel and hard-gold finish on the mating contacts. Specify the gold regions and bevel on a dimensioned fabrication drawing. Confirm contact protection during assembly and the permitted finish on solderable pads with the fabricator. Review [mechanical fit](bring-up.md) before ordering.
 
-Inspect the plotted outline, masks, edge fingers, drill registration, paste apertures, and any assembly origin and rotation data. Request electrical testing and impedance coupons for a first fabrication lot. Draft exports are review files. A fabrication release requires the final stackup, closed ERC and DRC review, signal integrity results, mechanical approval, and a checked output package.
+Inspect the plotted outline, masks, edge fingers, drill registration, paste apertures, and any assembly origin and rotation data. Request electrical testing and impedance coupons (TDR report) for the first fabrication lot. Draft exports are review files. A fabrication release requires the fabricator-confirmed stackup, closed ERC and DRC review, signal integrity/PDN/IBIS results, mechanical approval, and a checked output package.
