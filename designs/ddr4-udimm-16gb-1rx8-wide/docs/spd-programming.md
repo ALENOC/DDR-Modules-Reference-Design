@@ -9,7 +9,7 @@ The module uses U5, a Microchip 34AA04 TSSOP-8 EE1004 SPD EEPROM. The [SPD image
 5. If programming an installed EEPROM, isolate the module from the host and verify the programmer powers only the intended circuit. After assembly, read SPD through a suitable fixture before host bring-up.
 
 ```sh
-cmp readback.bin spd/ddr4_udimm_16gb_1rx8_ddr4-2666.bin
+cmp readback.bin spd/ddr4_udimm_16gb_1rx8_wide_ddr4-2666.bin
 ```
 
 See the [34AA04 datasheet](https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/34AA04-4Kbit-I2C-Serial-EEPROM-with-Software-Write-Protect-Data-Sheet-DS20005271.pdf) for voltage, addressing, timing, and protection behavior.

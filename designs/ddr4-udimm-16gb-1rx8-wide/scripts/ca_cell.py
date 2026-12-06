@@ -14,8 +14,8 @@ In4.Cu, In5.Cu), so the only vias on a fly-by chain are the DRAM fan-out vias
 and equal length means equal delay on one layer. Between layers the velocity
 differs slightly (6.95 ps/mm on In2, 7.0 on In4 and In5, ca_bus.VEL), and the
 lead-ins of ca_bus.py tune the delay from the measured board.
-Where the package pitch is 9.4 mm the hop is cut in the middle of the gap and
-0.1 mm of track is added there. VPP and VREFCA are supply and reference nets,
+An explicit bridge joins U4 to U6 across the wider central gap. VPP and
+VREFCA are supply and reference nets,
 branches are allowed there, and ca_bus.py routes them outside this cell.
 
 Loops on one layer cannot cross, so they are stacked: each layer holds an
@@ -119,7 +119,7 @@ def obstacles(board):
     obs = {L: [] for L in LAYERS}
     keep = set()
     centres = [D.dram_center(r) for r in D.FLYBY_ORDER]
-    x_min, x_max = (X0 - 0.3, X0 + (PERIOD - 1) * STEP + 0.3) if D.WIDE else (-4.9, 4.9)
+    x_min, x_max = X0 - 0.3, X0 + (PERIOD - 1) * STEP + 0.3
 
     def near(x, y):
         res = []
@@ -911,7 +911,7 @@ def main():
         key = (dpn > 0.05 + 1e-9, round(worst, 2), nb)
         if best is None or key < best[0]:
             best = (key, {lp.net: list(lp.cells) for lp in loops if lp.cells}, ck)
-        if D.WIDE and dpn <= 0.05 and worst <= 0.25:
+        if dpn <= 0.05 and worst <= 0.25:
             break
     for lp in loops:
         if lp.net in best[1]:

@@ -281,21 +281,12 @@ def trim_exit(board, net, start):
 BRIDGE_DIP = {1: 1, 2: 1, 3: -1}
 
 
-def bridge_steps(li, d, span):
+def bridge_steps(li, span):
     """Parallel bridges with 12 diagonal cells on each layer."""
     m = BRIDGE_DIP[li]
     mid = span // 2
-    dx, dy = DIRS[d]
-    if D.WIDE:
-        # Every trace leaves the seam horizontally. A diagonal hop can turn
-        # through 45 degrees at the seam without shifting the parallel bundle.
-        return [((1, 0), mid - 3), ((1, m), 6), ((1, 0), span - mid - 12), ((1, -m), 6), ((1, 0), 3)]
-    if dy == 0:
-        # the top net of a layer: always dips towards the band, clear of the
-        # bulk capacitor vias above it
-        return [((1, 0), mid - 3), ((1, 1), 6), ((1, 0), span - mid - 9), ((1, -1), 6)]
-    assert dy == -m, "bridge: hop leaves the seam against the layer's sense"
-    return [((dx, dy), 3), ((1, 0), mid - 6), ((1, m), 6), ((1, 0), span - mid - 6), ((dx, dy), 3)]
+    # Leave each seam horizontally, even when the adjoining hop is diagonal.
+    return [((1, 0), mid - 3), ((1, m), 6), ((1, 0), span - mid - 12), ((1, -m), 6), ((1, 0), 3)]
 
 
 def bridge(board, ports):
@@ -304,12 +295,9 @@ def bridge(board, ports):
             continue
         li2, x2, y2, d2, _ = ports[(net, "u6")]
         assert (li2, y2) == (li, y) and x2 - x >= 20, net
-        if D.WIDE:
-            assert DIRS[d][0] == DIRS[d2][0] == 1, net
-        else:
-            assert d2 == d, net
+        assert DIRS[d][0] == DIRS[d2][0] == 1, net
         cells = [(x, y)]
-        for (sx, sy), n in bridge_steps(li, d, x2 - x):
+        for (sx, sy), n in bridge_steps(li, x2 - x):
             for _ in range(n):
                 cells.append((cells[-1][0] + sx, cells[-1][1] + sy))
         assert cells[-1] == (x2, y2), net
@@ -626,32 +614,23 @@ JOG_Y = {0: 27.0, 4: 24.4}            # top lanes shift sideways from here (back
 TRUNK_CLEAR_ROW = 2.0                 # vias right of the VTT trunk stay below its top run
 CHANNELS = [0.4 + 0.8 * m for m in range(8)]   # stripline channels of the top class
 CH_END_X = 47.0                       # the channels are built up to here, then routed
-LEFT_END_X = 5.0                      # inner layers turn down to U1 left of this
-LOW_LEFT_END_X = LEFT_END_X
+LEFT_END_X = 6.0                      # inner layers turn down to U1 left of this
+LOW_LEFT_END_X = 8.5
 LOW_RUN_Y = 19.7                      # the low class runs under the packages below this
 LOW_MAX_Y = 27.7                      # no inner-layer track under the edge contacts
 BAND = (16.0, 0.5)                    # first row and pitch of the low-class rows
-DROP_X = 49.0                         # the top back row of a layer drops to its corridor here
+DROP_X = 51.0                         # the top back row of a layer drops to its corridor here
 DROP_GAP = 0.6                        # spacing of the parallel drops
-CORR_ROWS = [21.0, 21.9, 23.3, 24.8, 25.5]   # straight rows clear of the DQ vias under U1..U4
+CORR_ROWS = [21.7, 22.8, 23.3, 24.8, 25.5]   # straight rows clear of the DQ vias under U1..U4
 CORR_END_X = 41.0                     # the corridors are built up to here, then routed
-CORR_FREE_X = 7.0                     # left of this the track leaves its corridor for U1
-XT_MAX = 86.5                         # trombones turn back left of U6
+CORR_FREE_X = LOW_LEFT_END_X                     # left of this the track leaves its corridor for U1
+XT_MAX = 81.8                         # trombones turn back left of U6
 XT_GAP = 0.25                         # the outer U-turn of the clock pair clears the inner one
 # In5 to In4 vias of the low In4 nets left of U1, between the two latch
 # notches of the edge, outermost net first: the outer one climbs on In4 left
 # of the inner one
 POCKET_VIAS = [(0.6, 17.2, 1.4, 19.8), (2.3, 17.2, 3.0, 19.8)]
 SERP = dict(pitch=0.4, chamfer=0.1, amax=1.0, margin=0.15, ymin=7.0)
-if D.WIDE:
-    # The first DRAM in the right group shifts toward the central lanes.
-    # Leave space for its ZQ resistor, fan-out vias and VPP branch.
-    XT_MAX = 81.8
-    LEFT_END_X = 6.0
-    LOW_LEFT_END_X = 8.5
-    CORR_FREE_X = LOW_LEFT_END_X
-    CORR_ROWS = [21.7, 22.8, 23.3, 24.8, 25.5]
-    DROP_X = 51.0
 # delay per mm by layer index (F, In2, In4, In5, B): KiSI field solver on the
 # 8-layer stackup, 0.10 mm tracks
 VEL = {0: 6.06, 1: 6.95, 2: 7.0, 3: 7.0, 4: 6.06}
@@ -808,8 +787,8 @@ def plan_lanes(con, top, low, lows):
                     xs = assign([con[n][1] for n in members], slots_in(ivs)) if members else []
                 for n, x in zip(members, xs):
                     lanes[n] = round(x, 1)
-    if D.WIDE:
-        lanes.update(A13=79.6, A15_CAS_N=80.1, ODT0=80.5)
+    # Keep these lanes clear of U6 fan-out and its ZQ resistor.
+    lanes.update(A13=79.6, A15_CAS_N=80.1, ODT0=80.5)
     return lanes
 
 
@@ -1148,7 +1127,7 @@ def lead_in(bd, nets, tune):
     # (the In4 nets go first: their pocket vias are fixed)
     jobs.sort(key=lambda j: (j[0] not in transits, -lows[j[0]][2] if j[0] in transits else lows[j[0]][2]))
     f2 = bd.negotiate(jobs)
-    if D.WIDE and f2:
+    if f2:
         # Keep the existing corridors and allow the remaining lead-ins to
         # change inner layer around the crowded left turn.
         retry = []
@@ -1283,8 +1262,7 @@ def supply_tree(bd, net):
         if not ref.startswith("C") or ref == "C54":
             continue
         v = min(vias, key=lambda m: math.dist(pos[m], pos[n]))
-        margin = 4.0 if D.WIDE else 2.5
-        if not (join(n, v, (4,), 1.5) or join(n, v, every, margin)):
+        if not (join(n, v, (4,), 1.5) or join(n, v, every, 4.0)):
             failed.append(f"{n} to {v}")
     # 2. the two VPP balls of each DRAM
     for ref in D.DRAMS:

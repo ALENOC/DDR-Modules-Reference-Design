@@ -145,7 +145,7 @@ def compensate(board, trim):
         run = coupled_run(board, short)
         mate = coupled_run(board, other)
         need = abs(skew) / C.VEL[B]
-        if D.WIDE and need < extra(1, 2 * CH + 0.1):
+        if need < extra(1, 2 * CH + 0.1):
             continue
         if run is None or mate is None:
             failed.append(short)

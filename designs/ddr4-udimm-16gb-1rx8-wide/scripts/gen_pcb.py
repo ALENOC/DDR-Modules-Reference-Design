@@ -406,8 +406,7 @@ def main():
     vtt_feed(bd)
     zones(bd)
     t = P.PCB_TEXT(bd.b)
-    variant = " WIDE" if D.WIDE else ""
-    t.SetText(f"DDR4 UDIMM 16GB 1Rx8{variant}  rev {D.REVISION}  CERN-OHL-S-2.0")
+    t.SetText(f"DDR4 UDIMM 16GB 1Rx8 WIDE  rev {D.REVISION}  CERN-OHL-S-2.0")
     t.SetLayer(P.B_SilkS)
     t.SetPosition(pt(66.0, 3.0))
     t.SetTextSize(P.VECTOR2I(mm(1.0), mm(1.0)))

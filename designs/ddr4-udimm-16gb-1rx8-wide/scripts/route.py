@@ -881,22 +881,9 @@ def main():
         r.route_tree(n, terminals_of(r, n))
     print(f"local nets done {time.time() - t0:.0f}s fails={len(r.failed)}")
 
-    # The wide variant routes command/address in ca_cell.py and ca_bus.py
-    # after the byte lanes. The narrow design retains its negotiated first pass.
+    # Route byte lanes first. ca_cell.py and ca_bus.py build command/address.
     import pathfinder as PF
     conns = []
-    if not D.WIDE:
-        chips_of = {0: ["U1"]}
-        for k in range(1, len(D.FLYBY_ORDER)):
-            chips_of[k] = [D.FLYBY_ORDER[k - 1], D.FLYBY_ORDER[k]]
-        chips_of[len(D.FLYBY_ORDER)] = [D.FLYBY_ORDER[-1]]
-        for n in D.CA_FLYBY:
-            nodes = chain_nodes(r, n)
-            for k in range(len(nodes) - 1):
-                w_ck = float(os.environ.get("W_CK", "0.175"))
-                conns.append(PF.Conn(len(conns), f"{n} segment {k}", r.netcode[n], nodes[k], nodes[k + 1],
-                                     group=n, chips=chips_of[k], full_height=True,
-                                     width_out=w_ck if n.startswith("CK0") and w_ck > R_TW_MIN else None))
     for ref in D.DRAMS:
         nets = sorted({n for n in D.BY_REF[ref].pins.values()
                        if n and (n.startswith("DQ") or n.startswith("DM"))})

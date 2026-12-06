@@ -195,7 +195,7 @@ def main():
         if rate == 1.333e9 and not math.isfinite(rin):
             out.append(f"| {net} | " + " | ".join(f"{x * 1000:.0f}" for x in h) + f" | {min(widths):.2f} |")
     out += clock_section(data, drv)
-    for rate in (AC_MV if D.WIDE else (1.333e9,)):
+    for rate in AC_MV:
         out += arrival_section(data, drv, ca_widths[rate], rate)
     st = data.get("stubs", {})
     if st:
