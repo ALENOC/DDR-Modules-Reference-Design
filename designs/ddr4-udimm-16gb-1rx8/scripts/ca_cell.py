@@ -46,8 +46,8 @@ from ddrgen import astar_oct as AO  # noqa: E402
 
 O = 50.0                 # board origin offset of the generator (mm)
 STEP = 0.1               # grid (mm)
-PERIOD = 93              # cells: 9.3 mm package pitch
-X0 = -4.6                # x of column 0 relative to the package centre
+PERIOD = round(D.DRAM_PITCH / STEP)
+X0 = round(-(PERIOD // 2) * STEP, 2)   # column 0 relative to the package centre
 Y0 = -13.6               # y of row 0 relative to the package centre (0.4 mm below the top edge)
 NY = 192                 # rows: down to +5.5 (see YMAX)
 YMAX = {"In2.Cu": 5.5, "In4.Cu": 1.7, "In5.Cu": 5.5}   # In4 carries DQ escapes below +1.8
@@ -119,12 +119,13 @@ def obstacles(board):
     obs = {L: [] for L in LAYERS}
     keep = set()
     centres = [D.dram_center(r) for r in D.FLYBY_ORDER]
+    x_min, x_max = (X0 - 0.3, X0 + (PERIOD - 1) * STEP + 0.3) if D.WIDE else (-4.9, 4.9)
 
     def near(x, y):
         res = []
         for cx, cy in centres:
             rx, ry = x - cx, y - cy
-            if -4.9 <= rx <= 4.9 and Y0 - 0.5 <= ry <= Y0 + NY * STEP + 0.5:
+            if x_min <= rx <= x_max and Y0 - 0.5 <= ry <= Y0 + NY * STEP + 0.5:
                 res.append((rx, ry))
         return res
     for t in board.GetTracks():
@@ -146,7 +147,7 @@ def obstacles(board):
         a, b = t.GetStart(), t.GetEnd()
         ax, ay, bx, by = mm(a.x) - O, mm(a.y) - O, mm(b.x) - O, mm(b.y) - O
         for cx, cy in centres:
-            if max(ax, bx) - cx < -4.9 or min(ax, bx) - cx > 4.9:
+            if max(ax, bx) - cx < x_min or min(ax, bx) - cx > x_max:
                 continue
             obs[ln].append(("seg", ax - cx, ay - cy, bx - cx, by - cy, mm(t.GetWidth()) / 2))
     for fp in board.GetFootprints():
@@ -822,7 +823,7 @@ def _anneal(seed):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     board_path = args[0] if args else G.PCB_PATH
-    out = args[1] if len(args) > 1 else os.path.join(HERE, "ca-cell.json")
+    out = args[1] if len(args) > 1 else os.path.join(D.HERE, "ca-cell.json")
     board = P.LoadBoard(board_path)
     obs = obstacles(board)
     fv = fanout_vias()
@@ -840,7 +841,7 @@ def main():
     for lp in loops:
         for L in lp.layers:
             ok_layer[(lp.net, L)] = free_mask(obs, L, lp.net)
-    assign_path = os.path.join(HERE, "ca-assign.json")
+    assign_path = os.path.join(D.HERE, "ca-assign.json")
     if os.path.exists(assign_path) and "--anneal" not in sys.argv:
         with open(assign_path) as f:
             saved = json.load(f)
@@ -910,6 +911,8 @@ def main():
         key = (dpn > 0.05 + 1e-9, round(worst, 2), nb)
         if best is None or key < best[0]:
             best = (key, {lp.net: list(lp.cells) for lp in loops if lp.cells}, ck)
+        if D.WIDE and dpn <= 0.05 and worst <= 0.25:
+            break
     for lp in loops:
         if lp.net in best[1]:
             lp.cells = best[1][lp.net]

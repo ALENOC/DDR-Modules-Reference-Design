@@ -75,6 +75,8 @@ The build rewrites the generated schematic and PCB. Keep manual layout work in a
   and the [fly-by command/address eyes](docs/si-flyby.md)
 - [DRAM alternatives](docs/dram-alternatives.md): 16 Gb x8 part comparison, package fit,
   speed bins and datasheet links
+- [Wide-pitch PCB variant](../ddr4-udimm-16gb-1rx8-wide/): 11.2 mm spacing for FBGA-78
+  bodies up to 10.3 x 11 mm
 - [SPD programming and readback](docs/spd-programming.md)
 - [Hot-air BGA assembly](docs/assembly.md)
 - [Mechanical checks and bring-up](docs/bring-up.md)

@@ -88,10 +88,9 @@ def clock_section(data, drv):
     return out
 
 
-def arrival_section(data, drv, widths_2666):
+def arrival_section(data, drv, widths, rate):
     """CA against CK0 flight time at every DRAM: the CK0 edge has to land inside
     the CA eye, so the skew is compared with half the eye width."""
-    rate = 1.333e9
     ui = 1.0 / rate
     ck = []
     for leg in ("CK0_P", "CK0_N"):
@@ -103,7 +102,7 @@ def arrival_section(data, drv, widths_2666):
         ck.append(FB.arrivals(fb, drv, rate))
     t_ck = [(a + b) / 2 for a, b in zip(*ck)]
     labels = data["order"][1:-1]
-    out = ["", "## CA arrival against CK0 (DDR4-2666)", "",
+    out = ["", f"## CA arrival against CK0 (DDR4-{round(2e-6 * rate)})", "",
            "Flight time from the contact to every DRAM input (half way point of the step response,",
            "loading included) for each command/address net minus the mean of CK0_P and CK0_N at the",
            "same DRAM. With 1T timing the controller centres CA on the clock as seen at the contact, so",
@@ -122,7 +121,7 @@ def arrival_section(data, drv, widths_2666):
         t = FB.arrivals(fb, drv, rate)
         sk = [(t[k] - t_ck[k]) * 1e12 for k in range(1, len(t) - 1)]
         i = int(np.argmax(np.abs(sk)))
-        half = widths_2666.get(net, 0) * ui * 1e12 / 2
+        half = widths.get(net, 0) * ui * 1e12 / 2
         out.append(f"| {net} | {sk[i]:+.0f} | {labels[i]} | {half:.0f} | {half - abs(sk[i]):+.0f} |")
     return out
 
@@ -135,7 +134,7 @@ def main():
     drv = FB.Driver()
     rows = []
     worst = {}
-    w2666 = {}
+    ca_widths = {rate: {} for rate in AC_MV}
     for net, secs in sorted(data["nets"].items()):
         if net not in D.CA_TERMINATED:
             continue    # clocks below; RESET_N, ALERT_N: unterminated slow chains
@@ -155,8 +154,8 @@ def main():
                     widths.append(float(np.sum(hh >= need)) / spu)
                 key = (rate, rin)
                 rows.append((net, key, h, widths))
-                if rate == 1.333e9 and not math.isfinite(rin):
-                    w2666[net] = min(widths)
+                if not math.isfinite(rin):
+                    ca_widths[rate][net] = min(widths)
                 w = worst.setdefault(key, [1e9, 1e9, None])
                 if min(h) < w[0]:
                     w[0], w[2] = min(h), net
@@ -196,7 +195,8 @@ def main():
         if rate == 1.333e9 and not math.isfinite(rin):
             out.append(f"| {net} | " + " | ".join(f"{x * 1000:.0f}" for x in h) + f" | {min(widths):.2f} |")
     out += clock_section(data, drv)
-    out += arrival_section(data, drv, w2666)
+    for rate in (AC_MV if D.WIDE else (1.333e9,)):
+        out += arrival_section(data, drv, ca_widths[rate], rate)
     st = data.get("stubs", {})
     if st:
         out += ["", "## Stubs", "", "DRAMs that hang on a stub instead of sitting on the chain:", "",

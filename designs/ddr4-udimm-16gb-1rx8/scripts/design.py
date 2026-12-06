@@ -9,8 +9,10 @@ contact edge is at y = CARD_HEIGHT.
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+SOURCE = os.path.dirname(os.path.abspath(__file__))
+WIDE = bool(os.environ.get("DDR4_16GB_WIDE_SCRIPTS"))
+HERE = os.environ.get("DDR4_16GB_WIDE_SCRIPTS", SOURCE)
+REPO = os.path.abspath(os.path.join(SOURCE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "common", "tools"))
 
 from ddrgen.pinouts import ddr4_udimm_288 as EDGE  # noqa: E402
@@ -19,6 +21,9 @@ from ddrgen.pinouts import ddr4_x8_fbga78 as X8  # noqa: E402
 PROJECT = "ddr4_udimm_16gb_1rx8"
 TITLE = "DDR4 UDIMM 16 GB 1Rx8 (8x 16 Gb x8)"
 REVISION = "0.1"
+if WIDE:
+    PROJECT += "_wide"
+    TITLE += " (wide-pitch PCB)"
 
 # ------------------------------------------------------------------ parts
 DRAM_MPN = "MT40A2G8SA-062E:F"
@@ -26,6 +31,8 @@ DRAM_ALT = "Micron MT40A2G8SA-062E IT:F (7.5x11 mm); other vendors: docs/dram-al
 SPD_MPN = "34AA04-I/ST"
 
 FP_DRAM = "ddr_modules:FBGA-78_7.5x11mm_P0.8mm_DIMM"
+if WIDE:
+    FP_DRAM = "ddr_modules:FBGA-78_10.3x11mm_P0.8mm_DIMM"
 FP_EDGE = "ddr_modules:DDR4_UDIMM_288_CardEdge"
 FP_SPD = "Package_SO:TSSOP-8_4.4x3mm_P0.65mm"
 FP_R0402 = "Resistor_SMD:R_0402_1005Metric"
@@ -49,8 +56,10 @@ def _byte_pins(b):
     return [p for p, n in EDGE.PINS.items() if n in names]
 
 
-DRAM_PITCH = 9.3  # mm: one pitch in each group of four, so the command/address
-                  # copper between two packages repeats exactly (scripts/ca_cell.py)
+# The command/address hop repeats at this pitch within each group of four.
+DRAM_PITCH = 11.2 if WIDE else 9.3
+# Keep the wide packages clear of the latch and of the existing terminations.
+DRAM_GROUP_SHIFT = (2.0, -3.9) if WIDE else (0.0, 0.0)
 
 
 def _lane_center(b):
@@ -59,11 +68,11 @@ def _lane_center(b):
 
 
 def dram_center(ref):
-    """Package centre: the four DRAMs of each half sit at DRAM_PITCH, the
-    group centred on its byte lanes (within 0.1 mm of each lane centre)."""
+    """Place an evenly spaced group about its byte lanes, offset for clearance."""
     b = DRAMS[ref]
     group = range(0, 4) if b < 4 else range(4, 8)
     base = sum(_lane_center(g) - DRAM_PITCH * (g - group[0]) for g in group) / 4
+    base += DRAM_GROUP_SHIFT[b // 4]
     return (round(round(base, 1) + DRAM_PITCH * (b - group[0]), 2), DRAM_Y)
 
 

@@ -33,11 +33,15 @@ def load_schematic_netlist():
     """Export the schematic netlist with kicad-cli, check it against design.py and
     collect KiCad's names for unconnected pins (so the board matches exactly)."""
     import subprocess
+    from tempfile import TemporaryDirectory
     from ddrgen.kicad import find, find_all, parse
-    out = "/tmp/ddr_module_refdes_netlist.net"
-    subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", out,
-                    os.path.join(HW, f"{D.PROJECT}.kicad_sch")], check=True, capture_output=True)
-    tree = parse(open(out).read())
+
+    with TemporaryDirectory(prefix="ddr4-netlist-") as tmp:
+        out = os.path.join(tmp, "module.net")
+        subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", out,
+                        os.path.join(HW, f"{D.PROJECT}.kicad_sch")], check=True, capture_output=True)
+        with open(out) as f:
+            tree = parse(f.read())
     nets = find(tree, "nets")
     errors = []
     for n in find_all(nets, "net"):
@@ -402,7 +406,8 @@ def main():
     vtt_feed(bd)
     zones(bd)
     t = P.PCB_TEXT(bd.b)
-    t.SetText(f"DDR4 UDIMM 16GB 1Rx8  rev {D.REVISION}  CERN-OHL-S-2.0")
+    variant = " WIDE" if D.WIDE else ""
+    t.SetText(f"DDR4 UDIMM 16GB 1Rx8{variant}  rev {D.REVISION}  CERN-OHL-S-2.0")
     t.SetLayer(P.B_SilkS)
     t.SetPosition(pt(66.0, 3.0))
     t.SetTextSize(P.VECTOR2I(mm(1.0), mm(1.0)))

@@ -30,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import ca_bus as C  # noqa: E402
+import design as D  # noqa: E402
 import gen_pcb as G  # noqa: E402
 import route as R  # noqa: E402
 
@@ -144,6 +145,8 @@ def compensate(board, trim):
         run = coupled_run(board, short)
         mate = coupled_run(board, other)
         need = abs(skew) / C.VEL[B]
+        if D.WIDE and need < extra(1, 2 * CH + 0.1):
+            continue
         if run is None or mate is None:
             failed.append(short)
             continue
@@ -188,9 +191,8 @@ def kisi_skews(path):
     import subprocess
     import tempfile
     from concurrent.futures import ThreadPoolExecutor
-    import design as D
     kisi = os.environ.get("KISI", os.path.expanduser("~/.local/opt/kisi-release/kisi.mjs"))
-    hw = os.path.join(os.path.dirname(HERE), "hardware")
+    hw = os.path.join(os.path.dirname(D.HERE), "hardware")
     tmp = tempfile.mkdtemp(prefix="dqs-kisi-")
     shutil.copy(path, os.path.join(tmp, "board.kicad_pcb"))
     shutil.copy(os.path.join(hw, f"{D.PROJECT}.kicad_pro"), os.path.join(tmp, "board.kicad_pro"))
@@ -214,7 +216,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     src = args[0] if args else G.PCB_PATH
     dst = args[1] if len(args) > 1 else src
-    tune_path = os.path.join(HERE, "dqs-tune.json")
+    tune_path = os.path.join(D.HERE, "dqs-tune.json")
     trim = json.load(open(tune_path)) if os.path.exists(tune_path) else {}
     if "--kisi" in sys.argv:
         # measure the compensated board with KiSI and fold what the length
@@ -224,12 +226,17 @@ def main():
             board = P.LoadBoard(src)
             C._FP.clear()
             C.footprint(board, "J1")
-            compensate(board, trim)
+            failed = compensate(board, trim)
             P.SaveBoard(tmp, board)
             res = kisi_skews(tmp)
             print(f"KiSI pass {it}: " + " ".join(f"DQS{k} {v:+.2f}" for k, v in res.items()))
             for k, v in res.items():
-                trim[str(k)] = round(trim.get(str(k), 0.0) + v, 2)
+                pn, nn = f"DQS{k}_P", f"DQS{k}_N"
+                # A failed pair still has its original copper, so KiSI just
+                # measured the raw skew. Replace the model offset for that pair.
+                offset = (delay(board, nn) - delay(board, pn)
+                          if pn in failed or nn in failed else trim.get(str(k), 0.0))
+                trim[str(k)] = round(offset + v, 2)
             if max(abs(v) for v in res.values()) < 0.3:
                 break
         for f in (tmp,) + tuple(os.path.splitext(tmp)[0] + e for e in (".kicad_pro", ".kicad_prl")):
@@ -241,7 +248,7 @@ def main():
     C._FP.clear()
     C.footprint(board, "J1")
     failed = compensate(board, trim)
-    with open(os.path.join(HERE, "..", "docs", "routing-log.txt"), "a") as f:
+    with open(os.path.join(D.HERE, "..", "docs", "routing-log.txt"), "a") as f:
         f.write(f"DQS leg skew compensation (dqs_skew.py): failed {' '.join(failed) or 'none'}\n")
     P.SaveBoard(dst, board)
 

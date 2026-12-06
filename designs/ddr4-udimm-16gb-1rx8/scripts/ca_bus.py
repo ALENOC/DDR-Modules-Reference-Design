@@ -276,23 +276,26 @@ def trim_exit(board, net, start):
 
 
 # ------------------------------------------------------------------ U4 to U6
-BRIDGE_SPAN = 461            # cells from the U4 exit seam to the U6 entry seam
 # sign of the first diagonal of the bridge: down on In2/In4 (their hops leave
 # the seam rising), up on In5 (its hops leave the seam falling)
 BRIDGE_DIP = {1: 1, 2: 1, 3: -1}
 
 
-def bridge_steps(li, d):
-    """One shape for every net of a layer, so the bridges are parallel copies
-    and of equal length (449 straight cells and 12 diagonal ones each)."""
+def bridge_steps(li, d, span):
+    """Parallel bridges with 12 diagonal cells on each layer."""
     m = BRIDGE_DIP[li]
+    mid = span // 2
     dx, dy = DIRS[d]
+    if D.WIDE:
+        # Every trace leaves the seam horizontally. A diagonal hop can turn
+        # through 45 degrees at the seam without shifting the parallel bundle.
+        return [((1, 0), mid - 3), ((1, m), 6), ((1, 0), span - mid - 12), ((1, -m), 6), ((1, 0), 3)]
     if dy == 0:
         # the top net of a layer: always dips towards the band, clear of the
         # bulk capacitor vias above it
-        return [((1, 0), 227), ((1, 1), 6), ((1, 0), 222), ((1, -1), 6)]
+        return [((1, 0), mid - 3), ((1, 1), 6), ((1, 0), span - mid - 9), ((1, -1), 6)]
     assert dy == -m, "bridge: hop leaves the seam against the layer's sense"
-    return [((dx, dy), 3), ((1, 0), 224), ((1, m), 6), ((1, 0), 225), ((dx, dy), 3)]
+    return [((dx, dy), 3), ((1, 0), mid - 6), ((1, m), 6), ((1, 0), span - mid - 6), ((dx, dy), 3)]
 
 
 def bridge(board, ports):
@@ -300,9 +303,13 @@ def bridge(board, ports):
         if k != "u4":
             continue
         li2, x2, y2, d2, _ = ports[(net, "u6")]
-        assert (li2, y2, d2) == (li, y, d) and x2 - x == BRIDGE_SPAN, net
+        assert (li2, y2) == (li, y) and x2 - x >= 20, net
+        if D.WIDE:
+            assert DIRS[d][0] == DIRS[d2][0] == 1, net
+        else:
+            assert d2 == d, net
         cells = [(x, y)]
-        for (sx, sy), n in bridge_steps(li, d):
+        for (sx, sy), n in bridge_steps(li, d, x2 - x):
             for _ in range(n):
                 cells.append((cells[-1][0] + sx, cells[-1][1] + sy))
         assert cells[-1] == (x2, y2), net
@@ -620,6 +627,7 @@ TRUNK_CLEAR_ROW = 2.0                 # vias right of the VTT trunk stay below i
 CHANNELS = [0.4 + 0.8 * m for m in range(8)]   # stripline channels of the top class
 CH_END_X = 47.0                       # the channels are built up to here, then routed
 LEFT_END_X = 5.0                      # inner layers turn down to U1 left of this
+LOW_LEFT_END_X = LEFT_END_X
 LOW_RUN_Y = 19.7                      # the low class runs under the packages below this
 LOW_MAX_Y = 27.7                      # no inner-layer track under the edge contacts
 BAND = (16.0, 0.5)                    # first row and pitch of the low-class rows
@@ -635,6 +643,15 @@ XT_GAP = 0.25                         # the outer U-turn of the clock pair clear
 # of the inner one
 POCKET_VIAS = [(0.6, 17.2, 1.4, 19.8), (2.3, 17.2, 3.0, 19.8)]
 SERP = dict(pitch=0.4, chamfer=0.1, amax=1.0, margin=0.15, ymin=7.0)
+if D.WIDE:
+    # The first DRAM in the right group shifts toward the central lanes.
+    # Leave space for its ZQ resistor, fan-out vias and VPP branch.
+    XT_MAX = 81.8
+    LEFT_END_X = 6.0
+    LOW_LEFT_END_X = 8.5
+    CORR_FREE_X = LOW_LEFT_END_X
+    CORR_ROWS = [21.7, 22.8, 23.3, 24.8, 25.5]
+    DROP_X = 51.0
 # delay per mm by layer index (F, In2, In4, In5, B): KiSI field solver on the
 # 8-layer stackup, 0.10 mm tracks
 VEL = {0: 6.06, 1: 6.95, 2: 7.0, 3: 7.0, 4: 6.06}
@@ -791,6 +808,8 @@ def plan_lanes(con, top, low, lows):
                     xs = assign([con[n][1] for n in members], slots_in(ivs)) if members else []
                 for n, x in zip(members, xs):
                     lanes[n] = round(x, 1)
+    if D.WIDE:
+        lanes.update(A13=79.6, A15_CAS_N=80.1, ODT0=80.5)
     return lanes
 
 
@@ -1107,7 +1126,7 @@ def lead_in(bd, nets, tune):
     # the rest of the low class: from the band rows under the packages and up
     # into the entries; the In4 nets change layer in the pocket left of U1
     # under the packages the tracks keep below the ball fields
-    low_in = (Y <= LOW_MAX_Y) & (((X <= CORR_END_X + 0.1) & (Y >= LOW_RUN_Y)) | (X <= LEFT_END_X))
+    low_in = (Y <= LOW_MAX_Y) & (((X <= CORR_END_X + 0.1) & (Y >= LOW_RUN_Y)) | (X <= LOW_LEFT_END_X))
     transits = sorted([n for n in low if LIDX[ENTRY_LAYER[n]] != lows[n][0]], key=lambda n: -lows[n][2])
     assert len(transits) <= len(POCKET_VIAS), "more In4 low nets than pocket vias"
     pocket = {}
@@ -1129,6 +1148,19 @@ def lead_in(bd, nets, tune):
     # (the In4 nets go first: their pocket vias are fixed)
     jobs.sort(key=lambda j: (j[0] not in transits, -lows[j[0]][2] if j[0] in transits else lows[j[0]][2]))
     f2 = bd.negotiate(jobs)
+    if D.WIDE and f2:
+        # Keep the existing corridors and allow the remaining lead-ins to
+        # change inner layer around the crowded left turn.
+        retry = []
+        via = (X <= LOW_LEFT_END_X) & (Y <= LOW_MAX_Y)
+        for n, args in jobs:
+            if n not in f2:
+                continue
+            args = dict(args, layers=(1, 2, 3), via_region=via, via_ignores_block=True,
+                        via_cost=18.0, margin=6.0)
+            if bd.route(n, **args) is None:
+                retry.append(n)
+        f2 = retry
     print("  low class: failed", f2 or "none")
     LEAD_ITEMS.extend(bd.items)
     for n in low:
@@ -1251,7 +1283,8 @@ def supply_tree(bd, net):
         if not ref.startswith("C") or ref == "C54":
             continue
         v = min(vias, key=lambda m: math.dist(pos[m], pos[n]))
-        if not (join(n, v, (4,), 1.5) or join(n, v, every, 2.5)):
+        margin = 4.0 if D.WIDE else 2.5
+        if not (join(n, v, (4,), 1.5) or join(n, v, every, margin)):
             failed.append(f"{n} to {v}")
     # 2. the two VPP balls of each DRAM
     for ref in D.DRAMS:
@@ -1433,7 +1466,7 @@ def main():
     nets = set(D.CA_FLYBY)
     print("removed", rip(board, nets | {"VPP", "VREFCA"}), "command/address, VPP and VREFCA items")
     fanout(board, nets | {"VPP", "VREFCA"})
-    with open(os.path.join(HERE, "ca-cell.json")) as f:
+    with open(os.path.join(D.HERE, "ca-cell.json")) as f:
         cell = json.load(f)
     ports = place_template(board, cell)
     bridge(board, ports)
@@ -1479,11 +1512,11 @@ def main():
         if worst <= 1.0:
             break
     if not failed:
-        with open(os.path.join(HERE, "ca-tune.json"), "w") as f:
+        with open(os.path.join(D.HERE, "ca-tune.json"), "w") as f:
             json.dump({"targets_ps": tgt, "tune": tune}, f, indent=1, sort_keys=True)
         sk = skew_table(meas)
         worst = max(abs(x) for r in sk.values() for x in r)
-        lw = max((abs(x) for r in loaded.values() for x in r), default=float("nan"))
+        lw = max(abs(x) for r in loaded_skew(runs).values() for x in r)
         print("  skew to CK0 at U1..U9 (ps): worst %.1f unloaded, %.1f loaded" % (worst, lw))
         log.append(f"contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 {lw:.1f} ps "
                    f"with the DRAM loading ({worst:.1f} ps unloaded)")
@@ -1495,7 +1528,7 @@ def main():
         log.append(f"{net} tree: failed {', '.join(left) or 'none'}")
     # the router's log lists its own command/address failures; this rebuild
     # replaces all of that copper, so its outcome follows in the same file
-    with open(os.path.join(HERE, "..", "docs", "routing-log.txt"), "a") as f:
+    with open(os.path.join(D.HERE, "..", "docs", "routing-log.txt"), "a") as f:
         f.write("command/address rebuild (ca_bus.py) replaces the command/address, VPP and VREFCA copper above\n")
         f.write("".join(line + "\n" for line in log))
     # the measuring copy, and the project file KiCad writes next to it
