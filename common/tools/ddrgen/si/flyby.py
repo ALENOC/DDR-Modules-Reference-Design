@@ -183,27 +183,36 @@ def pulse_responses(fb: FlyBy, drv: Driver, rate, fmax=40e9, t_window=40e-9):
 
 
 def eyes(fb: FlyBy, drv: Driver, rate, n_isi=40):
-    """Worst case eye per node: (height V, width UI, high level, low level)."""
+    """Worst case eye per node: (height V, centered 1-UI heights array)."""
     t, p, ui = pulse_responses(fb, drv, rate)
     dt = t[1] - t[0]
     spu = int(round(ui / dt))
     res = []
+    wide_offs = range(-spu, spu + 1)
     for k in range(p.shape[0]):
         pk = p[k]
         i_peak = int(np.argmax(pk))
-        best = (-1e9, 0)
-        heights = []
-        for off in range(-spu // 2, spu // 2):
+        wide_h = []
+        for off in wide_offs:
             i0 = i_peak + off
+            if not (0 <= i0 < len(pk)):
+                wide_h.append(-1e9)
+                continue
             cur = pk[i0]
             isi = np.array([pk[i0 + m * spu] for m in range(-n_isi, n_isi + 1)
                             if m != 0 and 0 <= i0 + m * spu < len(pk)])
-            h = cur - np.sum(np.abs(isi))
-            heights.append(h)
-            if h > best[0]:
-                best = (h, off)
-        heights = np.array(heights)
-        res.append((float(best[0]), heights))
+            wide_h.append(cur - np.sum(np.abs(isi)))
+        wide_h = np.array(wide_h)
+        best_idx = int(np.argmax(wide_h))
+        best_h = float(wide_h[best_idx])
+        open_idx = np.where(wide_h > 0)[0]
+        if len(open_idx):
+            mid = int(round(0.5 * (open_idx[0] + open_idx[-1])))
+        else:
+            mid = best_idx
+        start = max(0, min(len(wide_h) - spu, mid - spu // 2))
+        heights = wide_h[start:start + spu]
+        res.append((best_h, heights))
     return res, spu
 
 

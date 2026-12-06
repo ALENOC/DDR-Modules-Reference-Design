@@ -65,8 +65,8 @@ DDR4-3200. [ERC](docs/erc.rpt) · [DRC](docs/drc.rpt) · [BOM](docs/bom.csv)
 | Routed-board simulation | DDR4-2666 | DDR4-3200 |
 | --- | ---: | ---: |
 | Worst CA eye height | 346 mV | 336 mV |
-| Minimum CA eye width above the AC threshold | 0.68 UI | 0.66 UI |
-| Minimum CA margin relative to the loaded clock edge | 209 ps | 152 ps |
+| Minimum CA eye width above the AC threshold | 0.77 UI | 0.66 UI |
+| Minimum CA margin relative to the loaded clock edge | 240 ps | 152 ps |
 | Minimum CK0 differential amplitude | 346 mV | 299 mV |
 
 The worst modelled CA-to-CK0 skew is 54 ps, on A13 at U4, and intra-pair CK0 skew

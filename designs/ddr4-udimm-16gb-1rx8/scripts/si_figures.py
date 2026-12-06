@@ -146,16 +146,27 @@ def eye_figure(data, rate, path):
     hi, lo = FB.dc_levels(fb, drv)
     vref = fb.v_tt
     ac = S.AC_MV[rate] / 1000
-    # eye centre: the sampling offset with the largest worst case opening
+    # eye centre: midpoint of the eye opening over a full +-1 UI search around i_peak
     i_peak = int(np.argmax(pk))
 
     def bounds(i0):
+        if not (0 <= i0 < len(pk)):
+            return lo, hi
         isi = np.array([pk[i0 + m * spu] for m in range(-40, 41)
                         if m and 0 <= i0 + m * spu < len(pk)])
         return lo + pk[i0] + isi[isi < 0].sum(), lo + isi[isi > 0].sum()
-    offs = range(-spu // 2, spu // 2 + 1)
-    best = max(offs, key=lambda o: bounds(i_peak + o)[0] - bounds(i_peak + o)[1])
-    i_c = i_peak + best
+    wide_offs = list(range(-spu, spu + 1))
+    ab = [bounds(i_peak + o) for o in wide_offs]
+    hs = [a - b for a, b in ab]
+    ac_offs = [o for o, h in zip(wide_offs, hs) if h >= 2 * ac]
+    open_offs = [o for o, h in zip(wide_offs, hs) if h > 0]
+    if ac_offs:
+        center_off = int(round(0.5 * (ac_offs[0] + ac_offs[-1])))
+    elif open_offs:
+        center_off = int(round(0.5 * (open_offs[0] + open_offs[-1])))
+    else:
+        center_off = wide_offs[int(np.argmax(hs))]
+    i_c = i_peak + center_off
     # PRBS7 waveform, three periods; the middle one is folded on two UIs
     bits = prbs7(127) * 3
     u = np.zeros(len(bits) * spu)
@@ -171,14 +182,23 @@ def eye_figure(data, rate, path):
     for m in range(127, 254):
         i0 = m * spu + i_c
         g.line(list(zip(tt, w[i0 - spu:i0 + spu + 1])), "#1f6fb2", 0.8, 0.22)
-    up, dn = [], []
-    for o in offs:
-        a, b = bounds(i_c - best + o)
-        if a > b:
-            x = (o - best) * dt * 1e12
-            up.append((x, a))
-            dn.append((x, b))
-    if up:
+    vals = [(o * dt * 1e12, *bounds(i_c + o)) for o in range(-spu // 2, spu // 2 + 1)]
+    idx = [j for j, (_, a, b) in enumerate(vals) if a > b]
+    if idx:
+        up = [(vals[j][0], vals[j][1]) for j in idx]
+        dn = [(vals[j][0], vals[j][2]) for j in idx]
+        if idx[0] > 0:
+            x0, a0, b0 = vals[idx[0] - 1]
+            x1, a1, b1 = vals[idx[0]]
+            h0, h1 = a0 - b0, a1 - b1
+            f = -h0 / (h1 - h0)
+            up.insert(0, (x0 + f * (x1 - x0), a0 + f * (a1 - a0)))
+        if idx[-1] < len(vals) - 1:
+            x0, a0, b0 = vals[idx[-1]]
+            x1, a1, b1 = vals[idx[-1] + 1]
+            h0, h1 = a0 - b0, a1 - b1
+            f = h0 / (h0 - h1)
+            up.append((x0 + f * (x1 - x0), a0 + f * (a1 - a0)))
         g.polygon(up + dn[::-1], "#2ca02c", 0.30, "#2ca02c")
     half = 0.25 * ui_ps
     g.polygon([(-half, vref - ac), (half, vref - ac), (half, vref + ac), (-half, vref + ac)],
