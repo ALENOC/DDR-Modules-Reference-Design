@@ -304,7 +304,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "ddr4_udimm_16gb_1rx8_wide.kicad_pro",
+    "filename": "ddr4_udimm_16gb_1rx8.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -628,8 +628,8 @@
     "legacy_lib_list": [],
     "top_level_sheets": [
       {
-        "filename": "ddr4_udimm_16gb_1rx8_wide.kicad_sch",
-        "name": "ddr4_udimm_16gb_1rx8_wide",
+        "filename": "ddr4_udimm_16gb_1rx8.kicad_sch",
+        "name": "ddr4_udimm_16gb_1rx8",
         "uuid": "00000000-0000-0000-0000-000000000000"
       }
     ]

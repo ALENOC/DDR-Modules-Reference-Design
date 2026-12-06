@@ -16,8 +16,8 @@ sys.path.insert(0, os.path.join(REPO, "common", "tools"))
 from ddrgen.pinouts import ddr4_udimm_288 as EDGE  # noqa: E402
 from ddrgen.pinouts import ddr4_x8_fbga78 as X8  # noqa: E402
 
-PROJECT = "ddr4_udimm_16gb_1rx8_wide"
-TITLE = "DDR4 UDIMM 16 GB 1Rx8 (8x 16 Gb x8) (wide-pitch PCB)"
+PROJECT = "ddr4_udimm_16gb_1rx8"
+TITLE = "DDR4 UDIMM 16 GB 1Rx8 (8x 16 Gb x8)"
 REVISION = "0.1"
 
 # ------------------------------------------------------------------ parts

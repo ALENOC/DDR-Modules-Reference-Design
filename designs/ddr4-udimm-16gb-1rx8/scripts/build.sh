@@ -7,7 +7,7 @@ SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPTS"
 REPO="$(cd ../../.. && pwd)"
 HW="../hardware"
-PRJ="ddr4_udimm_16gb_1rx8_wide"
+PRJ="ddr4_udimm_16gb_1rx8"
 mkdir -p "$HW" ../docs ../spd
 
 python3 "$REPO/common/tools/ddrgen/symbols.py"

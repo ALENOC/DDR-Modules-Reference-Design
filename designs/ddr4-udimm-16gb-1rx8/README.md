@@ -1,6 +1,6 @@
-# DDR4 UDIMM 16 GB 1Rx8, wide-pitch PCB
+# DDR4 UDIMM 16 GB 1Rx8
 
-The primary 16 GB design uses a 288-contact, unbuffered non-ECC layout and
+This 16 GB design uses a 288-contact, unbuffered non-ECC layout and
 eight single-rank 16 Gb x8 DDR4 packages. Each group of four uses an
 11.2 mm pitch and a maximum nominal body outline of 10.3 x 11 mm.
 The FBGA-78 land pattern has a 0.8 mm ball pitch. The nominal gap between two 10.3 mm packages is 0.9 mm,
@@ -14,7 +14,7 @@ procedure](docs/bring-up.md).
 
 ## Board views
 
-![Wide-pitch board with the reference DRAM fitted](docs/images/board-oblique.png)
+![Board with the reference DRAM fitted](docs/images/board-oblique.png)
 
 The renders show the 7.5 x 11 mm Micron package used in the reference BOM.
 The PCB courtyard accommodates the 10.3 x 11 mm alternate package.
@@ -45,7 +45,7 @@ values or the manufacturer confirms a different setting.
 
 ## KiCad and regeneration
 
-Open the [KiCad project](hardware/ddr4_udimm_16gb_1rx8_wide.kicad_pro).
+Open the [KiCad project](hardware/ddr4_udimm_16gb_1rx8.kicad_pro).
 Keep the repository layout intact so KiCad resolves the shared libraries.
 The [generator](scripts/design.py) defines the placement, schematic and
 routing inputs.

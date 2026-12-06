@@ -1,6 +1,6 @@
 {
   "kisi_config": 1,
-  "board": "ddr4_udimm_16gb_1rx8_wide.kicad_pcb",
+  "board": "ddr4_udimm_16gb_1rx8.kicad_pcb",
   "net_classes": {
     "DDR_DATA": {"target_ohm": 40, "diff": false, "profile": "ddr4_dq",
                  "source": {"kind": "design", "note": "KiSI ddr4_dq profile target (40 ohm single ended, common DDR4 module practice); JEDEC raw card value to be confirmed"}},

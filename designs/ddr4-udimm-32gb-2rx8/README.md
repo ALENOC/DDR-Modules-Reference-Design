@@ -4,7 +4,7 @@ This 288-contact unbuffered, non-ECC module uses sixteen 16 Gb x8 Micron MT40A2G
 devices in two 64-bit ranks: rank 0 on the front (U1 to U4, U6 to U9), rank 1 on the back
 (U10 to U17), each rank 1 package right behind the rank 0 package of the same byte lane. Rank 1
 uses DDR4 address mirroring (SPD byte 131 bit 0 set). It shares the generators, libraries and
-the routing and signal integrity flow of the [16 GB 1Rx8 design](../ddr4-udimm-16gb-1rx8-wide/).
+the routing and signal integrity flow of the [16 GB 1Rx8 design](../ddr4-udimm-16gb-1rx8/).
 
 **Engineering draft.** Routing, signal integrity, mechanics, assembly and bring-up need
 validation before fabrication or use in a host. 32 GB unbuffered DIMMs need a platform that
@@ -83,4 +83,4 @@ signal integrity in `docs/si-report.md` and `docs/si-flyby.md`.
 Both sides carry BGAs. Assemble the side with the most parts first, then the other side with
 bottom heating kept below the reflow temperature of the first side, or use a fixture that
 supports the board without loading the already soldered packages. Follow the
-[16 GB assembly notes](../ddr4-udimm-16gb-1rx8-wide/docs/assembly.md) for the profile and inspection.
+[16 GB assembly notes](../ddr4-udimm-16gb-1rx8/docs/assembly.md) for the profile and inspection.

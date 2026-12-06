@@ -7,7 +7,7 @@
 #   ./render_images.sh [BOARD] [OUT_DIR]
 set -euo pipefail
 cd "$(dirname "$0")"
-PCB="${1:-../hardware/ddr4_udimm_16gb_1rx8_wide.kicad_pcb}"
+PCB="${1:-../hardware/ddr4_udimm_16gb_1rx8.kicad_pcb}"
 OUT="${2:-../docs/images}"
 mkdir -p "$OUT"
 
