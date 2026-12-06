@@ -227,7 +227,7 @@ def build():
     s.place(D.BY_REF["U5"], 80, 90)
     others = [p for p in parts_on("spd_power") if p.ref != "U5"]
     for k, p in enumerate(others):
-        s.place(p, 160 + 25 * k, 90)
+        s.place(p, 160 + 25 * (k % 9), 90 + 35 * (k // 9))
     s.text("SPD: EE1004-v EEPROM (4 Kbit), address from SA0-SA2, powered from VDDSPD (2.5 V).", 30, 150)
     s.text("Program the SPD image (spd/*.bin) before first use, see docs/spd-programming.md.", 30, 158)
 

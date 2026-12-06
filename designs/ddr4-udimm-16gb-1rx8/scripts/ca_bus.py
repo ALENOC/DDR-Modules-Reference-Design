@@ -439,7 +439,7 @@ TERM_ROWS = [2.5 + 1.2 * i for i in range(13)]
 TERM_BOX = (124.85, 17.95)            # x from, y up to: the block of gen_pcb
 TERM_COL = ((126.2, 180), (130.1, 0))  # resistor columns: x, rotation (signal pad inwards)
 TERM_VIA_X = (127.35, 128.95)         # signal vias of the left and the right column
-CK_VIA = {"CK0_P": (125.25, 18.3), "CK0_N": (131.0, 18.3)}
+CK_VIA = {"CK0_P": (125.25, 18.3), "CK0_N": (125.25, 19.5)}
 VTT_STRIPS = ((125.3, 1.0, 126.15, 17.4), (130.2, 1.0, 131.65, 17.4))
 VTT_ISLAND = (124.9, 0.6, 132.9, 17.95)
 DECAP_AT = [(x, y) for y in (3.0, 6.0, 9.0, 12.0) for x in (131.5, 132.55)]
@@ -455,8 +455,9 @@ def zone(board, layer, net, rect, priority, name):
     z.SetNet(board.FindNet(net))
     z.SetAssignedPriority(priority)
     z.SetZoneName(name)
-    z.SetLocalClearance(P.FromMM(0.15))
-    z.SetMinThickness(P.FromMM(0.15))
+    inner_plane = layer in (P.In1_Cu, P.In3_Cu, P.In6_Cu)
+    z.SetLocalClearance(P.FromMM(0.10 if inner_plane else 0.15))
+    z.SetMinThickness(P.FromMM(0.10 if inner_plane else 0.15))
     z.SetPadConnection(P.ZONE_CONNECTION_FULL if layer not in (P.F_Cu, P.B_Cu) else P.ZONE_CONNECTION_THERMAL)
     z.SetThermalReliefGap(P.FromMM(0.2))
     z.SetThermalReliefSpokeWidth(P.FromMM(0.25))
@@ -633,7 +634,7 @@ POCKET_VIAS = [(0.6, 17.2, 1.4, 19.8), (2.3, 17.2, 3.0, 19.8)]
 SERP = dict(pitch=0.4, chamfer=0.1, amax=1.0, margin=0.15, ymin=7.0)
 # delay per mm by layer index (F, In2, In4, In5, B): KiSI field solver on the
 # 8-layer stackup, 0.10 mm tracks
-VEL = {0: 6.06, 1: 6.95, 2: 7.0, 3: 7.0, 4: 6.06}
+VEL = {0: 6.13, 1: 6.95, 2: 6.96, 3: 7.0, 4: 6.13}
 MATCH_TOL = {"ca": 0.5, "ck": 0.03}   # mm of the tuning layer left after the last pass
 
 
@@ -1436,6 +1437,28 @@ def retune(tune, meas, tgt, geo):
     return new, worst, short
 
 
+def connect_return_caps(board):
+    """Connect each VDD return-path decoupling capacitor with two short vias
+    along its axis (1.0 mm from the cap centre, clear on all 8 layers)."""
+    for p in D.PARTS:
+        if p.note != "VDD return":
+            continue
+        fp = footprint(board, p.ref)
+        cx = mm(fp.GetPosition().x) - OX
+        cy = mm(fp.GetPosition().y) - OY
+        layer = P.B_Cu if fp.GetLayer() == P.B_Cu else P.F_Cu
+        for pad in fp.Pads():
+            px = mm(pad.GetPosition().x) - OX
+            py = mm(pad.GetPosition().y) - OY
+            dx, dy = px - cx, py - cy
+            d = math.hypot(dx, dy)
+            vx = round(cx + 1.0 * dx / d, 2)
+            vy = round(cy + 1.0 * dy / d, 2)
+            net = pad.GetNetname().lstrip("/")
+            add_via(board, net, (vx, vy))
+            add_track(board, net, layer, (px, py), (vx, vy), 0.25)
+
+
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else G.PCB_PATH
     dst = sys.argv[2] if len(sys.argv) > 2 else src
@@ -1504,6 +1527,7 @@ def main():
         left = supply_tree(bd, net)
         print(f"{net} tree: failed", left or "none")
         log.append(f"{net} tree: failed {', '.join(left) or 'none'}")
+    connect_return_caps(board)
     # the router's log lists its own command/address failures; this rebuild
     # replaces all of that copper, so its outcome follows in the same file
     with open(os.path.join(D.HERE, "..", "docs", "routing-log.txt"), "a") as f:

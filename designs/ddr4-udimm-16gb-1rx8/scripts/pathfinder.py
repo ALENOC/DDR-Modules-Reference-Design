@@ -492,8 +492,10 @@ def commit(router, c, neg):
     if len(path) < 2:
         return
 
-    def width(i, j):
-        return c.width_out if neg.is_wide(c, i, j) else R.TW
+    def width(li, i, j):
+        if not neg.is_wide(c, i, j):
+            return R.TW
+        return c.width_out[li] if isinstance(c.width_out, dict) else c.width_out
 
     seg_start = path[0]
     prev = path[0]
@@ -506,7 +508,7 @@ def commit(router, c, neg):
             seg_start, prev, prev_dir = cur, cur, None
             continue
         d = (cur[1] - prev[1], cur[2] - prev[2])
-        if width(cur[1], cur[2]) != width(prev[1], prev[2]):
+        if width(*cur) != width(*prev):
             # one narrow cell long transition, then a new run in the other width
             if seg_start != prev:
                 items.append(("t", seg_start, prev))
@@ -527,7 +529,7 @@ def commit(router, c, neg):
             (la, ia, ja), (lb, ib, jb) = it[1], it[2]
             # a segment takes the width of its narrower end, so it never violates the
             # spacing assumed for the narrow zone
-            w = min(width(ia, ja), width(ib, jb))
+            w = min(width(la, ia, ja), width(lb, ib, jb))
             t = P.PCB_TRACK(router.b)
             t.SetStart(P.VECTOR2I(P.FromMM(R.OX + R.c2mm(ia)), P.FromMM(R.OY + R.c2mm(ja))))
             t.SetEnd(P.VECTOR2I(P.FromMM(R.OX + R.c2mm(ib)), P.FromMM(R.OY + R.c2mm(jb))))

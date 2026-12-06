@@ -28,10 +28,10 @@ DOCS = os.path.join(os.path.dirname(D.HERE), "docs")
 # 8-layer stackup): length weighted median per layer; er_eff from the field
 # solver delay per mm (ca_bus.VEL: 6.06 ps/mm outer, 6.95 In2, 7.0 In4 and In5)
 LAYERS = {
-    "F.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 61)), er_eff=3.3, cu_um=35),
-    "B.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 61)), er_eff=3.3, cu_um=35),
+    "F.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 50.0)), er_eff=3.38, cu_um=35),
+    "B.Cu": FB.Layer(z0=float(os.environ.get("Z_OUT", 50.0)), er_eff=3.38, cu_um=35),
     "In2.Cu": FB.Layer(z0=float(os.environ.get("Z_IN2", 49.4)), er_eff=4.34, cu_um=15.2),
-    "In4.Cu": FB.Layer(z0=float(os.environ.get("Z_IN", 53.4)), er_eff=4.40, cu_um=15.2),
+    "In4.Cu": FB.Layer(z0=float(os.environ.get("Z_IN4", 51.1)), er_eff=4.35, cu_um=15.2),
     "In5.Cu": FB.Layer(z0=float(os.environ.get("Z_IN", 53.4)), er_eff=4.40, cu_um=15.2),
 }
 AC_MV = {1.333e9: 100, 1.6e9: 90}   # JESD79-4 CA AC input level, DDR4-2666 uses AC100 here (conservative)

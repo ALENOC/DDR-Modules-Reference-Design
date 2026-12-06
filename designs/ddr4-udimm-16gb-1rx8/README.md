@@ -64,16 +64,21 @@ DDR4-3200. [ERC](docs/erc.rpt) · [DRC](docs/drc.rpt) · [BOM](docs/bom.csv)
 
 | Routed-board simulation | DDR4-2666 | DDR4-3200 |
 | --- | ---: | ---: |
-| Worst CA eye height | 355 mV | 341 mV |
+| Worst CA eye height | 346 mV | 336 mV |
 | Minimum CA eye width above the AC threshold | 0.68 UI | 0.66 UI |
-| Minimum CA margin relative to the loaded clock edge | 209 ps | 159 ps |
-| Minimum CK0 differential amplitude | 353 mV | 278 mV |
+| Minimum CA margin relative to the loaded clock edge | 209 ps | 152 ps |
+| Minimum CK0 differential amplitude | 346 mV | 299 mV |
 
-The worst modelled CA-to-CK0 skew is 60 ps, on A13 at U4. Both speed bins
-keep positive timing margin in the routed-board model. KiSI reports zero red DQ, DM or
-DQS results and 1.1 ps maximum intra-pair DQS skew. The generic CA/CK
-profile shows failures with its receiver termination model. The fly-by
-check represents the actual far-end termination.
+The worst modelled CA-to-CK0 skew is 54 ps, on A13 at U4, and intra-pair CK0 skew
+stays within 1.4 ps across U1 to U9 (-21.6 ps at the far-end termination). Both speed
+bins keep positive timing margin in the routed-board model. KiSI reports zero via
+return-path warnings, 8/8 green DQS pairs (76 to 78 ohm differential, 0.0 to 1.0 ps
+intra-pair skew, 26.6 to 32.1 dB return loss), 71/72 green DQ/DM lanes with zero red
+results (sole yellow warning is DQ62 impedance at 46.8 ohm with green eye and return
+loss), and worst crosstalk of 0.14 % NEXT / 0.05 % FEXT. The generic CA/CK profile
+shows failures with its receiver termination model; the fly-by check represents the
+actual far-end termination. Note that both checks are pre-production transmission-line
+models without vendor IBIS models, jitter or crosstalk in the eye plots.
 
 ![Worst command/address eye at DDR4-3200](docs/images/si-eye-3200.svg)
 

@@ -830,16 +830,28 @@ def main():
     #    band in the column of its own contact.
     band_j = slice(mm2c(D.CONTACT_TOP_Y - 2.2), mm2c(D.CONTACT_TOP_Y) + 1)
     for net in ("SA0", "SA1", "SA2", "SCL", "SDA", "VDDSPD"):
-        fence = np.zeros((NY, NX), bool)
-        fence[band_j, :] = True
+        fences = [np.zeros((NY, NX), bool) for _ in LAYERS]
+        for li in range(len(LAYERS)):
+            if net == "SA2" and li == 1:
+                continue
+            fences[li][band_j, :] = True
         for pn, n in D.BY_REF["J1"].pins.items():
             if n == net:
                 cx = mm2c(D.EDGE.contact_x(int(pn)))
-                fence[band_j, cx - 6:cx + 7] = False
+                for f in fences:
+                    f[band_j, cx - 6:cx + 7] = False
+        if net == "SA2":
+            # Keep SA2 off the DQ/DQS routing layers under bytes 4-7; run it in
+            # the lower strip on In2.Cu (y = 25.9..27.4) between J1.238 and U5.
+            xs = slice(mm2c(89.0), mm2c(127.0) + 1)
+            for li in (0, 2, 3):
+                fences[li][:, xs] = True
+            fences[1][:mm2c(25.9), xs] = True
+            fences[1][mm2c(27.4) + 1:, xs] = True
         saved = []
         for li in range(len(LAYERS)):
             o = r.g.own[li]
-            m = fence & (o == -1)
+            m = fences[li] & (o == -1)
             saved.append(m)
             o[m] = FENCE_NET
         r.route_tree(net, terminals_of(r, net))
@@ -852,7 +864,7 @@ def main():
     vtt_island = np.zeros((NY, NX), bool)
     vtt_island[mm2c(0.9):mm2c(17.7), mm2c(125.2):mm2c(131.1)] = True
     for p in D.PARTS:
-        if p.ref in D.DRAMS:
+        if p.ref in D.DRAMS or p.note == "VDD return":
             continue
         for pin, n in p.pins.items():
             if n == "GND":
@@ -892,11 +904,16 @@ def main():
             pin = [p for p, v in D.BY_REF["J1"].pins.items() if v == net][0]
             ball = [k for k, v in D.BY_REF[ref].pins.items() if v == net][0]
             x, y = r.fanout_via(ref, ball)
-            wo = float(os.environ.get("W_DQS", "0.175")) if net.startswith("DQS") else \
-                float(os.environ.get("W_DQ", "0.21"))
+            if net.startswith("DQS"):
+                w = float(os.environ.get("W_DQS", "0.175"))
+                wo = w if w > R_TW_MIN else None
+            else:
+                w_out = float(os.environ.get("W_DQ_OUT", "0.180"))
+                w_in = float(os.environ.get("W_DQ", "0.21"))
+                wo = {0: w_out, 1: w_in, 2: w_in, 3: w_out} if max(w_out, w_in) > R_TW_MIN else None
             conns.append(PF.Conn(len(conns), net, code, r.pad_cells("J1", pin, code),
                                  r.via_cells(x, y, code), chips=[ref], margin=25,
-                                 width_out=wo if wo > R_TW_MIN else None))
+                                 width_out=wo))
     for n in ("VREFCA", "VPP"):
         for k, (a, b) in enumerate(supply_chain(r, n)):
             conns.append(PF.Conn(len(conns), f"{n} link {k}", r.netcode[n], a, b, group=n,

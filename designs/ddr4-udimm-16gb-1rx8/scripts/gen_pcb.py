@@ -209,8 +209,9 @@ class Builder:
             z.SetNet(self.net(net))
         z.SetAssignedPriority(priority)
         z.SetZoneName(name)
-        z.SetLocalClearance(mm(0.15))
-        z.SetMinThickness(mm(0.15))
+        inner_plane = layer in (P.In1_Cu, P.In3_Cu, P.In6_Cu)
+        z.SetLocalClearance(mm(0.10 if inner_plane else 0.15))
+        z.SetMinThickness(mm(0.10 if inner_plane else 0.15))
         z.SetPadConnection(P.ZONE_CONNECTION_FULL if layer not in (P.F_Cu, P.B_Cu) else P.ZONE_CONNECTION_THERMAL)
         z.SetThermalReliefGap(mm(0.2))
         z.SetThermalReliefSpokeWidth(mm(0.25))
@@ -276,8 +277,8 @@ def place(bd):
         else:
             bd.footprint(p, 129.9, rows[row], rot=180)        # signal pad right
     bd.footprint(ck_r[0], 126.4, 18.3, rot=0)
-    bd.footprint(ck_r[1], 129.9, 18.3, rot=180)
-    bd.footprint(ck_c[0], 128.15, 19.4, rot=90)
+    bd.footprint(ck_r[1], 126.4, 19.5, rot=0)
+    bd.footprint(ck_c[0], 128.4, 18.9, rot=0)
     vtt_c = [p for p in D.PARTS if p.note == "VTT decoupling"]
     for i, p in enumerate(vtt_c):
         bd.footprint(p, 126.3 if i % 2 == 0 else 130.0, 3.0 + 3.6 * (i // 2), rot=0, back=True)
@@ -308,6 +309,23 @@ def place(bd):
     bd.footprint(ck1, xm, D.CONTACT_TOP_Y - 3.0, rot=0, back=True)
     spd_c = [p for p in D.PARTS if p.note == "SPD"][0]
     bd.footprint(spd_c, 125.4, 22.2, rot=90, back=True)
+    ret_caps = [p for p in D.PARTS if p.note == "VDD return"]
+    ret_pos = [
+        (30.00, 25.10, 90, False),   # DQ18
+        (44.40, 26.40,  0, False),   # DQ26
+        (54.60, 20.00, 90, True),    # ACT_N
+        (58.20,  0.80,  0, False),   # BG0, A12
+        (59.20,  3.20,  0, False),   # A11, A9, A5, A6
+        (65.80,  3.60,  0, False),   # A1
+        (73.80,  3.80,  0, True),    # BA0
+        (78.18, 25.00, 90, True),    # A16_RAS_N, CS0_N, A14_WE_N
+        (103.80, 23.60, 90, False),  # DQ52
+        (106.10, 21.30, 90, False),  # DQ43, DM6_N, DQ48
+        (114.60, 23.40, 90, False),  # DQ55
+        (120.80, 25.10,  0, False),  # DM7_N
+    ]
+    for p, (x, y, rot, back) in zip(ret_caps, ret_pos, strict=True):
+        bd.footprint(p, x, y, rot=rot, back=back)
 
 
 def fanout(bd):
@@ -357,19 +375,19 @@ STACKUP = """    (stackup
       (layer "F.Paste" (type "Top Solder Paste"))
       (layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
       (layer "F.Cu" (type "copper") (thickness 0.035))
-      (layer "dielectric 1" (type "prepreg") (thickness 0.0994) (material "PP 2116") (epsilon_r 4.16) (loss_tangent 0.02))
+      (layer "dielectric 1" (type "prepreg") (thickness 0.068) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In1.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 2" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In2.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 3" (type "prepreg") (thickness 0.2) (material "PP 1080x2") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In3.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 4" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+      (layer "dielectric 4" (type "core") (thickness 0.09) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In4.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 5" (type "prepreg") (thickness 0.54) (material "PP 7628x3") (epsilon_r 4.4) (loss_tangent 0.02))
+      (layer "dielectric 5" (type "prepreg") (thickness 0.613) (material "PP 7628x3") (epsilon_r 4.4) (loss_tangent 0.02))
       (layer "In5.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 6" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In6.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 7" (type "prepreg") (thickness 0.0994) (material "PP 2116") (epsilon_r 4.16) (loss_tangent 0.02))
+      (layer "dielectric 7" (type "prepreg") (thickness 0.068) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "B.Cu" (type "copper") (thickness 0.035))
       (layer "B.Mask" (type "Bottom Solder Mask") (thickness 0.01))
       (layer "B.Paste" (type "Bottom Solder Paste"))

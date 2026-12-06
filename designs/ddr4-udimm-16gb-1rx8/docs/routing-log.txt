@@ -1,7 +1,7 @@
-router run: 2088 items added, 0 connections failed
+router run: 2074 items added, 0 connections failed
 command/address rebuild (ca_bus.py) replaces the command/address, VPP and VREFCA copper above
 terminations: failed none
-contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 59.9 ps with the DRAM loading (76.1 ps unloaded)
+contact to U1 lead-ins: failed none, worst skew to CK0 at U1..U9 53.9 ps with the DRAM loading (70.3 ps unloaded)
 VREFCA tree: failed none
 VPP tree: failed none
 DQS leg skew compensation (dqs_skew.py): failed none

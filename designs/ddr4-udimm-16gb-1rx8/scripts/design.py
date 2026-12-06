@@ -225,6 +225,9 @@ def build_parts():
         C("10u", "VDD", "GND", "spd_power", fp=FP_C0603, note="VDD bulk")
     C("10u", "VPP", "GND", "spd_power", fp=FP_C0603, note="VPP bulk")
     C("100n", "VDDSPD", "GND", "spd_power", note="SPD")
+    # return-path decoupling next to GND/VDD plane-crossing signal vias
+    for _ in range(12):
+        C("100n", "VDD", "GND", "spd_power", note="VDD return")
     # the host drives CK1 to every slot; a single rank card terminates it across
     # the pair at the contacts (as in the Micron raw card A modules)
     R("75 1%", "CK1_P", "CK1_N", "termination", note="CK1 term")
