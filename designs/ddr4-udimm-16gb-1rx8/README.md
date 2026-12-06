@@ -1,5 +1,7 @@
 # DDR4 UDIMM 16 GB 1Rx8
 
+This is the original 9.3 mm pitch design. The [wide-pitch PCB](../ddr4-udimm-16gb-1rx8-wide/) is the primary 16 GB design.
+
 This 288-contact unbuffered, non-ECC module uses eight 16 Gb x8 Micron MT40A2G8SA-062E:F devices for one 64-bit rank. The board targets the Gigabyte Z370P D3 validation setup, with one module tested first and four 16 GB modules as the eventual 64 GB configuration. Platform compatibility and achievable speed remain to be tested. 16 Gb x8 parts of other vendors are compared in [DRAM alternatives](docs/dram-alternatives.md). [Micron part catalog](https://www.micron.com/products/memory/dram-components/ddr4-sdram/part-catalog), [Gigabyte motherboard specifications](https://www.gigabyte.com/Motherboard/Z370P-D3-rev-10/sp)
 
 **Engineering draft.** The current routing, signal integrity, mechanics, assembly, and bring-up need validation before fabrication or use in a host.

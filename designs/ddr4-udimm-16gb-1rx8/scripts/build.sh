@@ -54,9 +54,7 @@ else
   echo "KiSI not found: skipping si_report.py (set KISI=/path/to/kisi.mjs)"
 fi
 python3 "$SCRIPTS/si_figures.py"
-if [[ -z "${DDR4_16GB_WIDE_SCRIPTS:-}" ]]; then
-  "$SCRIPTS/render_images.sh" "$PCB" ../docs/images
-fi
+"$SCRIPTS/render_images.sh" "$PWD/$PCB" "$PWD/../docs/images"
 
 
 if [[ "${1:-}" == "fab" ]]; then

@@ -1,6 +1,6 @@
 # DDR4 UDIMM 16 GB 1Rx8, wide-pitch PCB
 
-This variant uses the original 288-contact, unbuffered non-ECC design and
+The primary 16 GB design uses a 288-contact, unbuffered non-ECC layout and
 eight single-rank 16 Gb x8 DDR4 packages. It increases the pitch within each
 group of four from 9.3 to 11.2 mm and uses a 10.3 x 11 mm maximum nominal
 body outline. The FBGA-78 land pattern and 0.8 mm ball pitch are shared with
@@ -8,6 +8,16 @@ the original board. The nominal gap between two 10.3 mm packages is 0.9 mm,
 and the gap between the drawn courtyard lines is 0.4 mm. The KiCad
 courtyard envelopes leave 0.31 mm between DRAMs and 0.28 mm from U9
 to the closest termination courtyard.
+
+## Board views
+
+![Wide-pitch board with the reference DRAM fitted](docs/images/board-oblique.png)
+
+The renders show the 7.5 x 11 mm Micron package used in the reference BOM.
+The PCB courtyard accommodates the 10.3 x 11 mm alternate package.
+
+[Front](docs/images/board-top.png) · [Back](docs/images/board-bottom.png) ·
+[Inner signal layers](docs/images/board-inner-signal.png)
 
 ## DRAM fit
 

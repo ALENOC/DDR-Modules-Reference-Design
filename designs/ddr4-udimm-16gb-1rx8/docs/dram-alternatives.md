@@ -1,5 +1,9 @@
 # DRAM alternatives
 
+The placement and fit columns on this page refer to the original 9.3 mm
+PCB. See the [primary wide-pitch PCB](../../ddr4-udimm-16gb-1rx8-wide/#dram-fit)
+for verified package dimensions and fit on the 11.2 mm layout.
+
 The 16 GB UDIMM uses eight Micron MT40A2G8SA-062E:F devices to build one
 64-bit rank. The tables compare replacement DRAMs against the current PCB
 placement and the DDR4-2666 and DDR4-3200 SPD profiles. Sources were checked
