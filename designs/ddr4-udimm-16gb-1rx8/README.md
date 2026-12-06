@@ -124,7 +124,12 @@ Production-ready fabrication and SMT assembly outputs live in [`fab/`](fab/)
 (regenerated via `./scripts/build.sh fab` or `python3 scripts/export_fab.py`):
 
 - [Production guide and PCB ordering checklist](fab/README.md) · [Fabrication notes](fab/FAB-NOTES.txt)
-- [Upload-ready 8-layer Gerber + Excellon drill archive](fab/ddr4_udimm_16gb_1rx8-gerbers.zip) ([unpacked Gerbers](fab/gerbers/))
-- [Production BOM](fab/ddr4_udimm_16gb_1rx8-bom.csv) · [Turn-key SMT CPL (JLCPCB format)](fab/ddr4_udimm_16gb_1rx8-cpl-jlcpcb.csv) · [KiCad Centroid CSV](fab/ddr4_udimm_16gb_1rx8-pos.csv)
+- [JLCPCB-ready RS-274X Gerber + Excellon ZIP](fab/ddr4_udimm_16gb_1rx8-jlcpcb-gerbers.zip) · [Upload-ready 8-layer Gerber + Excellon drill archive](fab/ddr4_udimm_16gb_1rx8-gerbers.zip) ([unpacked Gerbers](fab/gerbers/))
+- [JLCPCB SMT BOM](fab/ddr4_udimm_16gb_1rx8-bom-jlcpcb.csv) · [Turn-key SMT CPL (JLCPCB format)](fab/ddr4_udimm_16gb_1rx8-cpl-jlcpcb.csv) · [Production BOM](fab/ddr4_udimm_16gb_1rx8-bom.csv) · [KiCad Centroid CSV](fab/ddr4_udimm_16gb_1rx8-pos.csv)
 - [IPC-D-356 electrical test netlist](fab/ddr4_udimm_16gb_1rx8.d356) · [Drill report](fab/ddr4_udimm_16gb_1rx8-drill-report.txt) · [PTH drill map](fab/ddr4_udimm_16gb_1rx8-PTH-drill-map.pdf) · [NPTH drill map](fab/ddr4_udimm_16gb_1rx8-NPTH-drill-map.pdf)
 - [Assembly drawing Top PDF](fab/ddr4_udimm_16gb_1rx8-assembly-top.pdf) · [Assembly drawing Bottom PDF](fab/ddr4_udimm_16gb_1rx8-assembly-bottom.pdf) · [Schematic PDF](fab/ddr4_udimm_16gb_1rx8-schematic.pdf)
+- **2-Up Production Panel (`151.35 × 71.50 mm` H-frame, 30° gold-finger bevel compatible):**
+  - [Panel JLCPCB RS-274X Gerber + Excellon ZIP](fab/panel/ddr4_udimm_16gb_1rx8-panel-jlcpcb-gerbers.zip) · [Panel General Gerber ZIP](fab/panel/ddr4_udimm_16gb_1rx8-panel-gerbers.zip)
+  - [Panel JLCPCB SMT BOM](fab/panel/ddr4_udimm_16gb_1rx8-panel-bom-jlcpcb.csv) · [Panel JLCPCB SMT CPL](fab/panel/ddr4_udimm_16gb_1rx8-panel-cpl-jlcpcb.csv) · [Panel notes](fab/panel/PANEL-NOTES.txt) · [Panel KiCad PCB](hardware/ddr4_udimm_16gb_1rx8_panel.kicad_pcb)
+
+![2-up DDR4 UDIMM production panel](fab/panel/panel-preview.png)

@@ -1,0 +1,32 @@
+========================================================================
+2-UP PRODUCTION PANEL NOTES - DDR4 UDIMM 16 GB 1Rx8 (151.35 x 71.50 mm)
+========================================================================
+
+1. PANEL ARCHITECTURE (2-UP BACK-TO-BACK H-FRAME, TAB-ROUTED)
+   - Overall panel size: 151.35 x 71.50 mm (exceeds JLCPCB >= 50 x 50 mm
+     gold-finger bevel minimum and >= 70 x 70 mm SMT conveyor minimum).
+   - Unit 1 (top half, rotated 180 deg, suffix _1): gold fingers face TOP outer edge.
+   - Unit 2 (bottom half, 0 deg, suffix _2): gold fingers face BOTTOM outer edge.
+   - Left/right 7.00 mm tooling rails joined by a rigid 5.00 mm central FR-4 spine.
+   - NO V-CUTS: 100% tab-routed (2.00 mm slots) to allow clean 30 deg double-sided
+     beveling along both outer gold-finger edges.
+
+2. BREAKAWAY TABS & DEPANELING
+   - Four 5.00 mm tabs per module along the top non-connector edge ONLY
+     (zero tabs near gold fingers, latch notches, or edge passives C2..C9).
+   - Each tab has 5 x 0.60 mm NPTH mouse-bites on 0.95 mm pitch (0.35 mm web),
+     offset slightly into the routing slot to preserve board edge integrity.
+   - Depanel using a routing/hook blade or gentle downward snap away from passive
+     components after SMT reflow and X-ray inspection.
+
+3. TOOLING HOLES & OPTICAL FIDUCIALS
+   - 4 x 2.00 mm NPTH tooling holes on side rails:
+     (3.50, 5.00), (3.50, 66.50), (147.85, 5.00), (147.85, 66.50) mm.
+   - 3 asymmetric double-sided global fiducials (1.00 mm ENIG Cu / 3.00 mm mask opening):
+     (3.50, 15.00), (3.50, 56.50), (147.85, 19.00) mm.
+
+4. STACKUP, FINISH & ELECTRICAL TEST
+   - Same 8-layer 1.40 +/- 0.10 mm controlled-impedance spec as FAB-NOTES.txt.
+   - ENIG surface finish + 30 uin hard gold fingers + 30 deg double-sided bevel
+     on BOTH outer mating edges (Y = 0.00 and Y = 71.50 mm).
+   - 100% electrical netlist test against ddr4_udimm_16gb_1rx8-panel.d356.
