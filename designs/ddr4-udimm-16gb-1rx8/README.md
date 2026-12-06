@@ -117,3 +117,14 @@ package + die corner, plus `1.45 pF` conservative lumped check; `2 x AC90 = 180 
 See [docs/overclocking.md](docs/overclocking.md) for the full sweep (`1.20 V` vs `1.35 V`,
 standard FR-4 vs low-loss laminate), the `1T` vs `2T`/GDM timing margin plot, and BIOS/hardware
 notes (`>= 6.3 V / 10 V` MLCCs, cooling, 1DPC vs 2DPC).
+
+## Manufacturing package
+
+Production-ready fabrication and SMT assembly outputs live in [`fab/`](fab/)
+(regenerated via `./scripts/build.sh fab` or `python3 scripts/export_fab.py`):
+
+- [Production guide and PCB ordering checklist](fab/README.md) · [Fabrication notes](fab/FAB-NOTES.txt)
+- [Upload-ready 8-layer Gerber + Excellon drill archive](fab/ddr4_udimm_16gb_1rx8-gerbers.zip) ([unpacked Gerbers](fab/gerbers/))
+- [Production BOM](fab/ddr4_udimm_16gb_1rx8-bom.csv) · [Turn-key SMT CPL (JLCPCB format)](fab/ddr4_udimm_16gb_1rx8-cpl-jlcpcb.csv) · [KiCad Centroid CSV](fab/ddr4_udimm_16gb_1rx8-pos.csv)
+- [IPC-D-356 electrical test netlist](fab/ddr4_udimm_16gb_1rx8.d356) · [Drill report](fab/ddr4_udimm_16gb_1rx8-drill-report.txt) · [PTH drill map](fab/ddr4_udimm_16gb_1rx8-PTH-drill-map.pdf) · [NPTH drill map](fab/ddr4_udimm_16gb_1rx8-NPTH-drill-map.pdf)
+- [Assembly drawing Top PDF](fab/ddr4_udimm_16gb_1rx8-assembly-top.pdf) · [Assembly drawing Bottom PDF](fab/ddr4_udimm_16gb_1rx8-assembly-bottom.pdf) · [Schematic PDF](fab/ddr4_udimm_16gb_1rx8-schematic.pdf)

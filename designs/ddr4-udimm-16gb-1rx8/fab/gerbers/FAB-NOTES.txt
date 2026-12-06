@@ -1,0 +1,47 @@
+========================================================================
+FABRICATION NOTES - DDR4 UDIMM 16 GB 1Rx8 (JEDEC MO-309 / 8-Layer)
+========================================================================
+
+1. OUTLINE & DIMENSIONS
+   - Board outline: Edge.Cuts Gerber (133.35 x 31.25 mm nominal).
+   - Finished board thickness: 1.40 mm +/- 0.10 mm (measured over copper/mask,
+     excluding gold-finger plating tolerance, per JEDEC MO-309 UDIMM spec).
+   - Route key notch and side latch notches cleanly per Edge.Cuts.
+
+2. 8-LAYER STACKUP & CONTROLLED IMPEDANCE
+   - Material: FR-4, Tg >= 150 C (Shengyi S1000-2M, Isola FR408HR, or eq.;
+     for >4000 MT/s OC builds, low-loss laminate tan_d <= 0.010 preferred).
+   - Copper weight: Outer (F.Cu / B.Cu) 1 oz finished (35 um);
+                    Inner (In1.Cu .. In6.Cu) 0.5 oz (15.2 - 17.5 um).
+   - Nominal dielectric stackup:
+       F.Cu - In1.Cu : 0.068 mm prepreg (1080, er ~ 4.2)
+       In1.Cu - In2.Cu: 0.100 mm core (er ~ 4.6)
+       In2.Cu - In3.Cu: 0.200 mm prepreg (1080 x2, er ~ 4.2)
+       In3.Cu - In4.Cu: 0.090 mm core (er ~ 4.6)
+       In4.Cu - In5.Cu: 0.613 mm prepreg (7628 x3, er ~ 4.4)
+       In5.Cu - In6.Cu: 0.100 mm core (er ~ 4.6)
+       In6.Cu - B.Cu  : 0.068 mm prepreg (1080, er ~ 4.2)
+   - Submit fabricator stackup EQ and TDR coupon proposal for approval prior
+     to volume production.
+   - Required TDR impedance test coupons (provide TDR report with lot):
+       * SE 50 Ohm +/- 10%: 0.10 mm tracks on In2 (ref In1), In4 (ref In3),
+                            In5 (ref In6), and F.Cu/B.Cu (ref In1/In6).
+       * SE 40 Ohm +/- 10%: 0.18 mm tracks on F.Cu/B.Cu and 0.21 mm on In4.
+       * Diff 78-80 Ohm +/- 10%: 0.175 mm / 0.125 mm gap (0.30 mm pitch) on B.Cu.
+
+3. TRACE / SPACE / DRILL & SURFACE FINISH
+   - Minimum trace / clearance: 0.10 mm / 0.10 mm (preserve 0.10 mm antipad
+     webs on inner planes In1.Cu, In3.Cu, In6.Cu - do NOT widen clearances).
+   - Through-vias: 0.20 mm finished drill / 0.40 mm pad (tent vias in mask).
+   - SMD pads finish: ENIG (Au >= 0.05 um / Ni 3-5 um), lead-free compatible.
+   - Edge connector fingers (pins 1-144 top, 145-288 bottom):
+       * Hard gold plating: >= 0.76 um (30 uin) Au over >= 3.0 um (120 uin) Ni.
+       * Mating edge bevel: 30 deg double-sided bevel, 0.25-0.35 mm setback,
+         mask-free chamfer zone on gold fingers.
+   - Solder mask: Green LPI both sides per F.Mask / B.Mask.
+   - Silkscreen: None (F.SilkS / B.SilkS intentionally omitted).
+
+4. QUALITY & ELECTRICAL TEST
+   - Fabrication class: IPC-A-600 Class 2.
+   - 100% electrical flying-probe / bed-of-nails open/short test verified
+     against provided IPC-D-356 netlist (ddr4_udimm_16gb_1rx8.d356).

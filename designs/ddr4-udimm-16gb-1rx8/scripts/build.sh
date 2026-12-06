@@ -57,15 +57,5 @@ fi
 
 
 if [[ "${1:-}" == "fab" ]]; then
-  FAB=../fab
-  rm -rf "$FAB/gerbers"; mkdir -p "$FAB/gerbers"
-  kicad-cli pcb export gerbers --layers "F.Cu,In1.Cu,In2.Cu,In3.Cu,In4.Cu,In5.Cu,In6.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,Edge.Cuts" \
-    --subtract-soldermask -o "$FAB/gerbers/" "$HW/$PRJ.kicad_pcb"
-  kicad-cli pcb export drill --format excellon --excellon-separate-th -o "$FAB/gerbers/" "$HW/$PRJ.kicad_pcb"
-  kicad-cli pcb export pos --side both --smd-only --format csv --units mm -o "$FAB/$PRJ-pos.csv" "$HW/$PRJ.kicad_pcb"
-  kicad-cli sch export pdf -o "$FAB/$PRJ-schematic.pdf" "$HW/$PRJ.kicad_sch"
-  cp ../docs/bom.csv "$FAB/$PRJ-bom.csv"
-  printf '%s\n' 'ENGINEERING REVIEW ONLY. DO NOT FABRICATE.' > "$FAB/gerbers/REVIEW.txt"
-  (cd "$FAB/gerbers" && rm -f "../$PRJ-review-gerbers.zip" && zip -q "../$PRJ-review-gerbers.zip" ./*)
-  echo "engineering review outputs in $FAB"
+  python3 "$SCRIPTS/export_fab.py"
 fi
