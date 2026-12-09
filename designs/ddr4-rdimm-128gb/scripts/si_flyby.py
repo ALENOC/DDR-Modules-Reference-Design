@@ -91,7 +91,11 @@ def main():
                     widths.append(float(np.sum(hh >= need)) / spu)
                 key = (rate, rin)
                 rows.append((net, key, h, widths))
-                w = worst.setdefault(key, [1e9, 1e9, None])
+                # worst[key] exists but is None until the first chain fills
+                # it: setdefault would hand back the None placeholder
+                w = worst[key]
+                if w is None:
+                    w = worst[key] = [1e9, 1e9, None]
                 if min(h) < w[0]:
                     w[0], w[2] = min(h), net
                 w[1] = min(w[1], min(widths))

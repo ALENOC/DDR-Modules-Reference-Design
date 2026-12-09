@@ -8,7 +8,7 @@ Raw KiSI output: [si/](si/).
 Pre-production simulation only: no measured stackup, no IBIS models, no jitter or
 crosstalk in the eyes. It does not replace measurements on a built module.
 
-## Current routing
+## First routing pass (baseline)
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
@@ -16,6 +16,19 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 | DDR_STROBE | 27 | 0 / 16 / 11 | 59 to 185 | 0.06 to 1.00 | 0.4 to 52.9 | 8.6 to 291.6 |
 | DDR_CMD | 48 | 2 / 41 / 5 | 34 to 164 | 0.00 to 1.00 | 1.3 to 240.0 | - |
 | DDR_CLK | 3 | 0 / 2 / 1 | 106 to 111 | 0.00 to 0.99 | 10.4 to 42.4 | 0.0 to 0.0 |
+
+## Current routing
+
+| Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
+|---|---|---|---|---|---|---|
+| DDR_DATA | 18 | 0 / 5 / 13 | 51 to 56 | 0.03 to 1.00 | 1.0 to 22.6 | - |
+| DDR_STROBE | 27 | 0 / 16 / 11 | 59 to 185 | 0.00 to 1.00 | 0.4 to 46.2 | 6.1 to 291.8 |
+| DDR_CMD | 48 | 3 / 42 / 3 | 30 to 164 | 0.00 to 1.00 | 5.5 to 240.0 | - |
+| DDR_CLK | 3 | 0 / 0 / 3 | 105 to 112 | 0.00 to 0.09 | 2.5 to 18.3 | 478.4 to 478.4 |
+
+## DQS intra-pair skew
+
+![Absolute skew between the legs of each DQS pair](images/si-dqs-skew.svg)
 
 ## How to read the command/address and clock rows
 
@@ -29,15 +42,15 @@ The generic CA and CK eye verdicts are excluded from board sign-off.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DA0 | DA2 | 0.85 | 0.25 |
-| DA2 | DA11 | 0.69 | 0.61 |
-| RESET_n | CKE0 | 0.64 | 0.32 |
-| CKE1 | DA9 | 0.64 | 0.28 |
-| DA9 | CKE1 | 0.57 | 0.34 |
-| DA3 | DA1 | 0.56 | 0.33 |
-| DA6 | DQ6_2 | 0.55 | 0.25 |
-| ALERT_n | DQ1_4 | 0.54 | 0.16 |
-| DA5 | DA2 | 0.50 | 0.27 |
-| DA8 | DA0 | 0.46 | 0.10 |
-| CKE0 | RA0 | 0.46 | 0.25 |
-| DA1 | DA9 | 0.45 | 0.21 |
+| DA1 | DA10 | 0.84 | 1.07 |
+| CKE0 | DA1 | 0.96 | 0.91 |
+| DA5 | DA12 | 0.86 | 0.52 |
+| ALERT_n | DA12 | 0.82 | 0.67 |
+| DA0 | DA8 | 0.78 | 0.33 |
+| DA9 | DA1 | 0.71 | 0.20 |
+| DA2 | DBA0 | 0.64 | 0.24 |
+| DA8 | DA0 | 0.61 | 0.25 |
+| DA6 | RESET_n | 0.61 | 0.40 |
+| DA3 | DA1 | 0.57 | 0.14 |
+| RESET_n | DA6 | 0.57 | 0.36 |
+| CKE1 | DA1 | 0.52 | 0.54 |

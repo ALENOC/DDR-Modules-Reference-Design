@@ -21,9 +21,9 @@ a width of at least 0.5 UI at that level. This is a simulation screening criteri
 
 | Rate | Worst eye height | Worst net | Min width at 2 x AC | Verdict |
 |---|---|---|---|---|
-| Complete chains simulated | 0 | Incomplete (open hop) | 24 | |
-| 1.333 Gbit/s | n/a | no complete chain | n/a | n/a (all chains incomplete) |
-| 1.600 Gbit/s | n/a | no complete chain | n/a | n/a (all chains incomplete) |
+| Complete chains simulated | 1 | Incomplete (open hop) | 23 | |
+| 1.333 Gbit/s | -1070 mV | CKE0 | 0.00 UI | FAIL |
+| 1.600 Gbit/s | -1198 mV | CKE0 | 0.00 UI | FAIL |
 
 ![Worst command/address eye at DDR4-2666](images/si-eye-2666.svg)
 
@@ -40,37 +40,37 @@ differential clock result below for CK0.
 
 | Rate | Worst signed eye opening | Worst net | Min width at 2 x AC |
 |---|---|---|---|
-| 1.333 Gbit/s | n/a | no complete chain | n/a |
-| 1.600 Gbit/s | n/a | no complete chain | n/a |
+| 1.333 Gbit/s | -34 mV | CKE0 | 0.00 UI |
+| 1.600 Gbit/s | -36 mV | CKE0 | 0.00 UI |
 
 ## Per net (DDR4-2666, C only input model)
 
 | Net | U16 | U17 | U18 | U19 | U20 | U21 | U22 | U23 | U24 | U25 | U26 | U27 | U28 | U29 | U30 | U31 | U32 | U33 | U34 | U35 | U36 | U37 | U38 | U39 | U40 | U41 | U42 | U43 | U44 | U45 | U46 | U47 | U48 | U49 | U50 | U51 | min width UI |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ACT_n | chain incomplete: 2 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| ALERT_n | chain incomplete: 6 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| CKE0 | chain incomplete: 1 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| CKE1 | chain incomplete: 3 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA0 | chain incomplete: 6 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA1 | chain incomplete: 7 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| ACT_n | chain incomplete: 3 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| ALERT_n | chain incomplete: 7 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| CKE0 | -873 | -930 | -695 | -702 | -643 | -699 | -716 | -833 | -918 | -818 | -825 | -816 | -954 | -806 | -659 | -711 | -999 | -1026 | -1070 | -999 | -928 | -879 | -878 | -940 | -869 | -792 | -1022 | -1065 | -974 | -993 | -826 | -859 | -828 | -861 | -791 | -770 | 0.00 |
+| CKE1 | chain incomplete: 6 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA0 | chain incomplete: 2 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA1 | chain incomplete: 8 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | DA10 | chain incomplete: 8 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA11 | chain incomplete: 10 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA12 | chain incomplete: 17 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA13 | chain incomplete: 23 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA17 | chain incomplete: 18 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA11 | chain incomplete: 7 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA12 | chain incomplete: 19 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA13 | chain incomplete: 6 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA17 | chain incomplete: 12 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | DA2 | chain incomplete: 19 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | DA3 | chain incomplete: 20 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | DA4 | chain incomplete: 28 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA5 | chain incomplete: 25 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA6 | chain incomplete: 24 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA7 | chain incomplete: 20 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA8 | chain incomplete: 21 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DA9 | chain incomplete: 23 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DBA0 | chain incomplete: 31 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DBA1 | chain incomplete: 32 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DBG0 | chain incomplete: 30 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| DBG1 | chain incomplete: 32 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
-| RESET_n | chain incomplete: 21 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA5 | chain incomplete: 23 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA6 | chain incomplete: 19 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA7 | chain incomplete: 21 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA8 | chain incomplete: 19 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DA9 | chain incomplete: 20 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DBA0 | chain incomplete: 26 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DBA1 | chain incomplete: 34 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DBG0 | chain incomplete: 31 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| DBG1 | chain incomplete: 30 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
+| RESET_n | chain incomplete: 20 of 36 hops open | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 
 ## Clock nets
 
@@ -85,35 +85,64 @@ DRAMs that hang on a stub instead of sitting on the chain:
 
 | Net | DRAM | stub length (mm) |
 |---|---|---|
+| ACT_n | U32 | 12.15 |
 | ACT_n | U36 | 1.60 |
+| ACT_n | U46 | 3.19 |
 | ACT_n | U48 | 2.40 |
-| ACT_n | U50 | 5.04 |
-| ALERT_n | U50 | 3.75 |
-| CKE0 | U32 | 17.80 |
+| ACT_n | U50 | 14.56 |
+| ALERT_n | U38 | 4.00 |
+| ALERT_n | U50 | 13.76 |
+| CKE0 | U19 | 13.52 |
 | CKE0 | U38 | 2.54 |
-| CKE0 | U50 | 18.12 |
-| CKE1 | U38 | 9.55 |
+| CKE0 | U44 | 12.26 |
+| CKE0 | U46 | 11.99 |
+| CKE1 | U17 | 2.69 |
+| CKE1 | U44 | 12.76 |
+| CKE1 | U46 | 12.02 |
 | CKE1 | U48 | 15.68 |
+| DA0 | U19 | 13.12 |
 | DA0 | U21 | 9.54 |
-| DA0 | U38 | 14.94 |
-| DA0 | U46 | 11.02 |
-| DA0 | U48 | 10.20 |
-| DA1 | U22 | 5.86 |
-| DA1 | U23 | 9.76 |
-| DA1 | U25 | 12.77 |
+| DA0 | U25 | 11.97 |
+| DA0 | U44 | 12.02 |
+| DA0 | U48 | 9.60 |
+| DA1 | U17 | 12.59 |
+| DA1 | U23 | 3.23 |
+| DA1 | U26 | 12.42 |
 | DA1 | U48 | 12.59 |
-| DA10 | U17 | 3.38 |
-| DA10 | U20 | 7.20 |
+| DA10 | U21 | 2.56 |
+| DA10 | U23 | 7.95 |
 | DA10 | U29 | 1.28 |
-| DA10 | U48 | 18.85 |
-| DA10 | U49 | 1.94 |
-| DA11 | U29 | 1.98 |
+| DA10 | U35 | 4.28 |
+| DA10 | U36 | 16.47 |
+| DA10 | U38 | 1.95 |
+| DA10 | U48 | 17.59 |
+| DA11 | U38 | 12.90 |
+| DA11 | U40 | 13.65 |
+| DA11 | U44 | 8.99 |
+| DA11 | U47 | 7.82 |
+| DA11 | U48 | 5.28 |
 | DA12 | U27 | 1.95 |
-| DA13 | U21 | 7.08 |
-| DA17 | U26 | 2.67 |
+| DA12 | U36 | 16.20 |
+| DA13 | U21 | 1.94 |
+| DA13 | U29 | 16.66 |
+| DA13 | U30 | 11.92 |
+| DA13 | U31 | 7.64 |
+| DA17 | U18 | 5.57 |
+| DA17 | U26 | 4.27 |
+| DA17 | U38 | 3.49 |
+| DA17 | U46 | 2.25 |
 | DA17 | U48 | 11.97 |
-| DA3 | U44 | 11.09 |
-| DA8 | U29 | 11.97 |
+| DA2 | U29 | 11.97 |
+| DA2 | U37 | 8.64 |
+| DA2 | U38 | 2.06 |
+| DA3 | U46 | 9.81 |
+| DA4 | U30 | 9.15 |
+| DA5 | U16 | 4.09 |
+| DA5 | U17 | 33.95 |
+| DA8 | U23 | 11.94 |
+| DA9 | U16 | 11.79 |
+| DA9 | U17 | 28.52 |
+| DA9 | U23 | 9.68 |
 
 ## Line parameters and KiSI validation
 

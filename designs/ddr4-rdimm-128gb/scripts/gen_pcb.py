@@ -411,11 +411,9 @@ def dram_fanout(bd):
         n = b[5]
         layer = P.B_Cu if b[0] == "B" else P.F_Cu
         width = 0.2 if n in supply else 0.1
-        pts = dogbone(b[3], b[4], site)
-        for a, c in zip(pts, pts[1:]):
-            bd.track(a, c, layer, width, n)
+        PENDING.append((b[1], b[2], b[3], b[4], n, site, layer, width, False))
     for s, n in site_net.items():
-        bd.via(s, n)
+        SITE_NET[s] = n
 
 
 def rcd_fanout(bd):
@@ -461,12 +459,224 @@ def rcd_fanout(bd):
         used.add(site)
         net_of.setdefault(site, n)
         width = 0.15 if n in supply else 0.1
-        bd.track((bx, by), site, P.F_Cu, width, n)   # diagonal: straight track
+        # straight dog-bone, deferred until the corridor pass has run
+        PENDING.append(("U1", ball, bx, by, n, site, P.F_Cu, width, True))
     for s, n in net_of.items():
-        bd.via(s, n)
+        SITE_NET[s] = n
     if missing:
         raise SystemExit(f"register fan-out: no site for "
                          f"{[(m[0], m[1], m[2]) for m in missing[:20]]}")
+
+
+# Deferred fan-out emission: (ref, ball, bx, by, net, site, layer, width,
+# straight). dram_fanout/rcd_fanout plan the sites, corridor_fix() re-places
+# the sites that sit on a CA fly-by crossing lane, and emit_fanout() writes
+# the dog-bones and vias once.
+PENDING = []
+SITE_NET = {}
+
+# A CA fly-by crossing lane: no via site may sit within CORRIDOR_R of the
+# lane centre and no dog-bone may cross it. The lanes are the straight lines
+# between the fan-out sites of consecutive chain nodes that cross the field
+# (hop longer than 12 mm), derived from the planned sites themselves.
+CORRIDOR_R = 0.45
+CORRIDOR_HOP_MIN = 20.0
+CORRIDOR_END_EXEMPT = 1.2   # a site within this of a lane end IS the lane
+
+
+def _corridor_segs():
+    """One representative lane per crossing chip pair. The 24 chains share
+    each crossing with parallel lines a few tenths of a millimetre apart;
+    keeping every parallel line would seal the whole chip-edge field with
+    dog-bone exclusions and no site could ever move. One open lane per pair
+    gives the router a corridor to detour through for every net of the pair."""
+    by_key = {(e[0], e[1]): e for e in PENDING}
+    segs, seen = [], set()
+    for net in sorted(D.CA_FLYBY):
+        order = [t for t in D.ca_chain_order(net) if t[0] != "J1"]
+        for i in range(len(order) - 1):
+            a, c = order[i], order[i + 1]
+            if a not in by_key or c not in by_key:
+                continue
+            pa, pc = by_key[a][5], by_key[c][5]
+            if math.hypot(pa[0] - pc[0], pa[1] - pc[1]) < CORRIDOR_HOP_MIN:
+                continue
+            key = (a[0], c[0])
+            if key in seen:
+                continue
+            seen.add(key)
+            segs.append((pa, pc))
+    return segs
+
+
+def _site_clear(site, net, self_key, balls, pads):
+    """Validation for a re-placed site against foreign sites and every real
+    pad of the chips (including the unconnected pads that carry no net and
+    therefore never enter PENDING). Rule minima: via 0.30 disc + 0.10
+    clearance; pads take their real half extent, up to 0.20."""
+    for ( bref, bball, bx, by, bnet, bsite, _l, _w, _s ) in balls:
+        if (bref, bball) == self_key:
+            continue
+        if bnet != net and math.hypot(site[0] - bx, site[1] - by) < 0.38:
+            return False
+        if math.hypot(site[0] - bsite[0], site[1] - bsite[1]) < 0.43 \
+                and bnet != net:
+            return False
+    for pref, pball, px, py, r in pads:
+        if (pref, pball) == self_key:
+            continue
+        if math.hypot(site[0] - px, site[1] - py) < 0.15 + r + 0.10:
+            return False
+    return True
+
+
+def _pad_list(bd):
+    """Real pad centres and half extents for every chip ball, from the placed
+    footprints: (ref, ball, x, y, r) in board mm."""
+    out = []
+    for fp in bd.b.Footprints():
+        ref = fp.GetReference()
+        if ref != "U1" and ref not in D.DRAMS:
+            continue
+        for pad in fp.Pads():
+            p = pad.GetPosition()
+            sz = pad.GetSize()
+            r = max(sz.x, sz.y) / 2e6
+            # board mm of the design frame: the placed board carries the
+            # (OX, OY) placement offset, the fan-out plan does not
+            out.append((ref, pad.GetPadName(),
+                        p.x / 1e6 - OX, p.y / 1e6 - OY, r))
+    return out
+
+
+def corridor_fix(bd):
+    """Re-place the fan-out sites that block a CA fly-by crossing lane so the
+    router has a clear corridor for the 20-65 mm cross-field hops. Only sites
+    that sit on a lane move; the rest of the field is untouched, so every
+    other route keeps its geometry."""
+    segs = _corridor_segs()
+    pads = _pad_list(bd)
+    if not segs:
+        print("corridor fix: no crossing lanes derived")
+        return 0
+    moved = 0
+    for idx in range(len(PENDING)):
+        e = PENDING[idx]
+        ref, ball, bx, by, net, site = e[0], e[1], e[2], e[3], e[4], e[5]
+        on_lane = False
+        for a, c in segs:
+            if _seg_dist(site, a, c) < CORRIDOR_R and \
+                    math.hypot(site[0] - a[0], site[1] - a[1]) > CORRIDOR_END_EXEMPT and \
+                    math.hypot(site[0] - c[0], site[1] - c[1]) > CORRIDOR_END_EXEMPT:
+                on_lane = True
+                break
+        if not on_lane:
+            continue
+        # nearest lane gives the perpendicular shift direction
+        best = min(segs, key=lambda ac: _seg_dist(site, ac[0], ac[1]))
+        ax, ay = best[0]
+        cx, cy = best[1]
+        ll = (cx - ax) ** 2 + (cy - ay) ** 2
+        ux, uy = (cx - ax) / math.sqrt(ll), (cy - ay) / math.sqrt(ll)
+        nx, ny = -uy, ux
+        cands = []
+        for s in (0.5, -0.5, 0.8, -0.8, 1.1, -1.1, 1.5, -1.5, 2.0, -2.0):
+            cands.append((round(site[0] + s * nx, 4), round(site[1] + s * ny, 4)))
+        for sx in (1, -1):
+            for sy in (1, -1):
+                for i in range(3):
+                    for j in range(3):
+                        cands.append((round(bx + sx * (0.4 + 0.8 * i), 4),
+                                      round(by + sy * (0.4 + 0.8 * j), 4)))
+        new = None
+        for s in cands:
+            # the fan-out envelope: assign() never puts a site above
+            # y = 27.2, and the J1 power landings the router drops later sit
+            # at y ~ 27.75 inside the contact band -- a re-placed site must
+            # stay inside the envelope or it collides with a landing via
+            if s[1] > 27.2:
+                continue
+            if not _site_clear(s, net, (ref, ball), PENDING, pads):
+                continue
+            # the dog-bone itself must stay off every lane and off foreign
+            # copper: 0.05 half width + 0.15 via radius + 0.10 clearance
+            pts = [(bx, by), s] if e[8] else dogbone(bx, by, s)
+            bad = False
+            for a2, c2 in segs:
+                for p1, p2 in zip(pts, pts[1:]):
+                    if _seg_seg((p1, p2), (a2, c2)) < 0.33:
+                        bad = True
+                        break
+                if bad:
+                    break
+            if not bad:
+                for pref, pball, px, py, r in pads:
+                    if (pref, pball) == (ref, ball):
+                        continue
+                    if any(_seg_dist((px, py), p1, p2) < e[7] / 2 + r + 0.10
+                           for p1, p2 in zip(pts, pts[1:])):
+                        bad = True
+                        break
+                if bad:
+                    continue
+            if not bad:
+                for o in PENDING:
+                    if (o[0], o[1]) == (ref, ball):
+                        continue
+                    if o[4] != net:
+                        if any(_seg_dist((o[2], o[3]), p1, p2) < 0.30
+                               for p1, p2 in zip(pts, pts[1:])):
+                            bad = True
+                            break
+                        if any(_seg_dist(o[5], p1, p2) < 0.33
+                               for p1, p2 in zip(pts, pts[1:])):
+                            bad = True
+                            break
+                    if math.hypot(o[5][0] - s[0], o[5][1] - s[1]) < 0.43 \
+                            and o[4] != net:
+                        bad = True
+                        break
+            if not bad:
+                new = s
+                break
+        if new is None:
+            print("corridor fix: no free site for %s %s (lane stays sealed)"
+                  % (ref, ball))
+            continue
+        PENDING[idx] = (ref, ball, bx, by, net, new, e[6], e[7], e[8])
+        FANOUT[(ref, ball)] = new
+        moved += 1
+    print("corridor fix: %d lanes, %d sites re-placed" % (len(segs), moved))
+    return moved
+
+
+def _seg_seg(p1p2, a1a2):
+    """Minimum distance between two segments (coarse sampling is enough at
+    the sub-0.3 mm scales here)."""
+    (p1, p2), (a, c) = p1p2, a1a2
+    n = 12
+    d = 1e9
+    for i in range(n + 1):
+        t = i / n
+        x = p1[0] + (p2[0] - p1[0]) * t
+        y = p1[1] + (p2[1] - p1[1]) * t
+        d = min(d, _seg_dist((x, y), a, c))
+    return d
+
+
+def emit_fanout(bd):
+    """Write the dog-bones and one via per site. The via comes from the
+    (possibly re-placed) PENDING entry, not from the pre-corridor SITE_NET
+    snapshot, so a moved site never leaves a dangling dog-bone behind."""
+    seen = set()
+    for ref, ball, bx, by, net, site, layer, width, straight in PENDING:
+        pts = [(bx, by), site] if straight else dogbone(bx, by, site)
+        for a, c in zip(pts, pts[1:]):
+            bd.track(a, c, layer, width, net)
+        if site in seen:
+            continue
+        seen.add(site)
+        bd.via(site, net)
 
 
 def place(bd):
@@ -610,8 +820,10 @@ def main():
     bd = Builder()
     bd.outline()
     place(bd)
-    dram_fanout(bd)
+    dram_fanout(bd)          # plan sites only, emission deferred
     rcd_fanout(bd)
+    corridor_fix(bd)         # re-place sites blocking the CA crossing lanes
+    emit_fanout(bd)
     dump_fanout()
     zones(bd)
     power_stitching(bd)

@@ -1250,15 +1250,41 @@ def main():
     ca_ids = sorted(n for n in by_net if n in D.CA_FLYBY)
     ca_routed0 = stats["routed"]
     ca_open0 = len(open_idx)
+    # Traversal pre-pass: every long cross-field hop (>= 25 mm -- the six
+    # rank/boundary traversals every chain shares) is routed before any short
+    # CA hop. Routed per-net in chain order, the short hops seal the crossing
+    # corridors first and the traversals then have no path at all (measured:
+    # every traversal routes on the unrouted board, none on a board whose
+    # short hops went first).
+    trav_done = set()
+    trav_try = 0
+    for net in ca_ids:
+        for i in sorted(by_net[net]):
+            if long_hop(i):
+                trav_try += 1
+                if attempt(segs[i], INNER, True, 14.0, 10.0, 500000, i):
+                    trav_done.add(i)
+    # failures are not recorded here: the per-net loop below retries them and
+    # records the final state, so open_idx stays free of stale entries
+    print("traversal pre-pass done: %d/%d long hops, routed=%d %.0fs"
+          % (len(trav_done), trav_try, stats["routed"] - ca_routed0,
+             time.time() - t0), flush=True)
     n_alive = 0
     for net in ca_ids:
         n_ok = 0
         for i in sorted(by_net[net]):
+            if i in trav_done:
+                n_ok += 1
+                continue
             if long_hop(i):
-                # the long cross-board hops need a high pop cap to be found at
-                # all (measured: paths exist past 300k pops); one attempt here,
-                # the repair pass escalates further on the rip-up board
-                ok = attempt(segs[i], INNER, True, 14.0, 10.0, 500000, i)
+                # already tried in the pre-pass on a cleaner board; a retry
+                # here would only face more copper. Record and move on; the
+                # retry/rip-up/repair passes escalate on it later.
+                ok = False
+                a, c = segs[i][1], segs[i][2]
+                print("hop open %s %d len %.1f (%.2f,%.2f)->(%.2f,%.2f)"
+                      % (net, i, math.hypot(a[0] - c[0], a[1] - c[1]),
+                         a[0], a[1], c[0], c[1]), flush=True)
             else:
                 ok = attempt(segs[i], INNER, True, 6.0, 4.0, 120000, i)
                 if not ok:
@@ -1441,6 +1467,38 @@ def main():
     open_idx = [j for j in open_idx if j not in fixed]
     print("chain repair done: %d hops repaired, %d opens left, %.0fs"
           % (rec, len(open_idx), time.time() - t0), flush=True)
+
+    # Finish pass: chains within a few hops of completion get one more
+    # escalated attempt each, on the final board state. The bounded repair
+    # pass above spends its budget on the longest repair lists first and
+    # misses the last hops of the nearest chains (measured: the CKE0 64 mm
+    # rank-boundary traversal only commits here, closing the chain).
+    FINISH_NET_MAX_OPEN = 7
+    open2 = {}
+    for i in open_idx:
+        if segs[i][0] in D.CA_FLYBY:
+            open2.setdefault(segs[i][0], []).append(i)
+    fin = []
+    for net in sorted(open2, key=lambda n: (len(open2[n]), n)):
+        if len(open2[net]) <= FINISH_NET_MAX_OPEN:
+            fin += open2[net]
+    rec2 = 0
+    fixed2 = set()
+    for n, i in enumerate(fin):
+        if attempt(segs[i], INNER, True, 18.0, 14.0, 600000, i):
+            rec2 += 1
+            fixed2.add(i)
+        elif attempt(segs[i], ALL_SIG, True, 18.0, 14.0, 1200000, i):
+            rec2 += 1
+            fixed2.add(i)
+        if (n + 1) % 20 == 0:
+            print("chain finish %d/%d recovered=%d %.0fs"
+                  % (n + 1, len(fin), rec2, time.time() - t0), flush=True)
+    open_idx = [j for j in open_idx if j not in fixed2]
+    print("chain finish pass: %d hops repaired on %d near-complete chains, "
+          "%d opens left, %.0fs"
+          % (rec2, sum(1 for n in open2 if len(open2[n]) <= FINISH_NET_MAX_OPEN),
+             len(open_idx), time.time() - t0), flush=True)
 
     for i in open_idx:
         net, a, c = segs[i][0], segs[i][1], segs[i][2]
