@@ -484,6 +484,33 @@ def place(bd):
     # edge connector in the contact band: front pads on F.Cu, back pads on
     # B.Cu at the same x (pin 145 behind pin 1), pad tops at CONTACT_TOP_Y
     bd.footprint(D.BY_REF["J1"], 0, H)
+    # decoupling row along the lower spine (design.py CAP_XY): the band below
+    # the DRAM fan-out carries no signal copper, so the pads block no corridor
+    for p in D.PARTS:
+        if p.ref.startswith("C"):
+            bd.footprint(p, *D.CAP_XY[int(p.ref[1:]) - 1], rot=0)
+
+
+def power_stitching(bd):
+    """GND/VDD stitching along the lower power spine: GND through vias tie the
+    outer pours to the In1/In7 planes, buried In4-In10 vias tie the two VDD
+    planes together. They sit in the empty band below the fan-out (y = 0.9 mm,
+    4.5 mm apart, clear of the 0.25 mm edge and 0.25 mm hole-to-hole rules) so
+    neither the stitching nor the decoupling row blocks a routing corridor."""
+    n = 0
+    for k in range(15):
+        bd.via((3.0 + 9.0 * k, 0.9), "GND")
+        n += 1
+    for k in range(14):
+        v = P.PCB_VIA(bd.b)
+        v.SetPosition(pt(7.5 + 9.0 * k, 0.9))
+        v.SetLayerPair(P.In4_Cu, P.In10_Cu)
+        v.SetWidth(mm(VIA_D))
+        v.SetDrill(mm(VIA_DRILL))
+        v.SetNet(bd.net("VDD"))
+        bd.b.Add(v)
+        n += 1
+    print("power stitching: %d vias along the lower spine" % n)
 
 
 def zones(bd):
@@ -587,6 +614,7 @@ def main():
     rcd_fanout(bd)
     dump_fanout()
     zones(bd)
+    power_stitching(bd)
     t = P.PCB_TEXT(bd.b)
     t.SetText(f"DDR4 RDIMM 128GB 2Rx8 (36x x4)  rev {D.REVISION}  CERN-OHL-S-2.0")
     t.SetLayer(P.B_SilkS)

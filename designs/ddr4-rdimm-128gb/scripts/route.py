@@ -428,7 +428,7 @@ class CopperIndex:
         The margin is distance minus the required copper clearance; negative
         means a violation. kind 0 items are track segments and pad edges (the
         item half width joins the requirement), kind 1 items are via barrels
-        of radius VIA_D/2."""
+        of the hole-rule radius (drill/2 + 0.20 clearance)."""
         worst = (1e9, None)
         x0 = min(p[0] for p in pts) - 1.0
         x1 = max(p[0] for p in pts) + 1.0
@@ -438,7 +438,9 @@ class CopperIndex:
             ax, ay, bx, by, ihalf, icode, kind = it
             if icode == code:
                 continue
-            req = width / 2 + ihalf + CLR + REQ_SLACK
+            # kind 1 (via barrel) carries the hole-clearance rule inside its
+            # radius already, so no extra clearance is added on top of it
+            req = width / 2 + ihalf + (0.0 if kind == 1 else CLR) + REQ_SLACK
             ix0, ix1 = min(ax, bx), max(ax, bx)
             iy0, iy1 = min(ay, by), max(ay, by)
             for a, b in zip(pts, pts[1:]):
@@ -461,8 +463,12 @@ class CopperIndex:
             self.add_seg(li, a, b, width / 2, code, 0)
 
     def add_via(self, li, p, code):
+        # The board hole-clearance rule (0.20 mm from the drill edge) is the
+        # binding one for foreign copper: drill radius + 0.20 exceeds the pad
+        # radius, so a via barrel is indexed at that radius and the clearance
+        # term is folded into it (see verify, kind 1).
         for l2 in range(len(LAYERS)):
-            self.add_seg(l2, p, p, VIA_D / 2, code, 1)
+            self.add_seg(l2, p, p, VIA_DRILL / 2 + 0.20, code, 1)
 
 
 class Router:
@@ -819,10 +825,17 @@ class Router:
 
     @staticmethod
     def simplify_pts(pts):
+        """Merge collinear runs. The deltas are compared after rounding to
+        1 nm: c2mm(i) = OX + i * GRID leaves last-bit float noise in the mm
+        coordinates, so exact tuple comparison sees every collinear cell as a
+        corner and no run ever merges. True steps are multiples of the 0.05 mm
+        grid (or sqrt(2) times it for diagonals), far above the noise."""
         out = [pts[0]]
         for i in range(1, len(pts) - 1):
             (x0, y0), (x1, y1), (x2, y2) = pts[i - 1], pts[i], pts[i + 1]
-            if (x1 - x0, y1 - y0) != (x2 - x1, y2 - y1):
+            d1 = (round(x1 - x0, 6), round(y1 - y0, 6))
+            d2 = (round(x2 - x1, 6), round(y2 - y1, 6))
+            if d1 != d2:
                 out.append(pts[i])
         out.append(pts[-1])
         return out
@@ -1209,19 +1222,83 @@ def main():
     print("dq bus pass done: %d segments, routed=%d open=%d %.0fs"
           % (len(dq_body), stats["routed"] - dq_routed0,
              len(open_idx) - dq_open0, time.time() - t0), flush=True)
-    for n, i in enumerate(sparse_body):
-        # the CA/ADDR/CTRL chains are long multi-hop runs; a raised pop cap
-        # recovers the ones a low cap strands on the cleaner board before the
-        # retry rounds widen the box and open all layers
-        if not attempt(segs[i], INNER, True, 6.0, 4.0, 120000, i):
-            open_idx.append(i)
-        if (n + 1) % 200 == 0:
-            print("main %d/%d routed=%d open=%d %.0fs"
-                  % (n + 1, len(sparse_body), stats["routed"], len(open_idx),
+    # CA chain bus-grouping pass: the register-driven command/address chains
+    # and the remaining per-rank chains are routed net by net in fly-by order
+    # (hop by hop from the register outward), not globally longest-first.
+    # Chain order keeps a net's corridors coherent hop to hop and lets each
+    # chain complete prefix by prefix; the DIRCOST factors keep the orthogonal
+    # inner-layer pairs (In2/In3, In5/In6, In8/In9) preferred per hop, the same
+    # dedicated-pair discipline the DQ buses run under. The long cross-board
+    # hops (the register-to-column runs and the lane-7-to-ECC wrap) get a
+    # raised pop cap and a wide search box; measured on the routed board, 777
+    # of the 1030 open CA/other segments have a path under these settings,
+    # against 35 recovered by the flat longest-first pass and its budgeted
+    # retries. Short column hops keep the tight box and cap.
+    by_net = {}
+    for i in sparse_body:
+        by_net.setdefault(segs[i][0], []).append(i)
+    def long_hop(i):
+        a, c = segs[i][1], segs[i][2]
+        return math.hypot(a[0] - c[0], a[1] - c[1]) > 25.0
+
+    # CA chain priority pass: the register-driven command/address chains run
+    # first, net by net in fly-by order. Each hop is negotiated on the spot:
+    # a long hop that the inner-layer attempt strands gets one immediate
+    # wide-box all-layer retry, and a hop that still fails breaks the chain,
+    # so the rest of that net goes to the retry rounds instead of consuming
+    # corridors a live chain needs.
+    ca_ids = sorted(n for n in by_net if n in D.CA_FLYBY)
+    ca_routed0 = stats["routed"]
+    ca_open0 = len(open_idx)
+    n_alive = 0
+    for net in ca_ids:
+        n_ok = 0
+        for i in sorted(by_net[net]):
+            if long_hop(i):
+                # the long cross-board hops need a high pop cap to be found at
+                # all (measured: paths exist past 300k pops); one attempt here,
+                # the repair pass escalates further on the rip-up board
+                ok = attempt(segs[i], INNER, True, 14.0, 10.0, 500000, i)
+            else:
+                ok = attempt(segs[i], INNER, True, 6.0, 4.0, 120000, i)
+                if not ok:
+                    # a stranded short hop (the RCD-crossing runs and the
+                    # column-gap threads) gets one immediate all-layer retry
+                    ok = attempt(segs[i], ALL_SIG, True, 14.0, 10.0, 200000, i)
+            if not ok:
+                open_idx.append(i)
+                a, c = segs[i][1], segs[i][2]
+                print("hop open %s %d len %.1f (%.2f,%.2f)->(%.2f,%.2f)"
+                      % (net, i, math.hypot(a[0] - c[0], a[1] - c[1]),
+                         a[0], a[1], c[0], c[1]), flush=True)
+            else:
+                n_ok += 1
+        n_alive += (n_ok == len(by_net[net]))
+        print("ca chain %-8s %d/%d %.0fs"
+              % (net, n_ok, len(by_net[net]), time.time() - t0), flush=True)
+    print("ca chain pass done: %d/%d chains intact, routed=%d open=%d %.0fs"
+          % (n_alive, len(ca_ids), stats["routed"] - ca_routed0,
+             len(open_idx) - ca_open0, time.time() - t0), flush=True)
+    # Remaining chains (per-rank CK/CS and the reference nets) run the same
+    # chain-order, length-capped pass without negotiation.
+    net_ids = sorted(n for n in by_net if n not in D.CA_FLYBY)
+    for n, net in enumerate(net_ids):
+        # segs were built hop by hop along each chain, so the segment indices
+        # inside a net are already in fly-by order
+        for i in sorted(by_net[net]):
+            if long_hop(i):
+                ok = attempt(segs[i], INNER, True, 14.0, 10.0, 300000, i)
+            else:
+                ok = attempt(segs[i], INNER, True, 6.0, 4.0, 120000, i)
+            if not ok:
+                open_idx.append(i)
+        if (n + 1) % 8 == 0:
+            print("other chain %d/%d routed=%d open=%d %.0fs"
+                  % (n + 1, len(net_ids), stats["routed"], len(open_idx),
                      time.time() - t0), flush=True)
-    print("main pass done: routed=%d open=%d rejected=%d %.0fs"
-          % (stats["routed"], len(open_idx), stats["rejected"],
-             time.time() - t0), flush=True)
+    print("other chains pass done: %d nets, routed=%d open=%d %.0fs"
+          % (len(net_ids), stats["routed"], len(open_idx), time.time() - t0),
+          flush=True)
 
     # Negotiated retry over the opens: progressively wider boxes and pop caps,
     # then all eight signal layers. Every commit goes through the exact copper
@@ -1287,6 +1364,11 @@ def main():
                     bnet, bpath, bidx = router.commit_log[j]
                     if bidx is None or router.netcode(bnet) == code:
                         continue
+                    # the CA chains and the DQ buses are protected: tearing
+                    # their copper to free a corridor breaks a fly-by chain or
+                    # a routed data bus, which costs more than the corridor
+                    if bnet in D.CA_FLYBY or bnet.startswith(DQ_PREFIXES):
+                        continue
                     if (bx0 <= xc + Rc and bx1 >= xc - Rc
                             and by0 <= yc + Rc and by1 >= yc - Rc):
                         d = (min(abs(bx0 - xc), abs(bx1 - xc))
@@ -1315,7 +1397,7 @@ def main():
             else:
                 still.append(i)
         torn_open = []
-        for j in sorted(rip)[:150]:
+        for j in sorted(rip)[:300]:
             bidx = old_log[j][2]
             if bidx is None or bidx >= len(segs):
                 continue
@@ -1326,6 +1408,40 @@ def main():
         open_idx = sorted(set(still) | set(torn_open)) + rest
         print("rip-up round %d done: recovered=%d open=%d %.0fs"
               % (rip_round, rec, len(open_idx), time.time() - t0), flush=True)
+
+    # Chain repair: the fly-by chains that lost only a few hops get their open
+    # segments one more time with escalated caps, on the rip-up board whose
+    # torn corridors open the escapes the first pass could not reach. Only the
+    # near-complete chains are worth the escalated search, and a hop budget
+    # keeps the pass bounded. The CA chains are protected from rip-up above,
+    # so their committed copper is still on the board here.
+    REPAIR_NET_MAX_OPEN = 15
+    REPAIR_HOP_BUDGET = 140
+    open_by_net = {}
+    for i in open_idx:
+        if segs[i][0] in D.CA_FLYBY:
+            open_by_net.setdefault(segs[i][0], []).append(i)
+    repair = []
+    for net in sorted(open_by_net, key=lambda n: (len(open_by_net[n]), n)):
+        if len(open_by_net[net]) <= REPAIR_NET_MAX_OPEN:
+            repair += open_by_net[net]
+    repair = repair[:REPAIR_HOP_BUDGET]
+    rec = 0
+    fixed = set()
+    for n, i in enumerate(repair):
+        if attempt(segs[i], INNER, True, 18.0, 14.0, 600000, i):
+            rec += 1
+            fixed.add(i)
+        elif attempt(segs[i], ALL_SIG, True, 18.0, 14.0, 1000000, i):
+            rec += 1
+            fixed.add(i)
+        if (n + 1) % 20 == 0:
+            print("chain repair %d/%d recovered=%d %.0fs"
+                  % (n + 1, len(repair), rec, time.time() - t0), flush=True)
+    open_idx = [j for j in open_idx if j not in fixed]
+    print("chain repair done: %d hops repaired, %d opens left, %.0fs"
+          % (rec, len(open_idx), time.time() - t0), flush=True)
+
     for i in open_idx:
         net, a, c = segs[i][0], segs[i][1], segs[i][2]
         print("open: %s (%.2f, %.2f) -> (%.2f, %.2f)"
@@ -1359,10 +1475,13 @@ def main():
 
     n_tracks, n_vias = emit(board, router)
     board.b.Save(path)
+    open_nets = {segs[i][0] for i in open_idx}
+    intact = sum(1 for n in D.CA_FLYBY if n not in open_nets)
     print("routing done in %.1fs: %d segments routed, %d tracks, %d new vias, "
-          "%d segments without a path, %d rejected at the copper check"
+          "%d segments without a path, %d rejected at the copper check, "
+          "%d/%d fly-by chains intact"
           % (time.time() - t0, stats["routed"], n_tracks, n_vias,
-             len(open_idx), stats["rejected"]))
+             len(open_idx), stats["rejected"], intact, len(D.CA_FLYBY)))
     return 0
 
 

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440">
+<defs><clipPath id="plot"><rect x="70" y="40" width="670" height="355"/></clipPath></defs>
+<rect width="760" height="440" fill="#ffffff"/>
+<text x="380.0" y="200.0" font-size="14" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">no complete fly-by chain to simulate</text>
+<text x="380.0" y="224.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">every CA chain has at least one open hop</text>
+</svg>

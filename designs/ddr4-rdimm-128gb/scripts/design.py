@@ -146,6 +146,31 @@ LANE_X = ([BAY_X - (5 - lane) * LANE_PITCH for lane in range(4)]
           + [BAY_X + (lane - 2) * LANE_PITCH for lane in range(4, 8)])
 
 
+# VDD decoupling: one row of MLCCs along the lower spine of the board. The
+# band below the DRAM fan-out (y < 4 mm) carries no signal copper (the lowest
+# fan-out via sits at y = 4.15 mm), so neither the caps nor the GND/VDD
+# stitching vias placed there block a routing corridor. 22x 100 nF + 22x 1 uF
+# 0402 and 4x 10 uF 0603 bring the lumped PDN model peak from 244 mOhm to
+# about 11 mOhm over 100 kHz - 100 MHz (scripts/si_pdn.py).
+CAP_Y = 2.2
+CAP_PITCH = 2.6          # 0402 row pitch; the courtyards clear at 2.6 mm
+CAP_PITCH_10U = 3.2      # 0603 courtyards are wider, so the 10 uF group steps
+CAP_SEQ = (["100n", "1u"] * 22) + ["10u"] * 4
+_n0402 = sum(1 for v in CAP_SEQ if v != "10u")
+_x0_10u = 6.0 + _n0402 * CAP_PITCH + 0.6
+CAP_XY = []
+for _i, _v in enumerate(CAP_SEQ):
+    if _v == "10u":
+        _j = sum(1 for u in CAP_SEQ[:_i] if u == "10u")
+        CAP_XY.append((round(_x0_10u + _j * CAP_PITCH_10U, 3), CAP_Y))
+    else:
+        _j = sum(1 for u in CAP_SEQ[:_i] if u != "10u")
+        CAP_XY.append((round(6.0 + _j * CAP_PITCH, 3), CAP_Y))
+CAP_FPS = {"100n": "Capacitor_SMD:C_0402_1005Metric",
+           "1u": "Capacitor_SMD:C_0402_1005Metric",
+           "10u": "Capacitor_SMD:C_0603_1608Metric"}
+
+
 def lane_x(lane, row=0):
     """Centre x of a byte-lane column: uniform pitch about the register. Lane 8
     (ECC) sits one pitch left (row 0) or right (row 1) of the register."""
@@ -421,6 +446,11 @@ def build_parts():
                       {"1": "SA0", "2": "SA1", "3": "SA2", "4": "GND",
                        "5": "SDA", "6": "SCL", "7": None, "8": "VDDSPD"},
                       "spd_power", mpn="34AA04-I/ST"))
+    # VDD decoupling row along the lower spine, one part per CAP_SEQ entry
+    for i, (val, _xy) in enumerate(zip(CAP_SEQ, CAP_XY)):
+        parts.append(Part(f"C{i + 1}", "Device:C", val, CAP_FPS[val],
+                          {"1": "VDD", "2": "GND"}, "spd_power",
+                          note=f"VDD decoupling {val}"))
     # edge connector: the 288 gold-finger contacts, front pins 1-144 on F.Cu,
     # back pins 145-288 on B.Cu, pin 145 behind pin 1
     pins = {str(p): edge_net(n) for p, n in EDGE.PINS.items()}
