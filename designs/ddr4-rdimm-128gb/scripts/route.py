@@ -1167,9 +1167,11 @@ def main():
             if segs[i][3] is None and segs[i][4] is None]
     open_idx = []
     for n, i in enumerate(finger):
-        # a pop cap keeps one hopeless long run from eating minutes: the retry
-        # rounds pick the segment up again with a wider box
-        if not attempt(segs[i], ALL_SIG, True, 6.0, 4.0, 60000, i):
+        # the finger runs are long cross-board hops (up to ~64 mm); a low pop
+        # cap strands them as opens even though a path exists, so the comb pass
+        # runs with a high cap on the still-clean board (measured: 39 -> 78 of
+        # 124 finger segments route at 300k vs 60k)
+        if not attempt(segs[i], ALL_SIG, True, 6.0, 4.0, 300000, i):
             open_idx.append(i)
         if (n + 1) % 100 == 0:
             print("comb %d/%d routed=%d open=%d %.0fs"
@@ -1199,7 +1201,7 @@ def main():
         idxs = sorted(lanes[lane],
                       key=lambda i: -(segs[i][1][1] + segs[i][2][1]))
         for i in idxs:
-            if not attempt(segs[i], layers, True, 6.0, 4.0, 60000, i):
+            if not attempt(segs[i], layers, True, 6.0, 4.0, 200000, i):
                 open_idx.append(i)
         print("dq lane %d: %d segments on layers %s routed=%d open=%d %.0fs"
               % (lane, len(idxs), layers, stats["routed"], len(open_idx),
@@ -1208,9 +1210,10 @@ def main():
           % (len(dq_body), stats["routed"] - dq_routed0,
              len(open_idx) - dq_open0, time.time() - t0), flush=True)
     for n, i in enumerate(sparse_body):
-        # a pop cap keeps one hopeless long run from eating minutes: the retry
-        # rounds pick the segment up again with a wider box and all layers
-        if not attempt(segs[i], INNER, True, 6.0, 4.0, 60000, i):
+        # the CA/ADDR/CTRL chains are long multi-hop runs; a raised pop cap
+        # recovers the ones a low cap strands on the cleaner board before the
+        # retry rounds widen the box and open all layers
+        if not attempt(segs[i], INNER, True, 6.0, 4.0, 120000, i):
             open_idx.append(i)
         if (n + 1) % 200 == 0:
             print("main %d/%d routed=%d open=%d %.0fs"
