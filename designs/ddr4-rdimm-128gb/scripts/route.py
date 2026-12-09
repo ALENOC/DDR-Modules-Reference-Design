@@ -968,6 +968,37 @@ def emit(board, router):
 
 ALL_SIG = list(range(len(LAYERS)))
 
+# Byte-lane data bus grouping. The DQ/DQS/DM/DBI nets are routed as ordered
+# bundles, lane by lane, each lane pinned to one orthogonal inner layer pair
+# (In2/In3, In5/In6, In8/In9; DIRCOST makes the two layers of a pair run H then
+# V). Routing the data bus before the sparse command/address traces keeps the
+# inter-column corridors coherent for the lane that needs them.
+DQ_PREFIXES = ("DQ", "DQS", "DM", "DBI")
+DQ_PAIRS = [[1, 2], [3, 4], [5, 6]]   # In2/In3, In5/In6, In8/In9 (H/V pairs)
+
+
+def dq_lane(net):
+    """Lane index of a byte-lane data net (DQ0.., DQS0.., DM0.., DBI0..), or
+    None for a command/address/control/power net. The alpha prefix is split
+    off, then the first digit run is the lane number, so DQ0_4, DQS0_P and
+    DM0_n all map to lane 0."""
+    j = 0
+    while j < len(net) and net[j].isalpha():
+        j += 1
+    if net[:j] not in DQ_PREFIXES:
+        return None
+    i = j
+    while i < len(net) and net[i].isdigit():
+        i += 1
+    if i == j:
+        return None
+    return int(net[j:i])
+
+
+def dq_layers(lane):
+    """The dedicated orthogonal layer pair a DQ lane is pinned to."""
+    return DQ_PAIRS[lane % len(DQ_PAIRS)]
+
 
 def j1_power_landings(board, pads):
     """Land the plane-net finger pads (GND/VDD/VTT) and tie the J1-only nets
@@ -1147,14 +1178,43 @@ def main():
     print("comb pass done: %d finger segments, routed=%d open=%d %.0fs"
           % (len(finger), stats["routed"], len(open_idx), time.time() - t0),
           flush=True)
-    for n, i in enumerate(body):
+    # DQ bus-grouping pass: the byte-lane data nets (DQ/DQS/DM/DBI) are routed
+    # as ordered bundles, lane by lane, each lane pinned to its own orthogonal
+    # inner layer pair, in geometric order from the J1 edge inward toward the
+    # DRAM columns. Doing this before the sparse command/address traces run
+    # keeps the inter-column corridors coherent for the lane that needs them;
+    # a segment whose pair is full falls through to the negotiated retry rounds
+    # with all layers, so no dedicated-pair segment is lost.
+    dq_body = [i for i in body if dq_lane(segs[i][0]) is not None]
+    sparse_body = [i for i in body if dq_lane(segs[i][0]) is None]
+    lanes = {}
+    for i in dq_body:
+        lanes.setdefault(dq_lane(segs[i][0]), []).append(i)
+    dq_open0 = len(open_idx)
+    dq_routed0 = stats["routed"]
+    for lane in sorted(lanes):
+        layers = dq_layers(lane)
+        # geometric order: the J1 edge sits at high board y and the DRAM
+        # columns inward at lower y, so sweep each lane from the J1 side in
+        idxs = sorted(lanes[lane],
+                      key=lambda i: -(segs[i][1][1] + segs[i][2][1]))
+        for i in idxs:
+            if not attempt(segs[i], layers, True, 6.0, 4.0, 60000, i):
+                open_idx.append(i)
+        print("dq lane %d: %d segments on layers %s routed=%d open=%d %.0fs"
+              % (lane, len(idxs), layers, stats["routed"], len(open_idx),
+                 time.time() - t0), flush=True)
+    print("dq bus pass done: %d segments, routed=%d open=%d %.0fs"
+          % (len(dq_body), stats["routed"] - dq_routed0,
+             len(open_idx) - dq_open0, time.time() - t0), flush=True)
+    for n, i in enumerate(sparse_body):
         # a pop cap keeps one hopeless long run from eating minutes: the retry
         # rounds pick the segment up again with a wider box and all layers
         if not attempt(segs[i], INNER, True, 6.0, 4.0, 60000, i):
             open_idx.append(i)
         if (n + 1) % 200 == 0:
             print("main %d/%d routed=%d open=%d %.0fs"
-                  % (n + 1, len(body), stats["routed"], len(open_idx),
+                  % (n + 1, len(sparse_body), stats["routed"], len(open_idx),
                      time.time() - t0), flush=True)
     print("main pass done: routed=%d open=%d rejected=%d %.0fs"
           % (stats["routed"], len(open_idx), stats["rejected"],
