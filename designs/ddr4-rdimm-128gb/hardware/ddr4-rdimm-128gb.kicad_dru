@@ -1,0 +1,20 @@
+(version 1)
+
+# Copper to card edge. The board setup minimum is 0 so that the contacts can be
+# exempted below; every other copper item keeps 0.25 mm.
+(rule "copper to edge"
+  (constraint edge_clearance (min 0.25)))
+
+# No edge connector is populated on this reference board (design.py has no J1),
+# so the 32 GB connector exemption rules are not carried over here. When a J1
+# is added, restore:
+#   (rule "contacts to edge" (constraint edge_clearance (min 0.1))
+#     (condition "A.Parent.Reference == 'J1'"))
+#   (rule "pour to contacts" (layer outer) (constraint clearance (min 0.3))
+#     (condition "A.Type == 'Zone' && B.Parent.Reference == 'J1'"))
+
+# Copper pours keep 0.3 mm away from the card edge outline.
+(rule "pour to edge"
+  (layer outer)
+  (constraint clearance (min 0.3))
+  (condition "A.Type == 'Zone'"))
