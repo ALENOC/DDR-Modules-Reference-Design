@@ -5,14 +5,16 @@ and writes docs/si-flyby.md; both paths can be given on the command line. Line i
 12-layer stackup (see the LAYERS comment below); the routed-board validation
 pass is noted at the bottom of the report.
 
-The chain starts at the register U1 and ends at the last DRAM: there is no
-contact node and no far-end termination on this board, the DDR4 command/address
-inputs are high impedance. The same model is also run with a 39 ohm resistive
-load at every DRAM input, which is how a point to point interface profile
-treats a receiver; that case is shown only to explain the difference to the
-generic KiSI channel check. The CK nets carry no driver ball in the netlist
-(the register CK outputs sit on separate nets), so no clock section is
-produced; see the note at the bottom.
+The RDIMM dual-branch topology: the register U1 drives two symmetric chains,
+one through the chip columns left of the central bay and one through the
+columns right, each branch starting at U1 and ending at the far DRAM of its
+side. There is no contact node and no far-end termination on this board, the
+DDR4 command/address inputs are high impedance. The same model is also run
+with a 39 ohm resistive load at every DRAM input, which is how a point to
+point interface profile treats a receiver; that case is shown only to explain
+the difference to the generic KiSI channel check. The CK nets carry no driver
+ball in the netlist (the register CK outputs sit on separate nets), so no
+clock section is produced; see the note at the bottom.
 """
 
 import json
@@ -50,8 +52,8 @@ LAYERS = {
 AC_MV = {1.333e9: 100, 1.6e9: 90}   # JESD79-4 CA AC input level, DDR4-2666 uses AC100 here (conservative)
 
 
-def stubs_of(data, net):
-    return {int(k): v for k, v in data.get("stubs", {}).get(net, {}).items()}
+def stubs_of(data, net, side):
+    return {int(k): v for k, v in data.get("stubs", {}).get(net, {}).get(side, {}).items()}
 
 
 OPEN = 1e12      # no far-end termination on this board
@@ -61,48 +63,52 @@ def main():
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DOCS, "flyby-sections.json")
     dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(DOCS, "si-flyby.md")
     data = json.load(open(src))
-    order = data["order"]
     drv = FB.Driver()
     rows = []
     worst = {(rate, rin): None for rate in AC_MV for rin in (math.inf, 39.0)}
     n_complete, n_incomplete = 0, 0
-    for net, secs in sorted(data["nets"].items()):
+    for net, brs in sorted(data["nets"].items()):
         if net not in D.CA_FLYBY:
             continue    # only the register-driven chains are in the json anyway
-        ks = sorted(int(k) for k in secs)
-        n_open = sum(1 for k in ks if secs[str(k)] is None)
-        if n_open:
-            # a chain with an open hop cannot be simulated: report it as
-            # incomplete instead of dropping it or raising a KeyError
-            n_incomplete += 1
-            rows.append((net, "incomplete", n_open, len(ks)))
-            continue
-        n_complete += 1
-        sections = [secs[str(k)] for k in ks]
-        for rate in (1.333e9, 1.6e9):
-            for rin in (math.inf, 39.0):
-                fb = FB.FlyBy(sections=sections, layers=LAYERS, r_in=rin,
-                              r_term=OPEN, c_term_pf=0.0, stubs=stubs_of(data, net))
-                res, spu = FB.eyes(fb, drv, rate)
-                h = [r[0] for r in res[1:]]            # DRAM nodes only (node 0 is U1)
-                widths = []
-                need = 2 * AC_MV[rate] / 1000
-                for _, hh in res[1:]:
-                    widths.append(float(np.sum(hh >= need)) / spu)
-                key = (rate, rin)
-                rows.append((net, key, h, widths))
-                # worst[key] exists but is None until the first chain fills
-                # it: setdefault would hand back the None placeholder
-                w = worst[key]
-                if w is None:
-                    w = worst[key] = [1e9, 1e9, None]
-                if min(h) < w[0]:
-                    w[0], w[2] = min(h), net
-                w[1] = min(w[1], min(widths))
+        for side in ("L", "R"):
+            br = brs[side]
+            segs = br["segments"]
+            n_open = sum(1 for s in segs if s is None)
+            if n_open:
+                # a branch with an open hop cannot be simulated: report it as
+                # incomplete instead of dropping it or raising a KeyError
+                n_incomplete += 1
+                rows.append((net, side, "incomplete", n_open, len(segs)))
+                continue
+            n_complete += 1
+            for rate in (1.333e9, 1.6e9):
+                for rin in (math.inf, 39.0):
+                    fb = FB.FlyBy(sections=segs, layers=LAYERS, r_in=rin,
+                                  r_term=OPEN, c_term_pf=0.0,
+                                  stubs=stubs_of(data, net, side))
+                    res, spu = FB.eyes(fb, drv, rate)
+                    h = [r[0] for r in res[1:]]    # DRAM nodes only (node 0 is U1)
+                    widths = []
+                    need = 2 * AC_MV[rate] / 1000
+                    for _, hh in res[1:]:
+                        widths.append(float(np.sum(hh >= need)) / spu)
+                    key = (rate, rin)
+                    rows.append((net, side, key, h, widths))
+                    # worst[key] exists but is None until the first branch
+                    # fills it: setdefault would hand back the None placeholder
+                    w = worst[key]
+                    if w is None:
+                        w = worst[key] = [1e9, 1e9, None]
+                    if min(h) < w[0]:
+                        w[0], w[2] = min(h), f"{net}/{side}"
+                    w[1] = min(w[1], min(widths))
     out = ["# Fly-by command/address eyes", "",
            "Generated by `scripts/si_flyby.py` from the sections in `flyby-sections.json`, which",
-           "`scripts/flyby_sections.py` reads from the board copper. A DRAM that hangs on a stub",
-           "(copper shared by the segments before and after it) is modelled at the end of that stub.",
+           "`scripts/flyby_sections.py` reads from the board copper. The RDIMM dual-branch topology:",
+           "the register drives two symmetric fly-by chains out of U1, one through the chip columns",
+           "left of the central bay and one through the columns right, so no chain crosses the field.",
+           "A DRAM that hangs on a stub (copper shared by the segments before and after it) is",
+           "modelled at the end of that stub.",
            "Model: lossy RLGC lines per routed layer run (KiSI field solver impedances of the",
            "0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.25 pF pad and fan-out per",
            "DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace",
@@ -118,7 +124,7 @@ def main():
            "a width of at least 0.5 UI at that level. This is a simulation screening criterion.", "",
            "| Rate | Worst eye height | Worst net | Min width at 2 x AC | Verdict |",
            "|---|---|---|---|---|"]
-    out.append(f"| Complete chains simulated | {n_complete} | Incomplete (open hop) | "
+    out.append(f"| Complete branch chains simulated | {n_complete} | Incomplete (open hop) | "
                f"{n_incomplete} | |")
     for rate in AC_MV:
         w = worst[(rate, math.inf)]
@@ -148,28 +154,33 @@ def main():
             continue
         h, wmin, net = w
         out.append(f"| {rate / 1e9:.3f} Gbit/s | {h * 1000:.0f} mV | {net} | {wmin:.2f} UI |")
-    out += ["", "## Per net (DDR4-2666, C only input model)", "",
-            "| Net | " + " | ".join(order[1:]) + " | min width UI |",
-            "|---|" + "---|" * (len(order) - 1) + "---|"]
+    out += ["", "## Per net and branch (DDR4-2666, C only input model)", "",
+            "Worst eye height over the 18 DRAM inputs of the branch and the narrowest",
+            "width at 2 x the AC input level.", "",
+            "| Net | Branch | DRAM nodes | min eye height (mV) | min width (UI) |",
+            "|---|---|---|---|---|"]
     for r in rows:
-        if r[1] == "incomplete":
-            out.append(f"| {r[0]} | chain incomplete: {r[2]} of {r[3]} hops open |"
-                       + " |" * (len(order) - 1))
+        if r[2] == "incomplete":
+            out.append(f"| {r[0]} | {r[1]} | {r[4] - 1} | chain incomplete: "
+                       f"{r[3]} of {r[4]} hops open | |")
             continue
-        net, (rate, rin), h, widths = r
+        net, side, (rate, rin), h, widths = r
         if rate == 1.333e9 and not math.isfinite(rin):
-            out.append(f"| {net} | " + " | ".join(f"{x * 1000:.0f}" for x in h) + f" | {min(widths):.2f} |")
+            out.append(f"| {net} | {side} | {len(h)} | {min(h) * 1000:.0f} | {min(widths):.2f} |")
     out += ["", "## Clock nets", "",
             "The CK0_P/CK0_N nets carry the 18 rank 0 DRAM inputs but no driver ball in the",
             "netlist: the register CK outputs sit on separate nets (BCK_P/BCK_N), so no clock",
             "section or CA-to-CK skew check is produced. Flagged for schematic review.", ""]
     st = data.get("stubs", {})
     if st:
-        out += ["", "## Stubs", "", "DRAMs that hang on a stub instead of sitting on the chain:", "",
-                "| Net | DRAM | stub length (mm) |", "|---|---|---|"]
+        out += ["", "## Stubs", "", "DRAMs that hang on a stub instead of sitting on the branch:", "",
+                "| Net | Branch | DRAM | stub length (mm) |", "|---|---|---|---|"]
         for net in sorted(st):
-            for k, runs in sorted(st[net].items(), key=lambda x: int(x[0])):
-                out.append(f"| {net} | {order[int(k)]} | {sum(x for t, x in runs if t != 'via'):.2f} |")
+            for side in sorted(st[net]):
+                refs = data["nets"][net][side]["refs"]
+                for k, runs in sorted(st[net][side].items(), key=lambda x: int(x[0])):
+                    out.append(f"| {net} | {side} | {refs[int(k)]} | "
+                               f"{sum(x for t, x in runs if t != 'via'):.2f} |")
     out += ["", "## Line parameters and KiSI validation", "",
             "Per-layer Z0 and er_eff come from KiSI's own line models on this 12-layer",
             "stackup (a probe board with one 5 mm 0.1 mm track per signal layer and the",

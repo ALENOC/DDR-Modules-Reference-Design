@@ -482,8 +482,9 @@ def net_pins():
 
 def ca_flyby_nets():
     """Command/address nets the register drives: a ball on U1 and at least one
-    DRAM, data, SPD, references and supplies excluded. Every one of them is a
-    full 37 node chain (U1 plus the 36 chips) on this board."""
+    DRAM, data, SPD, references and supplies excluded. Each one is a pair of
+    symmetric 19 node branches (U1 plus the 18 chips on each side of the bay)
+    under the dual-branch RDIMM fan-out topology."""
     out = []
     for net, pins in sorted(net_pins().items()):
         refs = {r for r, _ in pins}
@@ -497,15 +498,69 @@ def ca_flyby_nets():
 CA_FLYBY = ca_flyby_nets()
 
 
-def ca_chain_order(net):
-    """Fly-by chain order of a register-driven net: U1 first, then the rank 0
-    chips, then the rank 1 chips, each in reference order. This is the order
-    route.py wires and the SI model expects."""
+def branch_of(ref):
+    """CA fan-out branch of a chip: "L" or "R" side of the register bay. The
+    register U1 drives two symmetric fly-by branches, one through the chip
+    columns left of the central bay (lanes 0..3 plus the left ECC chip) and
+    one through the columns right of it (lanes 4..7 plus the right ECC chip);
+    both branches have the same column distances from the register."""
+    return "L" if chip_center(ref)[0] < BAY_X else "R"
+
+
+def ca_branches(net):
+    """Dual-branch fly-by order of a register-driven net (the RDIMM topology):
+    {"L": chain, "R": chain}, each starting at the U1 fan-out site and running
+    fly-by outward from the register -- nearest column first, front rank before
+    back rank at equal distance. The two branches are mirror symmetric about
+    the central bay, so no chain crosses the field any more. J1 is the
+    controller lead-in to U1 and is not a branch node."""
     by_ref = {}
     for ref, pin in net_pins()[net]:
         by_ref.setdefault(ref, (ref, pin))
-    refs = sorted((r for r in by_ref if r != "U1"), key=lambda r: (rank_of(r), r))
-    return [by_ref["U1"]] + [by_ref[r] for r in refs]
+    head = [by_ref["U1"]]
+    sides = {"L": [], "R": []}
+    for ref in by_ref:
+        if ref == "U1" or ref not in DRAMS:
+            continue
+        sides[branch_of(ref)].append(by_ref[ref])
+
+    def site_proxy(rp):
+        """Board y the fan-out via of the chip's ball lands at: the ball row
+        escapes toward the near board edge on the front rank and toward the
+        mirrored edge on the back rank, so the site sits below the chip centre
+        on rank 0 and above it on rank 1. Used only to order the branch: the
+        column-first fly-by sweeps each column as a short serpentine over its
+        four stacked fan-out sites instead of crossing the field between the
+        mirrored front and back ranks."""
+        ref, ball = rp
+        cx, cy = chip_center(ref)
+        dy = X4.ball_offset(ball)[1]
+        if rank_of(ref) == 1:
+            dy = -dy
+        return cy + dy
+
+    for side in sides:
+        # column distance from the bay, nearest first; within each column the
+        # fan-out sites are swept as a serpentine (alternating direction per
+        # column), so consecutive columns meet at the same board edge and no
+        # hop crosses the field between the mirrored front and back ranks
+        cols = sorted({abs(chip_center(rp[0])[0] - BAY_X) for rp in sides[side]})
+        col_idx = {c: i for i, c in enumerate(cols)}
+        def key(rp):
+            i = col_idx[abs(chip_center(rp[0])[0] - BAY_X)]
+            y = site_proxy(rp)
+            return (i, y if i % 2 == 0 else -y, rank_of(rp[0]), rp[0])
+        sides[side].sort(key=key)
+    return {side: head + refs for side, refs in sides.items()}
+
+
+def ca_chain_order(net):
+    """Fly-by node order of a register-driven net as one sequence: U1, then the
+    left branch, then the right branch. The branch boundary is where the chain
+    restarts at U1's site; tools that need the branches separately use
+    ca_branches()."""
+    br = ca_branches(net)
+    return br["L"] + br["R"][1:]
 
 
 def ca_chain_refs(net):

@@ -1,12 +1,16 @@
 """Fly-by section geometry read from the routed board.
 
 Writes docs/flyby-sections.json for si_flyby.py: for every register-driven
-command/address net the copper path between consecutive chain nodes (the
-fan-out via of U1 and of each DRAM in fly-by order) as runs of [layer, length
-mm] with a ["via", 0] entry at every layer change. The geometry comes from the
-board itself. There is no contact or termination node on this board: the
-register drives the chain and the DRAM inputs are high impedance.
+command/address net the copper path between consecutive chain nodes of each
+of the two symmetric branches out of the register (the RDIMM dual-branch
+fan-out: U1 -> left column chain and U1 -> right column chain, fly-by order
+within each branch) as runs of [layer, length mm] with a ["via", 0] entry at
+every layer change. The geometry comes from the board itself. There is no
+contact or termination node on this board: the register drives both branches
+and the DRAM inputs are high impedance.
 
+JSON layout: {"nets": {net: {"L": {"refs": [...], "segments": [runs|null]},
+                             "R": {...}}}, "stubs": {net: {side: {...}}}}.
 A node that does not sit on the path between its neighbours hangs on a stub:
 the path to the next node runs back over copper that the previous segment
 already used. That copper is taken out of both segments and written under
@@ -176,17 +180,60 @@ def load_fanout():
             for k, v in raw.items()}
 
 
-def chain(net, fanout):
-    """Chain node ids of a register-driven net: the fan-out via of U1 and of
-    every DRAM in fly-by order. The J1 controller side and any pin without a
-    fan-out via are not fly-by nodes, so they are skipped."""
+def chain(fanout, refs):
+    """Chain node ids of one branch: the fan-out via of U1 and of every DRAM
+    in fly-by order. Any pin without a fan-out via is not a fly-by node, so it
+    is skipped."""
     nodes = []
-    for ref, pin in D.ca_chain_order(net):
+    for ref, pin in refs:
         if (ref, pin) not in fanout:
             continue
         site = fanout[(ref, pin)]
         nodes.append(("via", key((P.FromMM(site[0]), P.FromMM(site[1])))))
     return nodes
+
+
+def branch_sections(adj, fanout, refs):
+    """Segments (copper runs) and stubs of one branch chain: the path between
+    consecutive chain nodes with shared copper around an off-path node carved
+    out as a stub, the form ddrgen.si.flyby takes."""
+    nodes = chain(fanout, refs)
+    kept = [(rp, nd) for rp, nd in zip(refs, nodes)]
+    # a fan-out via that joined only one layer may have been removed: the
+    # node is then the track joint at its place, or the ball pad
+    fixed = []
+    for (rp, nd) in kept:
+        if nd[0] == "via" and nd not in adj:
+            pts = [u for u in adj if u[0] in LAYERS.values() and u[1] == nd[1]]
+            if pts:
+                nd = pts[0]
+            else:
+                nd = ("pad", rp[0], rp[1])
+        fixed.append(nd)
+    nodes = fixed
+    paths = []
+    for k in range(len(nodes) - 1):
+        banned = set(nodes) - {nodes[k], nodes[k + 1]}
+        paths.append(shortest(adj, nodes[k], nodes[k + 1], banned))
+    # copper used by both segments around a DRAM node is a stub to that DRAM
+    st = {}
+    for k in range(1, len(paths)):
+        a, b = paths[k - 1], paths[k]
+        if not a or not b:
+            continue
+        va = [a[0][0]] + [x[1] for x in a]
+        vb = [b[0][0]] + [x[1] for x in b]
+        inb = {v: i for i, v in enumerate(vb)}
+        ja = next(i for i, v in enumerate(va) if v in inb)
+        stub = a[ja:]
+        length = sum(w for _, _, w, lay in stub if lay is not None)
+        if length > STUB_MIN:
+            st[k] = runs_of(stub)
+            paths[k - 1] = a[:ja]
+            paths[k] = b[inb[va[ja]]:]
+    return {"refs": [rp[0] for rp in refs],
+            "segments": [runs_of(e) if e is not None else None for e in paths],
+            "stubs": st}
 
 
 def main():
@@ -195,54 +242,32 @@ def main():
                                                             "flyby-sections.json")
     board = P.LoadBoard(board_path)
     fanout = load_fanout()
-    order = ["U1"] + sorted(D.DRAMS, key=lambda r: (D.rank_of(r), r))
     nets, stubs = {}, {}
+    n_complete = 0
     for net in D.CA_FLYBY:
         adj = net_graph(board, net)
-        nodes = chain(net, fanout)
-        # a fan-out via that joined only one layer may have been removed: the
-        # node is then the track joint at its place, or the ball pad
-        fixed = []
-        for k, nd in enumerate(nodes):
-            if nd[0] == "via" and nd not in adj:
-                pts = [u for u in adj if u[0] in LAYERS.values() and u[1] == nd[1]]
-                if pts:
-                    nd = pts[0]
-                else:
-                    ref, ball = D.ca_chain_order(net)[k]
-                    nd = ("pad", ref, ball)
-            fixed.append(nd)
-        nodes = fixed
-        paths = []
-        for k in range(len(nodes) - 1):
-            banned = set(nodes) - {nodes[k], nodes[k + 1]}
-            paths.append(shortest(adj, nodes[k], nodes[k + 1], banned))
-        # copper used by both segments around a DRAM node is a stub to that DRAM
-        st = {}
-        for k in range(1, len(paths)):
-            a, b = paths[k - 1], paths[k]
-            if not a or not b:
-                continue
-            va = [a[0][0]] + [x[1] for x in a]
-            vb = [b[0][0]] + [x[1] for x in b]
-            inb = {v: i for i, v in enumerate(vb)}
-            ja = next(i for i, v in enumerate(va) if v in inb)
-            stub = a[ja:]
-            length = sum(w for _, _, w, lay in stub if lay is not None)
-            if length > STUB_MIN:
-                st[k] = runs_of(stub)
-                paths[k - 1] = a[:ja]
-                paths[k] = b[inb[va[ja]]:]
-        nets[net] = {k: (runs_of(e) if e is not None else None) for k, e in enumerate(paths)}
-        if st:
-            stubs[net] = st
+        nets[net] = {}
+        for side in ("L", "R"):
+            br = branch_sections(adj, fanout, D.ca_branches(net)[side])
+            n_complete += all(s is not None for s in br["segments"])
+            nets[net][side] = {"refs": br["refs"], "segments": br["segments"]}
+            if br["stubs"]:
+                stubs.setdefault(net, {})[side] = br["stubs"]
     with open(out, "w") as f:
-        json.dump({"order": order, "source": "board", "nets": nets, "stubs": stubs}, f, indent=0)
-    opens = sorted(f"{n} {k}" for n, s in nets.items() for k, v in s.items() if v is None)
-    print(f"{len(nets)} fly-by nets, segments with no chain path: {', '.join(opens) or 'none'}")
-    for n, s in stubs.items():
-        print(f"  {n}: stub " + ", ".join(
-            f"{order[k - 1]} {sum(x for t, x in r if t != 'via'):.2f} mm" for k, r in s.items()))
+        json.dump({"source": "board", "topology": "rdimm-dual-branch",
+                   "nets": nets, "stubs": stubs}, f, indent=0)
+    n_branches = sum(len(brs) for brs in nets.values())
+    opens = sorted(f"{n}/{s} seg {k}" for n, brs in nets.items() for s, b in brs.items()
+                   for k, v in enumerate(b["segments"]) if v is None)
+    print(f"{len(nets)} fly-by nets, {n_branches} branch chains "
+          f"({n_complete} complete), "
+          f"segments with no chain path: {', '.join(opens) or 'none'}")
+    for n, sides in stubs.items():
+        for side, s in sides.items():
+            refs = nets[n][side]["refs"]
+            print(f"  {n}/{side}: stub " + ", ".join(
+                f"{refs[k - 1]} {sum(x for t, x in r if t != 'via'):.2f} mm"
+                for k, r in s.items()))
 
 
 if __name__ == "__main__":

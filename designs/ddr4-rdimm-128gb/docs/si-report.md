@@ -12,19 +12,19 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
-| DDR_DATA | 18 | 0 / 7 / 11 | 51 to 57 | 0.03 to 1.00 | 1.0 to 23.0 | - |
-| DDR_STROBE | 27 | 0 / 16 / 11 | 59 to 185 | 0.06 to 1.00 | 0.4 to 52.9 | 8.6 to 291.6 |
-| DDR_CMD | 48 | 2 / 41 / 5 | 34 to 164 | 0.00 to 1.00 | 1.3 to 240.0 | - |
-| DDR_CLK | 3 | 0 / 2 / 1 | 106 to 111 | 0.00 to 0.99 | 10.4 to 42.4 | 0.0 to 0.0 |
+| DDR_DATA | 18 | 0 / 6 / 12 | 51 to 56 | 0.03 to 1.00 | 1.0 to 23.0 | - |
+| DDR_STROBE | 27 | 0 / 13 / 14 | 94 to 185 | 0.00 to 1.00 | 0.3 to 52.9 | 8.5 to 384.0 |
+| DDR_CMD | 48 | 1 / 32 / 15 | 34 to 164 | 0.00 to 1.00 | 1.2 to 43.7 | - |
+| DDR_CLK | 3 | 0 / 1 / 2 | 105 to 106 | 0.00 to 0.99 | 8.7 to 42.4 | 0.0 to 0.0 |
 
 ## Current routing
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
-| DDR_DATA | 18 | 0 / 5 / 13 | 51 to 56 | 0.03 to 1.00 | 1.0 to 22.6 | - |
-| DDR_STROBE | 27 | 0 / 16 / 11 | 59 to 185 | 0.00 to 1.00 | 0.4 to 46.2 | 6.1 to 291.8 |
-| DDR_CMD | 48 | 3 / 42 / 3 | 30 to 164 | 0.00 to 1.00 | 5.5 to 240.0 | - |
-| DDR_CLK | 3 | 0 / 0 / 3 | 105 to 112 | 0.00 to 0.09 | 2.5 to 18.3 | 478.4 to 478.4 |
+| DDR_DATA | 18 | 0 / 6 / 12 | 51 to 56 | 0.03 to 1.00 | 1.0 to 23.0 | - |
+| DDR_STROBE | 27 | 0 / 13 / 14 | 94 to 185 | 0.00 to 1.00 | 0.3 to 52.9 | 8.5 to 384.0 |
+| DDR_CMD | 48 | 1 / 32 / 15 | 34 to 164 | 0.00 to 1.00 | 1.2 to 43.7 | - |
+| DDR_CLK | 3 | 0 / 1 / 2 | 105 to 106 | 0.00 to 0.99 | 8.7 to 42.4 | 0.0 to 0.0 |
 
 ## DQS intra-pair skew
 
@@ -42,15 +42,15 @@ The generic CA and CK eye verdicts are excluded from board sign-off.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DA1 | DA10 | 0.84 | 1.07 |
-| CKE0 | DA1 | 0.96 | 0.91 |
-| DA5 | DA12 | 0.86 | 0.52 |
-| ALERT_n | DA12 | 0.82 | 0.67 |
-| DA0 | DA8 | 0.78 | 0.33 |
-| DA9 | DA1 | 0.71 | 0.20 |
-| DA2 | DBA0 | 0.64 | 0.24 |
-| DA8 | DA0 | 0.61 | 0.25 |
-| DA6 | RESET_n | 0.61 | 0.40 |
-| DA3 | DA1 | 0.57 | 0.14 |
-| RESET_n | DA6 | 0.57 | 0.36 |
-| CKE1 | DA1 | 0.52 | 0.54 |
+| DA6 | CS1_1 | 0.49 | 0.11 |
+| CKE0 | RESET_n | 0.47 | 0.20 |
+| RESET_n | CKE0 | 0.46 | 0.09 |
+| DA9 | CKE0 | 0.41 | 0.13 |
+| CS1_0 | CS0_0 | 0.40 | 0.23 |
+| ALERT_n | DA8 | 0.37 | 0.11 |
+| DBA1 | DA14 | 0.37 | 0.16 |
+| DA7 | DA14 | 0.36 | 0.07 |
+| DBA0 | CKE1 | 0.35 | 0.05 |
+| DA8 | ALERT_n | 0.34 | 0.07 |
+| DA0 | DA9 | 0.34 | 0.05 |
+| DA4 | DA5 | 0.32 | 0.11 |

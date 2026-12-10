@@ -476,36 +476,39 @@ PENDING = []
 SITE_NET = {}
 
 # A CA fly-by crossing lane: no via site may sit within CORRIDOR_R of the
-# lane centre and no dog-bone may cross it. The lanes are the straight lines
-# between the fan-out sites of consecutive chain nodes that cross the field
-# (hop longer than 12 mm), derived from the planned sites themselves.
+# lane centre and no dog-bone may cross it. Under the dual-branch RDIMM
+# topology no chain crosses the field any more (the longest branch hop runs
+# from the register to its nearest column, ~11 mm), so no lane is derived and
+# the corridor pass is a no-op; the machinery stays for hop geometries above
+# CORRIDOR_HOP_MIN. The lanes are the straight lines between the fan-out sites
+# of consecutive branch chain nodes longer than CORRIDOR_HOP_MIN, derived from
+# the planned sites themselves.
 CORRIDOR_R = 0.45
 CORRIDOR_HOP_MIN = 20.0
 CORRIDOR_END_EXEMPT = 1.2   # a site within this of a lane end IS the lane
 
 
 def _corridor_segs():
-    """One representative lane per crossing chip pair. The 24 chains share
-    each crossing with parallel lines a few tenths of a millimetre apart;
-    keeping every parallel line would seal the whole chip-edge field with
-    dog-bone exclusions and no site could ever move. One open lane per pair
-    gives the router a corridor to detour through for every net of the pair."""
+    """One representative lane per crossing chip pair, over the two symmetric
+    branch chains of every CA net. The dual-branch topology leaves no hop
+    above CORRIDOR_HOP_MIN, so this returns no lanes on this board."""
     by_key = {(e[0], e[1]): e for e in PENDING}
     segs, seen = [], set()
     for net in sorted(D.CA_FLYBY):
-        order = [t for t in D.ca_chain_order(net) if t[0] != "J1"]
-        for i in range(len(order) - 1):
-            a, c = order[i], order[i + 1]
-            if a not in by_key or c not in by_key:
-                continue
-            pa, pc = by_key[a][5], by_key[c][5]
-            if math.hypot(pa[0] - pc[0], pa[1] - pc[1]) < CORRIDOR_HOP_MIN:
-                continue
-            key = (a[0], c[0])
-            if key in seen:
-                continue
-            seen.add(key)
-            segs.append((pa, pc))
+        for chain in D.ca_branches(net).values():
+            order = [t for t in chain if t[0] != "J1"]
+            for i in range(len(order) - 1):
+                a, c = order[i], order[i + 1]
+                if a not in by_key or c not in by_key:
+                    continue
+                pa, pc = by_key[a][5], by_key[c][5]
+                if math.hypot(pa[0] - pc[0], pa[1] - pc[1]) < CORRIDOR_HOP_MIN:
+                    continue
+                key = (a[0], c[0])
+                if key in seen:
+                    continue
+                seen.add(key)
+                segs.append((pa, pc))
     return segs
 
 
@@ -551,9 +554,10 @@ def _pad_list(bd):
 
 def corridor_fix(bd):
     """Re-place the fan-out sites that block a CA fly-by crossing lane so the
-    router has a clear corridor for the 20-65 mm cross-field hops. Only sites
-    that sit on a lane move; the rest of the field is untouched, so every
-    other route keeps its geometry."""
+    router has a clear corridor for long hops. The dual-branch topology leaves
+    no CA hop above the corridor threshold, so this is a no-op on this board;
+    only sites that sit on a lane move, so every other route keeps its
+    geometry."""
     segs = _corridor_segs()
     pads = _pad_list(bd)
     if not segs:

@@ -105,12 +105,17 @@ class Svg:
 
 
 def chains(data):
-    out = {}
-    for net, secs in sorted(data["nets"].items()):
-        ks = sorted(int(k) for k in secs)
-        if any(secs[str(k)] is None for k in ks):
-            continue
-        out[net] = [secs[str(k)] for k in ks]
+    """Complete branch chains of the dual-branch topology: (net, side, refs,
+    sections, stubs) per chain without an open hop."""
+    out = []
+    for net, brs in sorted(data["nets"].items()):
+        for side in ("L", "R"):
+            br = brs[side]
+            if any(s is None for s in br["segments"]):
+                continue
+            stubs = {int(k): v for k, v in
+                     data.get("stubs", {}).get(net, {}).get(side, {}).items()}
+            out.append((net, side, br["refs"], br["segments"], stubs))
     return out
 
 
@@ -125,17 +130,16 @@ def prbs7(n):
 
 def eye_figure(data, rate, path):
     drv = FB.Driver()
-    labels = data["order"][1:]
     worst = None
-    for net, sections in chains(data).items():
+    for net, side, refs, sections, stubs in chains(data):
         if net not in D.CA_FLYBY:
             continue
         fb = FB.FlyBy(sections=sections, layers=S.LAYERS, r_term=S.OPEN,
-                      c_term_pf=0.0, stubs=S.stubs_of(data, net))
+                      c_term_pf=0.0, stubs=stubs)
         res, spu = FB.eyes(fb, drv, rate)
         for k in range(1, len(res)):
             if worst is None or res[k][0] < worst[0]:
-                worst = (res[k][0], net, k, fb)
+                worst = (res[k][0], net, side, refs[k - 1], k, fb)
     if worst is None:
         # every chain has an open hop: write a placeholder instead of crashing,
         # so si-flyby.md keeps its image links
@@ -144,7 +148,7 @@ def eye_figure(data, rate, path):
         g.text(380, 224, "every CA chain has at least one open hop", size=12)
         g.save(path)
         return None, None, None
-    h_worst, net, k, fb = worst
+    h_worst, net, side, at, k, fb = worst
     t, p, ui = FB.pulse_responses(fb, drv, rate)
     dt = t[1] - t[0]
     spu = int(round(ui / dt))
@@ -183,7 +187,7 @@ def eye_figure(data, rate, path):
     g.axes([(x * ui_ps, f"{x:g}") for x in np.arange(-1, 1.01, 0.25)],
            [(v, f"{v:.1f}") for v in np.arange(0, 1.21, 0.2)],
            f"time from the eye centre (UI, 1 UI = {ui_ps:.0f} ps)", "voltage at the DRAM ball (V)",
-           f"{net} at {labels[k - 1]}, {RATES[rate]}: PRBS7 and worst case eye")
+           f"{net}/{side} at {at}, {RATES[rate]}: PRBS7 and worst case eye")
     tt = (np.arange(-spu, spu + 1) * dt * 1e12)
     for m in range(127, 254):
         i0 = m * spu + i_c
@@ -215,7 +219,7 @@ def eye_figure(data, rate, path):
                       ("box", "#d62728", f"screen: 2 x AC{S.AC_MV[rate]} by 0.5 UI"),
                       ("dash", "#555555", f"VREFCA {vref:.2f} V")])
     g.save(path)
-    return net, labels[k - 1], h_worst
+    return f"{net}/{side}", at, h_worst
 
 
 def dqs_figure(si_dir, path):

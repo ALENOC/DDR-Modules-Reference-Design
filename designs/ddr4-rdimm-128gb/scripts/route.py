@@ -6,8 +6,10 @@ B.Cu; In1/In7 GND and In4/In10 VDD are planes). Written for this card, not as
 a general autorouter:
 
   * the register U1 sits in the central bay and drives the command/address
-    fly-by nets: each CA net is a chain U1 > rank 0 chips > rank 1 chips in
-    reference order, one segment at a time, and a segment may not touch
+    fly-by nets under the RDIMM dual-branch topology: each CA net is a pair
+    of symmetric branches out of U1 (one through the chip columns left of
+    the bay, one through the columns right), each ordered fly-by from the
+    register outward, one segment at a time, and a segment may not touch
     earlier segments of the same net, so no T branches;
   * the DRAM-only nets (bank bits and die address without a register ball)
     and the per rank nets (CK, CS) are chains over their chips the same way;
@@ -856,9 +858,10 @@ def endpoint_site(fanout, ref, pin):
 
 
 def net_order(net, pins):
-    """Chain order for a net: the edge connector first (it is the controller
-    side source), then U1, then package rank 0 chips, then rank 1 chips, each
-    in reference order; one endpoint per part."""
+    """Chain order for a non-CA net: the edge connector first (it is the
+    controller side source), then U1, then package rank 0 chips, then rank 1
+    chips, each in reference order; one endpoint per part. CA nets do not use
+    this: they run the dual-branch chains out of U1 (see plan_nets)."""
     by_ref = {}
     for ref, pin in pins:
         by_ref.setdefault(ref, (ref, pin))
@@ -885,11 +888,33 @@ def j1_pad_sites(board):
     return out
 
 
+def _chain_pts(refs, fanout, pads):
+    """Endpoint list of one chain, (x, y, layer) per endpoint: layer None for
+    a fan-out via, reachable on any signal layer, or an index into LAYERS for
+    a pad that lives on one copper (an edge connector finger). None when an
+    endpoint has no site."""
+    pts = []
+    for ref, pin in refs:
+        if ref == "J1":
+            site = pads.get(pin)
+            if site is None:
+                return None
+            pts.append(site)
+        else:
+            site = fanout.get((ref, pin))
+            if site is None:
+                return None
+            pts.append((site[0], site[1], None))
+    return pts
+
+
 def plan_nets(fanout, pads):
-    """(net, ordered endpoint list) for every net the router handles. Each
-    endpoint is (x, y, layer): layer None for a fan-out via, reachable on any
-    signal layer, or an index into LAYERS for a pad that lives on one copper
-    (an edge connector finger)."""
+    """(net, [chain, ...]) for every net the router handles, each chain an
+    ordered endpoint list. A CA net carries the dual-branch topology: the
+    J1 -> U1 controller lead-in folded onto the left branch (when the net has
+    a J1 pin) and the symmetric right branch out of the same U1 site, so no
+    chain crosses the field between the bay halves. Other nets carry one
+    chain in net_order."""
     nets = D.net_pins()
     out = []
     for net in sorted(nets):
@@ -899,23 +924,27 @@ def plan_nets(fanout, pads):
         refs = {r for r, _ in pins}
         if len(refs) < 2:
             continue
-        order = net_order(net, pins)
-        pts = []
-        for ref, pin in order:
-            if ref == "J1":
-                site = pads.get(pin)
-                if site is None:
+        if net in D.CA_FLYBY:
+            chains = []
+            j1 = next(((r, p) for r, p in pins if r == "J1"), None)
+            for side in ("L", "R"):
+                chain = D.ca_branches(net)[side]
+                pts = _chain_pts(chain, fanout, pads)
+                if pts is None:
                     pts = None
                     break
-                pts.append(site)
-            else:
-                site = fanout.get((ref, pin))
-                if site is None:
-                    pts = None
-                    break
-                pts.append((site[0], site[1], None))
+                chains.append(pts)
+            if chains and j1 is not None:
+                lead = _chain_pts([j1], fanout, pads)
+                if lead is None:
+                    continue    # no finger landing: the lead-in is skipped
+                chains[0] = lead + chains[0][1:]
+            if all(c and len(c) >= 2 for c in chains):
+                out.append((net, chains))
+            continue
+        pts = _chain_pts(net_order(net, pins), fanout, pads)
         if pts and len(pts) >= 2:
-            out.append((net, pts))
+            out.append((net, [pts]))
     return out
 
 
@@ -1121,13 +1150,18 @@ def main():
     stats = {"routed": 0, "open": 0, "rejected": 0}
 
     # expand the net plan into segments; a finger pad endpoint pins the
-    # segment to its copper and releases with the wider pad disc
+    # segment to its copper and releases with the wider pad disc. seg_side
+    # records the branch chain each CA segment belongs to ("lead-in" marks
+    # the J1 -> U1 controller lead folded onto the left branch).
     segs = []
-    for net, pts in plan_nets(fanout, pads):
-        for a, c in zip(pts, pts[1:]):
-            ra = RELEASE_PAD if a[2] is not None else None
-            rc = RELEASE_PAD if c[2] is not None else None
-            segs.append((net, a, c, a[2], c[2], ra, rc))
+    seg_side = []
+    for net, chains in plan_nets(fanout, pads):
+        for side, pts in enumerate(chains):
+            for a, c in zip(pts, pts[1:]):
+                ra = RELEASE_PAD if a[2] is not None else None
+                rc = RELEASE_PAD if c[2] is not None else None
+                segs.append((net, a, c, a[2], c[2], ra, rc))
+                seg_side.append((net, side))
 
     def attempt(seg, layers, relax, pad_x, pad_y, max_expand, seg_idx=None):
         net, a, c, sa, sc, ra, rc = seg
@@ -1228,12 +1262,10 @@ def main():
     # Chain order keeps a net's corridors coherent hop to hop and lets each
     # chain complete prefix by prefix; the DIRCOST factors keep the orthogonal
     # inner-layer pairs (In2/In3, In5/In6, In8/In9) preferred per hop, the same
-    # dedicated-pair discipline the DQ buses run under. The long cross-board
-    # hops (the register-to-column runs and the lane-7-to-ECC wrap) get a
-    # raised pop cap and a wide search box; measured on the routed board, 777
-    # of the 1030 open CA/other segments have a path under these settings,
-    # against 35 recovered by the flat longest-first pass and its budgeted
-    # retries. Short column hops keep the tight box and cap.
+    # dedicated-pair discipline the DQ buses run under. Under the dual-branch
+    # topology every CA branch hop stays within its half of the field (the
+    # register reaches its nearest column first), so the column hops keep the
+    # tight box and cap and no cross-board wrap remains.
     by_net = {}
     for i in sparse_body:
         by_net.setdefault(segs[i][0], []).append(i)
@@ -1250,12 +1282,11 @@ def main():
     ca_ids = sorted(n for n in by_net if n in D.CA_FLYBY)
     ca_routed0 = stats["routed"]
     ca_open0 = len(open_idx)
-    # Traversal pre-pass: every long cross-field hop (>= 25 mm -- the six
-    # rank/boundary traversals every chain shares) is routed before any short
-    # CA hop. Routed per-net in chain order, the short hops seal the crossing
-    # corridors first and the traversals then have no path at all (measured:
-    # every traversal routes on the unrouted board, none on a board whose
-    # short hops went first).
+    # Traversal pre-pass: every long hop (>= 25 mm) is routed before any short
+    # CA hop. Under the dual-branch topology the CA branches carry no hop above
+    # ~12 mm (the register reaches its nearest column first), so this pre-pass
+    # finds nothing on CA nets and is a no-op; it stays for any long hop the
+    # per-rank reference chains may still carry.
     trav_done = set()
     trav_try = 0
     for net in ca_ids:
@@ -1533,13 +1564,17 @@ def main():
 
     n_tracks, n_vias = emit(board, router)
     board.b.Save(path)
-    open_nets = {segs[i][0] for i in open_idx}
-    intact = sum(1 for n in D.CA_FLYBY if n not in open_nets)
+    open_set = set(open_idx)
+    chain_segs = {}
+    for i, (net, side) in enumerate(seg_side):
+        if net in D.CA_FLYBY:
+            chain_segs.setdefault((net, side), []).append(i)
+    intact = sum(1 for idxs in chain_segs.values() if not open_set.intersection(idxs))
     print("routing done in %.1fs: %d segments routed, %d tracks, %d new vias, "
           "%d segments without a path, %d rejected at the copper check, "
-          "%d/%d fly-by chains intact"
+          "%d/%d fly-by branch chains intact"
           % (time.time() - t0, stats["routed"], n_tracks, n_vias,
-             len(open_idx), stats["rejected"], intact, len(D.CA_FLYBY)))
+             len(open_idx), stats["rejected"], intact, len(chain_segs)))
     return 0
 
 
