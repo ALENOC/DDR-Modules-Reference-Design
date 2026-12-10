@@ -22,9 +22,9 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
 | DDR_DATA | 18 | 0 / 6 / 12 | 51 to 56 | 0.03 to 1.00 | 1.0 to 23.0 | - |
-| DDR_STROBE | 27 | 0 / 13 / 14 | 94 to 185 | 0.00 to 1.00 | 0.3 to 52.9 | 8.5 to 384.0 |
+| DDR_STROBE | 27 | 0 / 13 / 14 | 94 to 185 | 0.00 to 1.00 | 0.3 to 52.9 | 8.5 to 384.1 |
 | DDR_CMD | 48 | 1 / 32 / 15 | 34 to 164 | 0.00 to 1.00 | 1.2 to 43.7 | - |
-| DDR_CLK | 3 | 0 / 1 / 2 | 105 to 106 | 0.00 to 0.99 | 8.7 to 42.4 | 0.0 to 0.0 |
+| DDR_CLK | 3 | 0 / 1 / 2 | 105 to 106 | 0.00 to 0.99 | 1.4 to 42.4 | 0.0 to 0.0 |
 
 ## DQS intra-pair skew
 
@@ -42,15 +42,15 @@ The generic CA and CK eye verdicts are excluded from board sign-off.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DA6 | CS1_1 | 0.49 | 0.11 |
+| DA6 | CS1_1 | 0.50 | 0.12 |
 | CKE0 | RESET_n | 0.47 | 0.20 |
 | RESET_n | CKE0 | 0.46 | 0.09 |
-| DA9 | CKE0 | 0.41 | 0.13 |
 | CS1_0 | CS0_0 | 0.40 | 0.23 |
-| ALERT_n | DA8 | 0.37 | 0.11 |
+| DA9 | CKE0 | 0.40 | 0.13 |
 | DBA1 | DA14 | 0.37 | 0.16 |
+| ALERT_n | DA8 | 0.37 | 0.11 |
 | DA7 | DA14 | 0.36 | 0.07 |
 | DBA0 | CKE1 | 0.35 | 0.05 |
-| DA8 | ALERT_n | 0.34 | 0.07 |
-| DA0 | DA9 | 0.34 | 0.05 |
-| DA4 | DA5 | 0.32 | 0.11 |
+| DA5 | DA4 | 0.35 | 0.11 |
+| DA8 | ALERT_n | 0.34 | 0.08 |
+| DA0 | DM8_n2 | 0.33 | 0.05 |

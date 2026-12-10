@@ -8,25 +8,44 @@ A DRAM that hangs on a stub (copper shared by the segments before and after it) 
 modelled at the end of that stub.
 Model: lossy RLGC lines per routed layer run (KiSI field solver impedances of the
 0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.25 pF pad and fan-out per
-DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace
-(500 ps, 1 dB at Nyquist), Gaussian edge 150 ps (20 to 80 %). Worst case (peak
-distortion) eye, no jitter, no crosstalk, no equalisation. The 1.2 pF input
-load comes from KiSI's DDR4 CA profile. The clock uses a differential model.
-RESET_N and ALERT_N follow the same chain without end termination and are
-not part of this check.
+DRAM, open far end (the board carries no termination resistor), 34 ohm driver
+behind a 45 ohm motherboard trace (500 ps, 1 dB at Nyquist), Gaussian edge
+150 ps (20 to 80 %). Worst case (peak distortion) eye, no jitter, no crosstalk,
+no equalisation. The 1.2 pF input load comes from KiSI's DDR4 CA profile.
+The clock uses a differential model. RESET_N and ALERT_N follow the same chain
+and are not part of this check.
 
 ## Routed-board CA result
 
-The eight DRAM CA inputs are high impedance and the bus has one 39 ohm resistor
-to VTT per signal at the far end. The pass criterion is an eye height of at
-least 2 x the AC input level (200 mV at DDR4-2666, 180 mV at DDR4-3200) and
-a width of at least 0.5 UI at that level. This is a simulation screening criterion.
+The 18 DRAM CA inputs of each branch are high impedance and the board carries no
+far-end termination. The pass criterion is an eye height of at least 2 x the AC
+input level (200 mV at DDR4-2666, 180 mV at DDR4-3200) and a width of at least
+0.5 UI at that level. This is a simulation screening criterion.
 
-| Rate | Worst eye height | Worst net | Min width at 2 x AC | Verdict |
+| Rate | Worst eye height | Worst branch | Min width at 2 x AC | Verdict |
 |---|---|---|---|---|
-| Complete branch chains simulated | 29 | Incomplete (open hop) | 19 | |
+| Complete branch chains simulated | 31 | Incomplete (open hop) | 17 | |
 | 1.333 Gbit/s | -470 mV | DA4/R | 0.00 UI | FAIL |
-| 1.600 Gbit/s | -509 mV | DA7/R | 0.00 UI | FAIL |
+| 1.600 Gbit/s | -506 mV | DA7/R | 0.00 UI | FAIL |
+
+## Far-end termination study (recommended electrical fix)
+
+Diagnosis: the routed branches average ~168 mm of copper (the serpentine detours
+around the DQ buses), and the unterminated far end of the longest branches reflects
+almost fully -- that reflection, not the stubs or the load, is what closes the eye
+(on the worst branch DA4/R: -470 mV open vs +357 mV terminated at DDR4-2666; stub
+removal changes it by less than 5 mV). Population of one 39 ohm resistor to VTT at
+the far end of each branch (one per CA net per side) opens the eye on the same
+routed copper, without touching the PDN:
+
+| Rate | Worst eye height | Worst branch | Min width at 2 x AC | Verdict |
+|---|---|---|---|---|
+| 1.333 Gbit/s | 351 mV | DA6/R | 0.62 UI | pass |
+| 1.600 Gbit/s | 334 mV | DBA1/R | 0.56 UI | pass |
+
+This board has no VTT rail (the RCD02 and x4 ballouts carry none), so the
+termination needs the VTT supply added first; the alternative is shorter routed
+copper on the long branches. Neither affects the PDN decoupling.
 
 ![Worst command/address eye at DDR4-2666](images/si-eye-2666.svg)
 
@@ -34,7 +53,7 @@ a width of at least 0.5 UI at that level. This is a simulation screening criteri
 
 ## Diagnostic comparison with 39 ohm at each receiver
 
-This comparison adds a 39 ohm shunt at each of the eight DRAM inputs on top
+This comparison adds a 39 ohm shunt at each of the 18 DRAM inputs of the branch on top
 of the far-end termination. It reproduces the heavy loading of the generic
 KiSI CA setup. The negative signed opening means the worst-case high and low
 voltage levels overlap even at the best sampling time. These rows are excluded
@@ -53,22 +72,22 @@ width at 2 x the AC input level.
 
 | Net | Branch | DRAM nodes | min eye height (mV) | min width (UI) |
 |---|---|---|---|---|
-| ACT_n | L | 17 | chain incomplete: 1 of 18 hops open | |
+| ACT_n | L | 18 | -307 | 0.00 |
 | ACT_n | R | 18 | -313 | 0.00 |
 | ALERT_n | L | 17 | chain incomplete: 1 of 18 hops open | |
 | ALERT_n | R | 18 | -327 | 0.00 |
 | CKE0 | L | 17 | chain incomplete: 1 of 18 hops open | |
-| CKE0 | R | 18 | -308 | 0.00 |
-| CKE1 | L | 17 | chain incomplete: 1 of 18 hops open | |
+| CKE0 | R | 18 | -311 | 0.00 |
+| CKE1 | L | 18 | -325 | 0.00 |
 | CKE1 | R | 18 | -327 | 0.00 |
-| DA0 | L | 18 | -379 | 0.00 |
-| DA0 | R | 18 | -350 | 0.00 |
+| DA0 | L | 18 | -389 | 0.00 |
+| DA0 | R | 18 | -383 | 0.00 |
 | DA1 | L | 18 | -345 | 0.00 |
 | DA1 | R | 18 | -352 | 0.00 |
 | DA10 | L | 18 | -365 | 0.00 |
 | DA10 | R | 18 | -360 | 0.00 |
-| DA11 | L | 18 | -360 | 0.00 |
-| DA11 | R | 18 | -392 | 0.00 |
+| DA11 | L | 18 | -344 | 0.00 |
+| DA11 | R | 18 | -383 | 0.00 |
 | DA12 | L | 18 | -385 | 0.00 |
 | DA12 | R | 18 | -397 | 0.00 |
 | DA13 | L | 17 | chain incomplete: 1 of 18 hops open | |
@@ -86,21 +105,21 @@ width at 2 x the AC input level.
 | DA6 | L | 17 | chain incomplete: 1 of 18 hops open | |
 | DA6 | R | 18 | -419 | 0.00 |
 | DA7 | L | 17 | chain incomplete: 1 of 18 hops open | |
-| DA7 | R | 18 | -427 | 0.00 |
+| DA7 | R | 18 | -420 | 0.00 |
 | DA8 | L | 18 | -394 | 0.00 |
 | DA8 | R | 17 | chain incomplete: 1 of 18 hops open | |
 | DA9 | L | 17 | chain incomplete: 1 of 18 hops open | |
 | DA9 | R | 18 | -321 | 0.00 |
-| DBA0 | L | 17 | chain incomplete: 3 of 18 hops open | |
+| DBA0 | L | 17 | chain incomplete: 2 of 18 hops open | |
 | DBA0 | R | 18 | -347 | 0.00 |
 | DBA1 | L | 17 | chain incomplete: 4 of 18 hops open | |
 | DBA1 | R | 18 | -394 | 0.00 |
-| DBG0 | L | 17 | chain incomplete: 11 of 18 hops open | |
+| DBG0 | L | 17 | chain incomplete: 10 of 18 hops open | |
 | DBG0 | R | 17 | chain incomplete: 8 of 18 hops open | |
-| DBG1 | L | 17 | chain incomplete: 4 of 18 hops open | |
+| DBG1 | L | 17 | chain incomplete: 3 of 18 hops open | |
 | DBG1 | R | 17 | chain incomplete: 8 of 18 hops open | |
 | RESET_n | L | 17 | chain incomplete: 1 of 18 hops open | |
-| RESET_n | R | 18 | -363 | 0.00 |
+| RESET_n | R | 18 | -366 | 0.00 |
 
 ## Clock nets
 
@@ -115,8 +134,12 @@ DRAMs that hang on a stub instead of sitting on the branch:
 
 | Net | Branch | DRAM | stub length (mm) |
 |---|---|---|---|
+| CKE0 | R | U24 | 0.57 |
 | CKE1 | L | U37 | 0.99 |
-| DA0 | R | U33 | 5.82 |
+| DA0 | L | U32 | 0.57 |
+| DA0 | L | U40 | 0.57 |
+| DA0 | R | U33 | 6.38 |
+| DA0 | R | U51 | 0.57 |
 | DA10 | R | U33 | 6.64 |
 | DA2 | L | U32 | 7.42 |
 | DA2 | L | U41 | 1.67 |
@@ -127,6 +150,7 @@ DRAMs that hang on a stub instead of sitting on the branch:
 | DA5 | R | U45 | 0.99 |
 | DA6 | L | U50 | 2.63 |
 | DA6 | R | U45 | 1.87 |
+| DA7 | R | U45 | 0.57 |
 | DA9 | L | U19 | 0.99 |
 | DBA0 | R | U33 | 5.02 |
 | DBA1 | L | U36 | 3.67 |
@@ -135,6 +159,9 @@ DRAMs that hang on a stub instead of sitting on the branch:
 | DBG0 | R | U29 | 1.35 |
 | DBG1 | L | U50 | 1.66 |
 | DBG1 | L | U36 | 1.04 |
+| RESET_n | L | U36 | 0.57 |
+| RESET_n | R | U42 | 0.57 |
+| RESET_n | R | U47 | 0.57 |
 
 ## Line parameters and KiSI validation
 
