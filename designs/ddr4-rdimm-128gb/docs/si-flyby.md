@@ -22,11 +22,13 @@ far-end termination. The pass criterion is an eye height of at least 2 x the AC
 input level (200 mV at DDR4-2666, 180 mV at DDR4-3200) and a width of at least
 0.5 UI at that level. This is a simulation screening criterion.
 
+32 of the 48 branch chains have a complete copper path and are simulated; the other
+16 carry open hops (per-net table below).
+
 | Rate | Worst eye height | Worst branch | Min width at 2 x AC | Verdict |
 |---|---|---|---|---|
-| Complete branch chains simulated | 31 | Incomplete (open hop) | 17 | |
-| 1.333 Gbit/s | -470 mV | DA4/R | 0.00 UI | FAIL |
-| 1.600 Gbit/s | -506 mV | DA7/R | 0.00 UI | FAIL |
+| 1.333 Gbit/s | -519 mV | CKE0/L | 0.00 UI | FAIL |
+| 1.600 Gbit/s | -580 mV | CKE0/L | 0.00 UI | FAIL |
 
 ## Far-end termination study (recommended electrical fix)
 
@@ -40,12 +42,15 @@ routed copper, without touching the PDN:
 
 | Rate | Worst eye height | Worst branch | Min width at 2 x AC | Verdict |
 |---|---|---|---|---|
-| 1.333 Gbit/s | 351 mV | DA6/R | 0.62 UI | pass |
-| 1.600 Gbit/s | 334 mV | DBA1/R | 0.56 UI | pass |
+| 1.333 Gbit/s | 345 mV | CKE0/L | 0.62 UI | pass |
+| 1.600 Gbit/s | 312 mV | CKE0/L | 0.56 UI | pass |
 
-This board has no VTT rail (the RCD02 and x4 ballouts carry none), so the
-termination needs the VTT supply added first; the alternative is shorter routed
-copper on the long branches. Neither affects the PDN decoupling.
+The VTT supply is already on the board: the edge connector carries VTT on pins 77
+and 221 and the net has landing tracks from J1 -- no pinout or ballout change is
+needed (RCD02 and x4 carry no VTT balls; each termination is a 39 ohm 0402 from the
+branch-end fan-out site to the VTT net). The full Option A / Option B trade-off,
+including the measured length-sweep that rules out copper-shortening as a fix, is in
+[ca-eye-tradeoff.md](ca-eye-tradeoff.md). Neither option affects the PDN decoupling.
 
 ![Worst command/address eye at DDR4-2666](images/si-eye-2666.svg)
 
@@ -76,7 +81,7 @@ width at 2 x the AC input level.
 | ACT_n | R | 18 | -313 | 0.00 |
 | ALERT_n | L | 17 | chain incomplete: 1 of 18 hops open | |
 | ALERT_n | R | 18 | -327 | 0.00 |
-| CKE0 | L | 17 | chain incomplete: 1 of 18 hops open | |
+| CKE0 | L | 18 | -519 | 0.00 |
 | CKE0 | R | 18 | -311 | 0.00 |
 | CKE1 | L | 18 | -325 | 0.00 |
 | CKE1 | R | 18 | -327 | 0.00 |
@@ -110,12 +115,12 @@ width at 2 x the AC input level.
 | DA8 | R | 17 | chain incomplete: 1 of 18 hops open | |
 | DA9 | L | 17 | chain incomplete: 1 of 18 hops open | |
 | DA9 | R | 18 | -321 | 0.00 |
-| DBA0 | L | 17 | chain incomplete: 2 of 18 hops open | |
+| DBA0 | L | 17 | chain incomplete: 1 of 18 hops open | |
 | DBA0 | R | 18 | -347 | 0.00 |
 | DBA1 | L | 17 | chain incomplete: 4 of 18 hops open | |
 | DBA1 | R | 18 | -394 | 0.00 |
-| DBG0 | L | 17 | chain incomplete: 10 of 18 hops open | |
-| DBG0 | R | 17 | chain incomplete: 8 of 18 hops open | |
+| DBG0 | L | 17 | chain incomplete: 9 of 18 hops open | |
+| DBG0 | R | 17 | chain incomplete: 7 of 18 hops open | |
 | DBG1 | L | 17 | chain incomplete: 3 of 18 hops open | |
 | DBG1 | R | 17 | chain incomplete: 8 of 18 hops open | |
 | RESET_n | L | 17 | chain incomplete: 1 of 18 hops open | |

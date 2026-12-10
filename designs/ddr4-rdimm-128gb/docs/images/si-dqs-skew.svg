@@ -44,8 +44,8 @@
 <text x="185.7" y="210.4" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">176.40</text>
 <rect x="239.1" y="217.4" width="37.6" height="137.6" fill="#1f77b4"/>
 <text x="257.9" y="210.4" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">176.39</text>
-<rect x="311.4" y="221.7" width="37.6" height="133.3" fill="#1f77b4"/>
-<text x="330.2" y="214.7" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">170.86</text>
+<rect x="311.4" y="221.6" width="37.6" height="133.4" fill="#1f77b4"/>
+<text x="330.2" y="214.6" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">170.92</text>
 <rect x="383.7" y="251.3" width="37.6" height="103.7" fill="#1f77b4"/>
 <text x="402.5" y="244.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">132.91</text>
 <rect x="456.0" y="348.4" width="37.6" height="6.6" fill="#1f77b4"/>
@@ -55,6 +55,6 @@
 <rect x="600.6" y="285.4" width="37.6" height="69.6" fill="#1f77b4"/>
 <text x="619.3" y="278.4" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">89.18</text>
 <rect x="672.8" y="55.3" width="37.6" height="299.7" fill="#1f77b4"/>
-<text x="691.6" y="48.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">384.06</text>
+<text x="691.6" y="48.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">384.16</text>
 <polyline points="70.0,342.8 735.0,342.8" fill="none" stroke="#d62728" stroke-width="1.4" stroke-opacity="0.9" clip-path="url(#plot)" stroke-dasharray="6 4"/>
 </svg>

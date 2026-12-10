@@ -32,14 +32,15 @@ Note: Ballout reconstruction from PDF text extraction is unreliable ("/" multi-r
 - scripts/flyby_sections.py, si_flyby.py, si_pdn.py, si_report.py, si_figures.py: SI suite
 - scripts/build.sh: orchestrate build
 
-## Verified status (dual-branch pass + targeted CA hop close)
-- Routing: 1527 of 2047 segments routed (74.6 %), 520 open, 32544 tracks, 252 vias --
-  the base dual-branch pass routed 1522/2047 (5ee732b) and a targeted close-out of the
-  open CA branch hops on the routed board added 5 hops (202 tracks, 11 vias, every commit
-  through the exact copper check). Previous single-chain topology: 1002 of 1969 (50.9 %).
-- Fly-by chains: 24 CA nets x 2 branches = 48 branch chains; 31/48 have a complete copper
-  path in the SI extraction (29 before the close-out), the other 17 carry open hops
-  (listed by flyby_sections.py; the DBG bank-group nets hold the bulk of them).
+## Verified status (dual-branch pass + two targeted CA hop closes)
+- Routing: 1531 of 2047 segments routed (74.8 %), 516 open, 33005 router tracks, 260
+  router vias -- the base dual-branch pass routed 1522/2047 (5ee732b); two targeted
+  close-outs of the open CA branch hops on the routed board added 5 + 4 hops (every
+  commit through the exact copper check, 0 rejected in both runs). Previous
+  single-chain topology: 1002 of 1969 (50.9 %).
+- Fly-by chains: 24 CA nets x 2 branches = 48 branch chains; 32/48 have a complete copper
+  path in the SI extraction (29 -> 31 -> 32 across the two closes), the other 16 carry
+  open hops (listed by flyby_sections.py; the DBG bank-group nets hold the bulk of them).
 - DRC (kicad-cli pcb drc, re-run after the close-out): 199 via_dangling + 499 unconnected
   pads, unchanged from the pre-reorg baseline; 0 footprint errors and 0 violations of
   clearance, shorting, track_dangling, copper_edge_clearance, holes_co_located and
@@ -52,19 +53,17 @@ Note: Ballout reconstruction from PDF text extraction is unreliable ("/" multi-r
   are excluded from sign-off (39 ohm per receiver vs the board's high-Z CA inputs).
 
 ## Known residuals (open after this pass)
-- Fly-by CA eye margin still negative in the as-populated screening: -470 mV worst at
-  DDR4-2666 and -506 mV at DDR4-3200 (si_flyby.py). Diagnosis: the routed branches
-  average ~168 mm of copper (serpentine detours around the DQ buses) and the
-  unterminated far end of the longest branches reflects almost fully; the reflection,
-  not the stubs (< 5 mV effect) or the input load, closes the eye. Fix quantified in
-  si-flyby.md: one 39 ohm resistor to VTT at the far end of each branch passes the mask
-  on the same copper (+351 mV / 0.62 UI at 2666, +334 mV / 0.56 UI at 3200); this board
-  has no VTT rail, so the termination needs that supply added first -- the alternative
-  is shorter routed copper on the long branches. Neither affects the PDN.
-- 17 of the 48 branch chains still carry open hops in the SI extraction (the router and
-  the targeted close leave 520 open segments overall; the closed hops were the single-open
-  chains ACT_n/L and CKE1/L plus mid-chain hops of DBG/DBA nets); flyby_sections.py
-  lists them per net and branch.
+- Fly-by CA eye margin still negative in the as-populated screening: -519 mV worst at
+  DDR4-2666 and -580 mV at DDR4-3200 (CKE0/L, si_flyby.py). Diagnosis and the measured
+  trade-off analysis are in [ca-eye-tradeoff.md](ca-eye-tradeoff.md): the far-end
+  termination study passes the mask on the same copper (+345 mV / 0.62 UI at 2666,
+  +312 mV / 0.56 UI at 3200), and the VTT net is already on the board from the edge
+  connector (J1 pins 77/221) -- no pinout change needed. A copper-length cap alone is
+  ruled out by measurement: the eye never opens at any length down to the ~151-154 mm
+  geometric bound. Recommendation: populate 48 x 39 ohm to VTT (Option A).
+- 16 of the 48 branch chains still carry open hops in the SI extraction (516 open
+  segments overall); flyby_sections.py lists them per net and branch, the DBG
+  bank-group nets hold the bulk of the remainder.
 - The 199 via_dangling and 499 unconnected DRC items are the fan-out/plane artifacts of
   the unrouted remainder and predate this pass unchanged.
 
