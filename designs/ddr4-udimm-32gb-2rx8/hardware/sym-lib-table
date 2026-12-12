@@ -1,3 +1,0 @@
-(sym_lib_table (version 7)
-  (lib (name "ddr_modules")(type "KiCad")(uri "${KIPRJMOD}/../../../common/kicad/symbols/ddr_modules.kicad_sym")(options "")(descr "DDR Modules Reference Design shared symbols"))
-)
