@@ -227,6 +227,7 @@ class Board:
     net code of every item so foreign copper can be told from our own."""
 
     def __init__(self, path):
+        self.path = path
         self.b = P.LoadBoard(path)
         self.nets = {}
         nl = self.b.GetNetInfo()
@@ -837,6 +838,7 @@ class Router:
             self.blocked[li] = self.blocked[li] | (~wide & ~fz)
         for li in (6, 7):
             self.blocked[li] = self.blocked[li] | self.band9
+
         # exact-geometry copper index for the emit-time clearance check
         self.copper = CopperIndex()
         self._index_board(board)
@@ -1421,6 +1423,8 @@ STRAIGHT_NEAR = 0.15       # mm, a new segment closer than this to another same 
 STRAIGHT_NEAR_ANGLE = 30.0
 STRAIGHT_MIN_ANGLE = 20.0  # degrees, smallest angle a new segment may make with any
                            # same net segment at its ends (smaller ones make copper slivers)
+STRAIGHT_BS_TOL = 0.3      # mm, extra broadside overlap a straightened segment may
+                           # take over the staircase corners it replaces
 
 
 def _seg_dev(pts, i, j):
@@ -1513,12 +1517,16 @@ def _near_ok(same, p, q):
     return True
 
 
-def _straight_jump(pts, i, blocked, code, li, copper, dirs=None, same=None):
+def _straight_jump(pts, i, blocked, code, li, copper, dirs=None, same=None,
+                   guard=None):
     """Farthest corner j > i the run may jump to from pts[i], or i + 1 when no
     jump is legal. The candidates are tried farthest first and at most
     STRAIGHT_MAX_CAND of them; the cheap tests (corner deviation, keep-out
     cells) run before the exact copper check, so the index is only asked about
-    the candidates that can still win."""
+    the candidates that can still win. When `guard` is given, a candidate is
+    rejected when its broadside overlap against the other nets on the partner
+    layer of the pair grows by more than STRAIGHT_BS_TOL mm over the overlap of
+    the staircase corners pts[i..j] it replaces."""
     hi = len(pts) - 1
     tried = 0
     for j in range(hi, i + 1, -1):
@@ -1537,6 +1545,10 @@ def _straight_jump(pts, i, blocked, code, li, copper, dirs=None, same=None):
             continue
         margin, _item = copper.verify(li, [pts[i], pts[j]], code, TW)
         if margin >= -CHECK_EPS:
+            if guard is not None:
+                if (guard.overlap(li, [pts[i], pts[j]], code)
+                        - guard.overlap(li, pts[i:j + 1], code) > STRAIGHT_BS_TOL):
+                    continue
             return j
     return i + 1
 
@@ -1668,6 +1680,751 @@ def pair_leg_reroute(router, rebuild, segs, partner, open_idx, budget=PAIR_LEG_B
     return router
 
 
+GG_A, GG_B = {0, 1}, {4, 5}     # signal layers over In1 GND / over In7 GND
+RP_BATCH = 40                   # hops ripped per rebuild in return_path_reroute
+RP_SEP = 3.0                    # mm, minimum bbox gap between hops of one batch
+RP_BUDGET_S = 1500
+RP_NEAR = 1.5                   # mm, radius around the via kept free of the moved group
+
+
+def _fixed_ends(board):
+    """net -> [(layer index, x, y)] of every track end of the generated board
+    (fan-out dogbones, landings): copper the router never moves."""
+    sup = gen_pcb.SUPPLY_NETS
+    out = {}
+    for t in board.b.Tracks():
+        if t.Type() == P.PCB_VIA_T or t.GetLayer() not in LAYERS:
+            continue
+        net = t.GetNetname()
+        if not net or net in sup:
+            continue
+        li = LAYERS.index(t.GetLayer())
+        for e in (t.GetStart(), t.GetEnd()):
+            out.setdefault(net, []).append((li, e.x / 1e6, e.y / 1e6))
+    return out
+
+
+def _gnd_vias(router):
+    gv = [(t.GetStart().x / 1e6, t.GetStart().y / 1e6) for t in router.board.b.Tracks()
+          if t.Type() == P.PCB_VIA_T and t.GetNetname() == "GND"]
+    gv += [(c2mm(x), c2mm(y)) for y, x, n in router.vias if n == "GND"]
+    return np.array(gv) if gv else np.zeros((0, 2))
+
+
+def _layers_at(router, fixed, net, x, y, rad):
+    """Signal layer indices with copper of `net` ending at (x, y): the way
+    si_audit check 2 sees a via (track ends within rad of its centre)."""
+    ls = {li for li, ex, ey in fixed.get(net, ()) if math.hypot(ex - x, ey - y) <= rad}
+    for lay, pts, n in router.routes:
+        if n != net:
+            continue
+        li = LAYERS.index(lay)
+        if li in ls:
+            continue
+        if any(math.hypot(px - x, py - y) <= rad for px, py in pts):
+            ls.add(li)
+    return ls
+
+
+def _path_points(path):
+    """Layer change points and both ends of a cell path: (x, y, {layers})."""
+    pts = {}
+    for i, (li, y, x) in enumerate(path):
+        end = i == 0 or i == len(path) - 1
+        chg = (i > 0 and path[i - 1][0] != li) or (i + 1 < len(path) and path[i + 1][0] != li)
+        if end or chg:
+            pts.setdefault((x, y), set()).add(li)
+    return [(c2mm(x), c2mm(y), ls) for (x, y), ls in pts.items()]
+
+
+def return_path_reroute(router, rebuild, segs, open_idx, budget=RP_BUDGET_S):
+    """si_audit check 2: a signal via that joins a layer over In1 GND (F.Cu,
+    In2) with a layer over In7 GND (In6, In8) needs a GND via within 1.0 mm.
+    Where stitch_pass finds no free site for one (dense package fields), the
+    router hops that end on the via from the movable group (In6/In8, or F/In2
+    when the fixed fan-out copper sits on In6/In8) are routed again without
+    that group, so the via becomes a GND to VDD change (allowed) or no change.
+    Hops go in batches of spatially separate hops on one rebuilt router; a new
+    path is kept only if none of its own via points is an uncovered GND to GND
+    change, else the old path goes back. A batch whose old path no longer
+    fits is dropped whole. Returns the router to use from here on."""
+    t0 = time.time()
+    fixed = _fixed_ends(router.board)
+    rad = VIA_D / 2 + 0.06
+    sup = gen_pcb.SUPPLY_NETS
+
+    def uncovered(rt, gv, net, x, y, ls):
+        if not (ls & GG_A and ls & GG_B):
+            return False
+        return not (len(gv) and float(np.hypot(gv[:, 0] - x, gv[:, 1] - y).min()) <= 1.0)
+
+    # candidate vias: every signal via position of the routed board
+    gv = _gnd_vias(router)
+    via_pts = set()
+    for t in router.board.b.Tracks():
+        if t.Type() == P.PCB_VIA_T and t.GetNetname() and t.GetNetname() not in sup:
+            via_pts.add((t.GetNetname(), t.GetStart().x / 1e6, t.GetStart().y / 1e6))
+    for y, x, n in router.vias:
+        if n not in sup and n != "GND":
+            via_pts.add((n, c2mm(x), c2mm(y)))
+    bad = []
+    for net, x, y in via_pts:
+        ls = _layers_at(router, fixed, net, x, y, rad)
+        if uncovered(router, gv, net, x, y, ls):
+            fl = {li for li, ex, ey in fixed.get(net, ()) if math.hypot(ex - x, ey - y) <= rad}
+            if fl & GG_A and fl & GG_B:
+                continue
+            bad.append((net, x, y, GG_A if fl & GG_B else GG_B))
+    # hops to move: router hops of that net with copper of the movable group at the via
+    hop_excl, hop_pts = {}, {}
+    for (bn, bp, bi) in router.commit_log:
+        if bi is None or bi in open_idx:
+            continue
+        for net, x, y, excl in bad:
+            if bn != net:
+                continue
+            if any(li in excl and math.hypot(c2mm(cx) - x, c2mm(cy) - y) <= rad for li, cy, cx in bp):
+                hop_excl.setdefault(bi, set()).update(excl)
+                hop_pts.setdefault(bi, []).append((x, y))
+    hops = [k for k in hop_excl if len(hop_excl[k]) == 2]   # one group only
+    print("return path: %d uncovered GND-GND vias, %d hops to move" % (len(bad), len(hops)), flush=True)
+    path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+
+    def bbox(k):
+        s = segs[k]
+        return (min(s[1][0], s[2][0]), min(s[1][1], s[2][1]), max(s[1][0], s[2][0]), max(s[1][1], s[2][1]))
+    todo = sorted(hops, key=lambda k: bbox(k))
+    n_ok = n_try = 0
+    why = {}
+    while todo and time.time() - t0 < budget:
+        batch, boxes, rest = [], [], []
+        for k in todo:
+            b_ = bbox(k)
+            if len(batch) < RP_BATCH and all(b_[0] > o[2] + RP_SEP or o[0] > b_[2] + RP_SEP or
+                                             b_[1] > o[3] + RP_SEP or o[1] > b_[3] + RP_SEP for o in boxes):
+                batch.append(k)
+                boxes.append(b_)
+            else:
+                rest.append(k)
+        todo = rest
+        rt = rebuild(router, set(batch))
+        gv = _gnd_vias(rt)
+        got, broken = 0, False
+        for k in batch:
+            s = segs[k]
+            n_try += 1
+            keep = [li for li in ALL_SIG if li not in hop_excl[k]]
+            p = None
+            if s[3] not in hop_excl[k] and s[4] not in hop_excl[k]:
+                p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                                     layers=keep, relax=True, pad_x=14.0, pad_y=10.0,
+                                     max_expand=1500000, start_layer=s[3], end_layer=s[4],
+                                     radius_a=s[5], radius_b=s[6])
+            if p is None:
+                # the group stays out only near the via: farther on the hop may
+                # change to it through a VDD referenced layer (allowed change)
+                allow = [np.ones((NY, NX), dtype=bool) for _ in LAYERS]
+                R_ = int(round(RP_NEAR / GRID))
+                for x, y in hop_pts[k]:
+                    cx, cy = mm2c(x), mm2c(y)
+                    yy, xx = np.ogrid[max(0, cy - R_):min(NY, cy + R_ + 1), max(0, cx - R_):min(NX, cx + R_ + 1)]
+                    disc = (yy - cy) ** 2 + (xx - cx) ** 2 <= R_ * R_
+                    for li in hop_excl[k]:
+                        allow[li][max(0, cy - R_):min(NY, cy + R_ + 1),
+                                  max(0, cx - R_):min(NX, cx + R_ + 1)] &= ~disc
+                p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                                     layers=ALL_SIG, relax=True, pad_x=14.0, pad_y=10.0,
+                                     max_expand=1500000, start_layer=s[3], end_layer=s[4],
+                                     radius_a=s[5], radius_b=s[6], allow=allow)
+            ok = False
+            if p is None:
+                why["no path"] = why.get("no path", 0) + 1
+            elif not path_near_ok(rt, s[0], p):
+                why["near"] = why.get("near", 0) + 1
+            else:
+                ok = not any(uncovered(rt, gv, s[0], x, y, ls | _layers_at(rt, fixed, s[0], x, y, rad))
+                             for x, y, ls in _path_points(p))
+                if not ok:
+                    why["new gg"] = why.get("new gg", 0) + 1
+            if ok and rt.commit_checked(s[0], p, k)[0]:
+                got += 1
+                continue
+            if ok:
+                why["copper"] = why.get("copper", 0) + 1
+            if not rt.commit_checked(s[0], path_of[k], k)[0]:
+                broken = True
+                break
+        if broken:
+            print("return path: batch of %d dropped (old path blocked)" % len(batch), flush=True)
+            continue
+        router = rt
+        path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+        n_ok += got
+        print("return path: batch %d hops, %d moved, %.0fs" % (len(batch), got, time.time() - t0), flush=True)
+    print("return path: %d of %d hops moved (%d tried), %.0fs, kept: %s" % (n_ok, len(hops), n_try,
+          time.time() - t0, why), flush=True)
+    return router
+
+
+PR_VOID = 0.9          # mm, longest run over no plane copper a repaired hop may keep (audit 1.0)
+PR_EDGE = 0.33         # mm, track edge to plane fill edge a repaired hop keeps (audit 0.3)
+PR_NEAR = 2.5          # mm, radius around a violation where the reroute avoids voids/edge band
+
+
+def _plane_state(router, hw_path):
+    """si_audit Board of the generated board plus every router via, zones
+    filled with the project settings: the plane fills (antipad voids, notch
+    outline) the final board will have, before emit."""
+    import shutil
+    import tempfile
+    import si_audit as SA
+    b = P.LoadBoard(hw_path)
+    for y, x, n in router.vias:
+        add_via(b, b.FindNet(n), (c2mm(x), c2mm(y)))
+    d = tempfile.mkdtemp()
+    tmp = os.path.join(d, "plane_state.kicad_pcb")
+    P.SaveBoard(tmp, b)
+    stem = os.path.splitext(hw_path)[0]
+    for ext in (".kicad_pro", ".kicad_dru"):
+        if os.path.exists(stem + ext):
+            shutil.copy(stem + ext, os.path.join(d, "plane_state" + ext))
+    sb = SA.Board(tmp, fill=True)
+    shutil.rmtree(d, ignore_errors=True)
+    return sb
+
+
+def _edge_bad(sb, ref, X, Y):
+    """True for card local points closer than PR_EDGE + half a track to the
+    closed fill outline of plane `ref`, within 3 mm of the card outline (the
+    reach of si_audit check 8a)."""
+    import si_audit as SA
+    cache = sb.__dict__.setdefault("_edge_band", {})
+    if ref not in cache:
+        sb.fill_edge_dist(ref, np.array([0.0]), np.array([0.0]))   # builds the closed raster
+        pl = sb.plane(ref)
+        cache[ref] = ~erode(pl["closed"], disk((PR_EDGE + TW / 2) / pl["res"]))
+    pl = sb.plane(ref)
+    H, W = cache[ref].shape
+    ix = np.clip(np.round((X - pl["x0"]) / pl["res"]).astype(int), 0, W - 1)
+    iy = np.clip(np.round((Y - pl["y0"]) / pl["res"]).astype(int), 0, H - 1)
+    out = cache[ref][iy, ix]
+    if out.any():
+        out &= SA.seg_point_dist(X, Y, sb.edge) < 3.0
+    return out
+
+
+def _path_plane_viol(sb, path):
+    """Violation points [(layer index, x, y)] of a cell path against the plane
+    state: same layer stretches running more than PR_VOID mm over no copper of
+    the reference plane (si_audit check 1), and inner track edges closer than
+    PR_EDGE to the plane fill outline (check 8a)."""
+    import si_audit as SA
+    import flyby_sections as FS
+    out = []
+    i = 0
+    while i < len(path):
+        j = i
+        while j + 1 < len(path) and path[j + 1][0] == path[i][0]:
+            j += 1
+        li = path[i][0]
+        pts = [(c2mm(x) - OX, c2mm(y) - OY) for _l, y, x in path[i:j + 1]]
+        i = j + 1
+        if len(pts) < 2:
+            continue
+        ref = SA.REF[FS.LAYERS[LAYERS[li]]]
+        xs, ys = [], []
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            n = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / 0.05)))
+            for k in range(n + (1 if (bx, by) == pts[-1] else 0)):
+                xs.append(ax + (bx - ax) * k / n)
+                ys.append(ay + (by - ay) * k / n)
+        X, Y = np.array(xs), np.array(ys)
+        void = sb.lookup(ref, X, Y) == 0
+        run = 0.0
+        for k in range(1, len(X)):
+            if void[k] and void[k - 1]:
+                run += math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1])
+                if run > PR_VOID:
+                    out.append((li, X[k] + OX, Y[k] + OY))
+                    run = -1e9
+            elif not void[k]:
+                run = 0.0
+        if 1 <= li <= len(LAYERS) - 2:
+            for k in np.nonzero(_edge_bad(sb, ref, X, Y))[0][:1]:
+                out.append((li, X[k] + OX, Y[k] + OY))
+    return out
+
+
+def plane_repair(router, rebuild, segs, open_idx, hw_path):
+    """si_audit checks 1 (runs over plane voids) and 8a (inner tracks at the
+    plane fill outline) on the routed hops, with the plane fills computed from
+    the generated board plus the router vias. Offending hops are routed again
+    on one rebuilt router, avoiding void and edge band cells of their layer
+    near the violation; a new path is kept only when it is clean, else the old
+    path goes back. Returns the router to use from here on."""
+    import si_audit as SA
+    import flyby_sections as FS
+    t0 = time.time()
+    sb = _plane_state(router, hw_path)
+    bad = {}
+    for (bn, bp, bi) in router.commit_log:
+        if bi is None or bi in open_idx or bn in gen_pcb.SUPPLY_NETS:
+            continue
+        v = _path_plane_viol(sb, bp)
+        if v:
+            bad[bi] = v
+    print("plane repair: %d hops with void runs or edge contact (%.0fs)" % (len(bad), time.time() - t0),
+          flush=True)
+    if not bad:
+        return router
+    path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+    rt = rebuild(router, set(bad))
+    R_ = int(round(PR_NEAR / GRID))
+    got = 0
+    for k, viol in bad.items():
+        s = segs[k]
+        allow = [np.ones((NY, NX), dtype=bool) for _ in LAYERS]
+        for li, x, y in viol:
+            ref = SA.REF[FS.LAYERS[LAYERS[li]]]
+            pl = sb.plane(ref)
+            cx, cy = mm2c(x), mm2c(y)
+            y0, y1 = max(0, cy - R_), min(NY, cy + R_ + 1)
+            x0, x1 = max(0, cx - R_), min(NX, cx + R_ + 1)
+            gy, gx = np.mgrid[y0:y1, x0:x1]
+            X = gx * GRID
+            Y = gy * GRID
+            void = sb.lookup(ref, X.ravel(), Y.ravel()).reshape(X.shape) == 0
+            edge = np.zeros_like(void)
+            if 1 <= li <= len(LAYERS) - 2:
+                edge = _edge_bad(sb, ref, X.ravel(), Y.ravel()).reshape(X.shape)
+            bad_c = void | edge
+            # the hop's own end discs stay open (its via antipads are voids)
+            for e in (s[1], s[2]):
+                ex, ey = mm2c(e[0]), mm2c(e[1])
+                bad_c &= ((gy - ey) ** 2 + (gx - ex) ** 2) > int(0.45 / GRID) ** 2
+            allow[li][y0:y1, x0:x1] &= ~bad_c
+            _ = pl
+        p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                             layers=ALL_SIG, relax=True, pad_x=8.0, pad_y=6.0,
+                             max_expand=400000, start_layer=s[3], end_layer=s[4],
+                             radius_a=s[5], radius_b=s[6], allow=allow)
+        ok = p is not None and not _path_plane_viol(sb, p) and path_near_ok(rt, s[0], p)
+        if ok and rt.commit_checked(s[0], p, k)[0]:
+            got += 1
+            print("plane repair %s hop %d: moved" % (s[0], k), flush=True)
+            continue
+        print("plane repair %s hop %d: kept (%s)" % (s[0], k, "no path" if p is None else "not clean"),
+              flush=True)
+        if not rt.commit_checked(s[0], path_of[k], k)[0]:
+            print("plane repair: old path blocked, repair dropped", flush=True)
+            return router
+    print("plane repair: %d of %d hops moved, %.0fs" % (got, len(bad), time.time() - t0), flush=True)
+    return rt
+
+
+BS_PAIR = {1: 2, 2: 1, 3: 4, 4: 3, 5: 6, 6: 5}   # LAYERS index -> broadside partner index
+BS_LAT = 0.1          # mm, lateral distance of the broadside rule
+BS_SIN = 0.35         # max |sin| of the angle between the two directions
+BS_MAX = 3.0          # mm, audit limit of the overlap per net pair
+BS_KEEP = 2.5         # mm, max overlap a rerouted hop may keep with any one net
+BS_BATCH = 40         # hops ripped per rebuild in broadside_repair
+BS_BUDGET_S = 900     # seconds, time budget of the broadside repair
+
+
+def _bs_sample(routes, sup):
+    """Sample the polylines of `routes` every BS_LAT mm, like the si_audit
+    broadside check. Returns (X, Y, ux, uy, net_id, ds, seg_id): the sample
+    position, its unit direction, the net name, the track length the sample
+    stands for, and the index of the polyline it came from. Supply nets are
+    skipped."""
+    X, Y, ux, uy, nets, ds, sid = [], [], [], [], [], [], []
+    for si, (lay, pts, net) in enumerate(routes):
+        if net in sup or len(pts) < 2:
+            continue
+        for a, b in zip(pts, pts[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            ln = math.hypot(dx, dy)
+            if ln <= 0.0:
+                continue
+            n = max(1, int(math.ceil(ln / BS_LAT)))
+            for k in range(n + 1):
+                t = k / n
+                X.append(a[0] + t * dx)
+                Y.append(a[1] + t * dy)
+                ux.append(dx / ln)
+                uy.append(dy / ln)
+                nets.append(net)
+                ds.append(ln / n)
+                sid.append(si)
+    return (np.array(X), np.array(Y), np.array(ux), np.array(uy),
+            np.array(nets, dtype=object), np.array(ds), np.array(sid, dtype=np.int64))
+
+
+def _bs_runs(router, net, path):
+    """The routes a cell path would add to a router: same-layer polylines in
+    board mm, one entry per run between the layer changes."""
+    runs, run, rl = [], [], None
+    for li, cy, cx in path:
+        if rl is None or li != rl:
+            if len(run) >= 2:
+                runs.append((LAYERS[rl], run))
+            run, rl = [], li
+        run.append((c2mm(cx), c2mm(cy)))
+    if len(run) >= 2:
+        runs.append((LAYERS[rl], run))
+    return [(lay, pts, net) for lay, pts in runs]
+
+
+def _bs_near(A, B, r):
+    """Index pairs (i in A, j in B) closer than r mm, by cell hashing with
+    bucket size r: each A sample looks only at the nine cells around its own."""
+    if len(A) == 0 or len(B) == 0:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    K = 1 << 20
+    cb = np.floor(B / r).astype(np.int64)
+    kb = cb[:, 0] * K + cb[:, 1]
+    order = np.argsort(kb, kind="stable")
+    sk = kb[order]
+    ca = np.floor(A / r).astype(np.int64)
+    ka = ca[:, 0] * K + ca[:, 1]
+    out_i, out_j = [], []
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            nk = ka + dx * K + dy
+            lo = np.searchsorted(sk, nk, "left")
+            hi = np.searchsorted(sk, nk, "right")
+            c = hi - lo
+            tot = int(c.sum())
+            if tot == 0:
+                continue
+            ii = np.repeat(np.arange(len(A)), c)
+            base = np.repeat(lo - (np.cumsum(c) - c), c)
+            jj = order[base + np.arange(tot)]
+            d = np.hypot(A[ii, 0] - B[jj, 0], A[ii, 1] - B[jj, 1])
+            m = d < r
+            out_i.append(ii[m])
+            out_j.append(jj[m])
+    if not out_i:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    return np.concatenate(out_i), np.concatenate(out_j)
+
+
+def broadside_pairs(routes):
+    """Broadside crosstalk of si_audit check 6 over `routes` (entries
+    (kicad_layer_id, [(x_mm, y_mm), ...], net_name), board mm): the overlap
+    length per net pair on the adjacent layer pairs In2/In3, In5/In6, In8/In9,
+    where samples of the two layers sit closer than BS_LAT mm laterally, run
+    within BS_SIN of parallel, and belong to different nets. The length of the
+    lower layer sample is summed per matched sample pair (the audit metric). Returns {(net_a, net_b): length_mm} with net_a < net_b."""
+    sup = gen_pcb.SUPPLY_NETS
+    out = {}
+    for la, lb in ((1, 2), (3, 4), (5, 6)):
+        A = _bs_sample([r for r in routes if LAYERS.index(r[0]) == la], sup)
+        B = _bs_sample([r for r in routes if LAYERS.index(r[0]) == lb], sup)
+        if len(A[0]) == 0 or len(B[0]) == 0:
+            continue
+        ii, jj = _bs_near(np.c_[A[0], A[1]], np.c_[B[0], B[1]], BS_LAT)
+        if len(ii) == 0:
+            continue
+        m = (np.abs(A[2][ii] * B[3][jj] - A[3][ii] * B[2][jj]) < BS_SIN) & (A[4][ii] != B[4][jj])
+        ii, jj = ii[m], jj[m]
+        if len(ii) == 0:
+            continue
+        # summed per matched sample pair, as si_audit check 6 does
+        names = np.unique(np.concatenate([A[4], B[4]]))
+        ia = np.searchsorted(names, A[4][ii])
+        ib = np.searchsorted(names, B[4][jj])
+        pk = np.minimum(ia, ib) * len(names) + np.maximum(ia, ib)
+        ukp, inv = np.unique(pk, return_inverse=True)
+        length = np.bincount(inv, weights=A[5][ii])
+        for u, L in zip(ukp, length):
+            a_, b_ = str(names[u // len(names)]), str(names[u % len(names)])
+            out[(a_, b_)] = out.get((a_, b_), 0.0) + float(L)
+    return out
+
+
+class BroadsideGuard:
+    """Fast broadside crosstalk index over a list of routes (entries
+    (kicad_layer_id, [(x_mm, y_mm), ...], net_name), absolute board mm), the
+    si_audit check 6 metric of the adjacent layer pairs In2/In3, In5/In6,
+    In8/In9. For every layer index of BS_PAIR the segments of that layer are
+    bucketed in 1 mm cells keyed by (int(x // 1.0), int(y // 1.0)); overlap()
+    samples a candidate polyline every BS_LAT mm and sums the length whose
+    samples sit closer than BS_LAT to a segment of another net on the partner
+    layer with |sin angle| below BS_SIN. Supply nets are ignored. add() and
+    remove() keep the buckets current while a pass rewrites runs."""
+
+    def __init__(self, routes):
+        self.segs = {li: {} for li in BS_PAIR}   # layer index -> cell -> [(a, b, ux, uy, net)]
+        sup = gen_pcb.SUPPLY_NETS
+        for lay, pts, net in routes:
+            if net in sup or len(pts) < 2:
+                continue
+            li = LAYERS.index(lay) if lay in LAYERS else None
+            if li not in BS_PAIR:
+                continue
+            for a, b in zip(pts, pts[1:]):
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                ln = math.hypot(dx, dy)
+                if ln <= 0.0:
+                    continue
+                self._put(li, a, b, dx / ln, dy / ln, net)
+
+    def _put(self, li, a, b, ux, uy, net):
+        """One segment into every 1 mm cell its bbox touches."""
+        bk = self.segs[li]
+        h = BS_LAT
+        x0, x1 = min(a[0], b[0]), max(a[0], b[0])
+        y0, y1 = min(a[1], b[1]), max(a[1], b[1])
+        for gy in range(int((y0 - h) // 1.0), int((y1 + h) // 1.0) + 1):
+            for gx in range(int((x0 - h) // 1.0), int((x1 + h) // 1.0) + 1):
+                bk.setdefault((gx, gy), []).append((a, b, ux, uy, net))
+
+    def _drop(self, li, a, b, net):
+        """One segment out of every cell it was put into."""
+        bk = self.segs[li]
+        h = BS_LAT
+        x0, x1 = min(a[0], b[0]), max(a[0], b[0])
+        y0, y1 = min(a[1], b[1]), max(a[1], b[1])
+        for gy in range(int((y0 - h) // 1.0), int((y1 + h) // 1.0) + 1):
+            for gx in range(int((x0 - h) // 1.0), int((x1 + h) // 1.0) + 1):
+                lst = bk.get((gx, gy))
+                if not lst:
+                    continue
+                for k, it in enumerate(lst):
+                    if it[0] == a and it[1] == b and it[4] == net:
+                        lst[k] = lst[-1]
+                        lst.pop()
+                        break
+
+    def overlap(self, li, pts, net):
+        """Length in mm of the polyline pts on layer index li whose samples
+        every BS_LAT mm sit closer than BS_LAT to a segment of another net on
+        the partner layer BS_PAIR[li] with |sin angle| below BS_SIN. 0.0 when
+        li is not in BS_PAIR."""
+        if li not in BS_PAIR:
+            return 0.0
+        bk = self.segs[BS_PAIR[li]]
+        if not bk:
+            return 0.0
+        total = 0.0
+        for a, b in zip(pts, pts[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            ln = math.hypot(dx, dy)
+            if ln <= 0.0:
+                continue
+            ux, uy = dx / ln, dy / ln
+            n = max(1, int(math.ceil(ln / BS_LAT)))
+            for k in range(n + 1):
+                t = k / n
+                x = a[0] + t * dx
+                y = a[1] + t * dy
+                gx, gy = int(x // 1.0), int(y // 1.0)
+                hit = False
+                for dyy in (-1, 0, 1):
+                    for dxx in (-1, 0, 1):
+                        for (c, d, vx, vy, n2) in bk.get((gx + dxx, gy + dyy), ()):
+                            if n2 == net:
+                                continue
+                            if abs(ux * vy - uy * vx) >= BS_SIN:
+                                continue
+                            if _pt_seg_dist((x, y), c, d) < BS_LAT:
+                                hit = True
+                                break
+                        if hit:
+                            break
+                    if hit:
+                        break
+                if hit:
+                    total += ln / n
+        return total
+
+    def add(self, li, pts, net):
+        """Add the polyline pts of net on layer index li to the buckets."""
+        if li not in BS_PAIR:
+            return
+        for a, b in zip(pts, pts[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            ln = math.hypot(dx, dy)
+            if ln <= 0.0:
+                continue
+            self._put(li, a, b, dx / ln, dy / ln, net)
+
+    def remove(self, li, pts, net):
+        """Remove the polyline pts of net on layer index li from the buckets."""
+        if li not in BS_PAIR:
+            return
+        for a, b in zip(pts, pts[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            ln = math.hypot(dx, dy)
+            if ln <= 0.0:
+                continue
+            self._drop(li, a, b, net)
+
+
+def broadside_repair(router, rebuild, segs, open_idx, budget=BS_BUDGET_S):
+    """si_audit check 6: tracks of different nets on the adjacent layer pairs
+    In2/In3, In5/In6, In8/In9 that run parallel on top of each other couple
+    crosstalk; the audit fails a net pair over BS_MAX mm of overlap. For every
+    such pair the hop with the largest overlap is routed again on a rebuilt
+    router without it, with the partner layer of the pair kept clear of the
+    other net near the hop, so the new path detours off the broadside stack.
+    Hops go in batches of spatially separate hops (the return_path_reroute
+    scheme); a new path is kept only when it stays clear of the other nets
+    (at most BS_KEEP mm overlap each), adds no uncovered GND-GND layer change,
+    and commits, else the old path goes back. A batch whose old path no longer
+    fits is dropped whole. Returns the router to use from here on."""
+    t0 = time.time()
+    fixed = _fixed_ends(router.board)
+    rad = VIA_D / 2 + 0.06
+    sup = gen_pcb.SUPPLY_NETS
+    # (1) the movable hops as same-layer polylines in board mm
+    hop_poly = {}
+    for (bn, bp, bi) in router.commit_log:
+        if bi is None or bi in open_idx or bn in sup:
+            continue
+        runs, run, rl = [], [], None
+        for li, cy, cx in bp:
+            if rl is None or li != rl:
+                if len(run) >= 2:
+                    runs.append((rl, run))
+                run, rl = [], li
+            run.append((c2mm(cx), c2mm(cy)))
+        if len(run) >= 2:
+            runs.append((rl, run))
+        hop_poly[bi] = runs
+    # (2) net pairs over the audit limit
+    pairs = {k: v for k, v in broadside_pairs(router.routes).items() if v > BS_MAX}
+    if not pairs:
+        print("broadside: 0 net pairs over 3 mm, 0 hops to move", flush=True)
+        print("broadside: 0 of 0 hops moved, %.0fs" % (time.time() - t0), flush=True)
+        return router
+    # per pair the hop of either net with the largest overlap against the other
+    net_of = {bi: bn for (bn, bp, bi) in router.commit_log if bi is not None}
+    pair_hop = {}
+    for (na, nb) in pairs:
+        best_k, best_v = None, 0.0
+        for k, runs in hop_poly.items():
+            net = net_of.get(k)
+            if net not in (na, nb):
+                continue
+            other = nb if net == na else na
+            # this hop's runs on their own layers, against the routes of the
+            # other net: the broadside overlap the reroute must break
+            probe = [(LAYERS[rl], pts, net) for rl, pts in runs]
+            v = broadside_pairs(probe + [r for r in router.routes if r[2] == other]).get((na, nb), 0.0)
+            if v > best_v:
+                best_k, best_v = k, v
+        if best_k is not None:
+            pair_hop[best_k] = (na, nb)
+    hops = sorted(pair_hop)
+    print("broadside: %d net pairs over 3 mm, %d hops to move" % (len(pairs), len(hops)), flush=True)
+    if not hops:
+        print("broadside: 0 of 0 hops moved, %.0fs" % (time.time() - t0), flush=True)
+        return router
+    path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+
+    def bbox(k):
+        s = segs[k]
+        return (min(s[1][0], s[2][0]), min(s[1][1], s[2][1]), max(s[1][0], s[2][0]), max(s[1][1], s[2][1]))
+    todo = sorted(hops, key=lambda k: bbox(k))
+    n_ok = 0
+    zero_run = 0
+    bs_why = {}
+    while todo and time.time() - t0 < budget:
+        batch, boxes, rest = [], [], []
+        for k in todo:
+            b_ = bbox(k)
+            if len(batch) < BS_BATCH and all(b_[0] > o[2] + RP_SEP or o[0] > b_[2] + RP_SEP or
+                                             b_[1] > o[3] + RP_SEP or o[1] > b_[3] + RP_SEP for o in boxes):
+                batch.append(k)
+                boxes.append(b_)
+            else:
+                rest.append(k)
+        todo = rest
+        rt = rebuild(router, set(batch))
+        gv = _gnd_vias(rt)
+        got, broken = 0, False
+        for k in batch:
+            s = segs[k]
+            # keep the partner layer of the pair clear of the other net near
+            # the hop, so the new path cannot land back on the broadside stack
+            allow = [np.ones((NY, NX), dtype=bool) for _ in LAYERS]
+            x0 = max(0, mm2c(bbox(k)[0]) - int(8.0 / GRID))
+            x1 = min(NX - 1, mm2c(bbox(k)[2]) + int(8.0 / GRID))
+            y0 = max(0, mm2c(bbox(k)[1]) - int(6.0 / GRID))
+            y1 = min(NY - 1, mm2c(bbox(k)[3]) + int(6.0 / GRID))
+            na_, nb_ = pair_hop[k]
+            other_net = nb_ if s[0] == na_ else na_
+            for li in BS_PAIR:
+                lay = LAYERS[BS_PAIR[li]]
+                for (l2, pts, n2) in rt.routes:
+                    if l2 != lay or n2 != other_net:
+                        continue
+                    for a, b in zip(pts, pts[1:]):
+                        ax, ay = mm2c(a[0]), mm2c(a[1])
+                        bx, by = mm2c(b[0]), mm2c(b[1])
+                        n = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / GRID)))
+                        ts = np.arange(n + 1) / n
+                        cx = np.clip(np.round(ax + (bx - ax) * ts).astype(int), 0, NX - 1)
+                        cy = np.clip(np.round(ay + (by - ay) * ts).astype(int), 0, NY - 1)
+                        sel = (cx >= x0) & (cx <= x1) & (cy >= y0) & (cy <= y1)
+                        if sel.any():
+                            # the other net's track widened by 2 cells (0.1 mm)
+                            for dy in range(-2, 3):
+                                for dx in range(-2, 3):
+                                    allow[li][np.clip(cy[sel] + dy, 0, NY - 1),
+                                              np.clip(cx[sel] + dx, 0, NX - 1)] = False
+            p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                                 layers=ALL_SIG, relax=True, pad_x=14.0, pad_y=10.0,
+                                 max_expand=2000000, start_layer=s[3], end_layer=s[4],
+                                 radius_a=s[5], radius_b=s[6], allow=allow)
+            ok = p is not None and path_near_ok(rt, s[0], p)
+            if not ok:
+                bs_why["no path" if p is None else "near"] = bs_why.get("no path" if p is None else "near", 0) + 1
+                print("broadside %s hop %d (vs %s): %s" % (s[0], k, other_net, "no path" if p is None else "near"),
+                      flush=True)
+            if ok:
+                # the new path may keep at most BS_KEEP mm of broadside overlap
+                # with any one net
+                new_routes = _bs_runs(rt, s[0], p)
+                for (l2, pts, n2) in rt.routes:
+                    if n2 == s[0]:
+                        continue
+                    v = broadside_pairs(new_routes + [(l2, pts, n2)])
+                    if any(L > BS_KEEP for L in v.values()):
+                        ok = False
+                        bs_why["overlap"] = bs_why.get("overlap", 0) + 1
+                        break
+            if ok:
+                # no new uncovered GND-GND layer change (si_audit check 2)
+                for x, y, ls in _path_points(p):
+                    ls2 = ls | _layers_at(rt, fixed, s[0], x, y, rad)
+                    if ls2 & GG_A and ls2 & GG_B and not (
+                            len(gv) and float(np.hypot(gv[:, 0] - x, gv[:, 1] - y).min()) <= 1.0):
+                        ok = False
+                        break
+            if ok and rt.commit_checked(s[0], p, k)[0]:
+                got += 1
+                continue
+            if not rt.commit_checked(s[0], path_of[k], k)[0]:
+                broken = True
+                break
+        if broken:
+            print("broadside: batch of %d dropped (old path blocked)" % len(batch), flush=True)
+            continue
+        router = rt
+        path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+        n_ok += got
+        zero_run = zero_run + 1 if got == 0 else 0
+        print("broadside: batch %d hops, %d moved, %.0fs" % (len(batch), got, time.time() - t0), flush=True)
+        if zero_run >= 2:
+            break
+    print("broadside: %d of %d hops moved, %.0fs, kept: %s" % (n_ok, len(hops), time.time() - t0, bs_why),
+          flush=True)
+    return router
+
+
 def straighten_routes(router, nets=None):
     """Replace every routed run by a shorter line-of-sight polyline.
 
@@ -1688,6 +2445,10 @@ def straighten_routes(router, nets=None):
     len_before = sum(math.hypot(b[0] - a[0], b[1] - a[1])
                      for _l, p, _n in runs for a, b in zip(p, p[1:]))
     n_mod = 0
+    # broadside guard over the current routes: a straightened segment may not
+    # stack a different net on the adjacent layer pair by more than
+    # STRAIGHT_BS_TOL mm over the staircase corners it replaces
+    guard = BroadsideGuard(runs)
     # segment directions per (layer, net, end point), kept current as runs change
     ends = {}
 
@@ -1724,7 +2485,8 @@ def straighten_routes(router, nets=None):
             # same net segments: other runs plus this run's chosen segments
             # except the one ending where the new segment starts
             same = others + list(zip(out, out[1:]))[:-1]
-            j = _straight_jump(pts, i, blocked, code, li, router.copper, dirs, same)
+            j = _straight_jump(pts, i, blocked, code, li, router.copper, dirs, same,
+                               guard=guard)
             # the chosen segment joins the direction set at once, so the next
             # segment of this run is checked against it as well
             add_dirs(layer, net, [pts[i], pts[j]], 1)
@@ -1734,12 +2496,85 @@ def straighten_routes(router, nets=None):
         if len(out) < n:
             router.routes[k] = (layer, out, net)
             router.copper.add_run(li, out, code, TW)
+            guard.remove(li, pts, net)
+            guard.add(li, out, net)
             n_mod += 1
     segs_after = sum(len(p) - 1 for _l, p, _n in router.routes)
     len_after = sum(math.hypot(b[0] - a[0], b[1] - a[1])
                     for _l, p, _n in router.routes for a, b in zip(p, p[1:]))
     return {'runs': n_mod, 'segs_before': segs_before, 'segs_after': segs_after,
             'mm_saved': len_before - len_after}
+
+
+def _sliver_probe(path, layer=None, net=None):
+    """Layers with a KiCad copper_sliver on the board file (sliver_probe.py in
+    its own process: pcbnew does not survive reloading boards in one)."""
+    import subprocess
+    cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sliver_probe.py"), path]
+    if layer is not None:
+        cmd += [layer, net]
+    out = subprocess.run(cmd, capture_output=True, text=True).stdout
+    line = next((l for l in out.splitlines() if l.startswith("SLIVERS")), "SLIVERS ")
+    return [x for x in line[8:].strip().split(",") if x]
+
+
+def sliver_guard(board, router, orig_routes, rounds=3):
+    """KiCad copper_sliver check of the emitted board before tuning. The
+    straightened clock runs are the usual source: for every flagged layer each
+    straightened net is dropped in turn, and a net whose removal clears the
+    sliver gets its grid (unstraightened) runs back on that layer."""
+    import tempfile
+    b = board.b
+    tmp = os.path.join(tempfile.gettempdir(), "rdimm_sliver_guard.kicad_pcb")
+    changed = [k for k in range(len(router.routes)) if router.routes[k] is not orig_routes[k]]
+    for rnd in range(rounds):
+        P.SaveBoard(tmp, b)
+        lays = _sliver_probe(tmp)
+        print("sliver guard round %d: %s" % (rnd, ",".join(lays) or "none"), flush=True)
+        if not lays:
+            return True
+        fixed = False
+        for lname in sorted(set(lays)):
+            lid = b.GetLayerID(lname)
+            nets = sorted({router.routes[k][2] for k in changed if router.routes[k][0] == lid})
+            n0 = lays.count(lname)
+            for net in nets:
+                if _sliver_probe(tmp, lname, net).count(lname) >= n0:
+                    continue
+                # revert the straightened runs of this net on this layer:
+                # delete their emitted segments first, then write the grid runs
+                code = router.netcode(net)
+                ks = [k for k in changed if router.routes[k][0] == lid and router.routes[k][2] == net]
+                ends = set()
+                for k in ks:
+                    pts = router.routes[k][1]
+                    for a, c in zip(pts, pts[1:]):
+                        ends.add(((int(round(a[0] * 1e6)), int(round(a[1] * 1e6))),
+                                  (int(round(c[0] * 1e6)), int(round(c[1] * 1e6)))))
+                for t in [t for t in b.GetTracks() if t.GetClass() == "PCB_TRACK"
+                          and t.GetLayer() == lid and t.GetNetCode() == code]:
+                    s_, e_ = t.GetStart(), t.GetEnd()
+                    key = ((s_.x, s_.y), (e_.x, e_.y))
+                    if key in ends or (key[1], key[0]) in ends:
+                        b.Delete(t)
+                for k in ks:
+                    for a, c in zip(orig_routes[k][1], orig_routes[k][1][1:]):
+                        t = P.PCB_TRACK(b)
+                        t.SetStart(P.VECTOR2I(int(round(a[0] * 1e6)), int(round(a[1] * 1e6))))
+                        t.SetEnd(P.VECTOR2I(int(round(c[0] * 1e6)), int(round(c[1] * 1e6))))
+                        t.SetLayer(lid)
+                        t.SetWidth(int(round(TW * 1e6)))
+                        t.SetNetCode(code)
+                        b.Add(t)
+                    router.routes[k] = orig_routes[k]
+                print("sliver guard: %s on %s reverted to grid runs" % (net, lname), flush=True)
+                changed = [k for k in changed if router.routes[k] is not orig_routes[k]]
+                fixed = True
+                break
+        if not fixed:
+            print("sliver guard: no straightened net explains the sliver", flush=True)
+            return False
+    return not _sliver_probe(tmp)
 
 
 def corner_fence(board, router):
@@ -2961,12 +3796,16 @@ def main():
         return rt
 
     router = pair_leg_reroute(router, rebuild, segs, partner, open_idx)
+    router = return_path_reroute(router, rebuild, segs, open_idx)
+    router = plane_repair(router, rebuild, segs, open_idx, hw_path)
+    router = broadside_repair(router, rebuild, segs, open_idx)
 
     # SPD bus: U15 is a node of the SPD chain plan (J1, U15, U1), so its
     # links route with the rest of the tree families.
     t_s = time.time()
     # clock pairs only: the tree nets (CA, DQ) carry many same net branches
     # whose straightened overlaps leave copper slivers
+    orig_routes = list(router.routes)
     st_ = straighten_routes(router, CLOCK_NETS)
     print('straighten: %d runs, %d -> %d segments, %.0f mm saved, %.0fs'
           % (st_['runs'], st_['segs_before'], st_['segs_after'], st_['mm_saved'],
@@ -2977,6 +3816,7 @@ def main():
     print("prune: %d dangling tracks, %d vias removed" % prune_dangling(board.b), flush=True)
     prune_stubs(board.b)
     prune_dangling(board.b)
+    sliver_guard(board, router, orig_routes)
     if "--tune" in sys.argv:
         import tune
         flat = {}

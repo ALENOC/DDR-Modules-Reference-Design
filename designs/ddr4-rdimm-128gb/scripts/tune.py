@@ -98,6 +98,14 @@ class Tuner:
         self._graphs = {}
         self.added = {}                 # net -> mm added
         self.fail = []
+        # broadside guard over every track on a signal layer, so a bump may not
+        # stack a different net on the adjacent layer pair by more than 0.3 mm
+        routes = [(t.GetLayer(),
+                   [(t.GetStart().x / 1e6, t.GetStart().y / 1e6),
+                    (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6)],
+                   t.GetNetname())
+                  for t in b.GetTracks() if t.GetLayer() in R.LAYERS]
+        self.bs = R.BroadsideGuard(routes)
 
     def graph(self, net):
         g = self._graphs.get(net)
@@ -165,6 +173,9 @@ class Tuner:
         nmax = int(span // BUMP_PITCH) + 1 if span >= 0 else 0
         if nmax < 1:
             return 0.0
+        # broadside overlap of the original edge against the other nets on the
+        # partner layer; a bump may not grow it by more than 0.3 mm
+        orig_ov = self.bs.overlap(li, [A, B], net)
         best = None
         for side in (1, -1):
             # greedy: bumps from the start, each as tall as the space allows
@@ -182,6 +193,8 @@ class Tuner:
                     mid = poly[1:-1]
                     m, _it = self.cu.verify(li, mid, code, width)
                     if m >= -R.CHECK_EPS and self._edge_ok(mid):
+                        if self.bs.overlap(li, poly, net) - orig_ov > 0.3:
+                            continue
                         pts_all.append((LEAD + k * BUMP_PITCH, hh))
                         done += 2 * hh
                         placed = True
@@ -218,6 +231,8 @@ class Tuner:
             nt.SetNetCode(code)
             self.b.Add(nt)
         self.cu.add_run(li, pts, code, width)
+        self.bs.remove(li, [A, B], net)
+        self.bs.add(li, pts, net)
         self._graphs.pop(net, None)
         self.added[net] = self.added.get(net, 0.0) + done
         return done
