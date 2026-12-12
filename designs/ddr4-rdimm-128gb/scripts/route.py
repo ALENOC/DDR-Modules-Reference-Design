@@ -16,7 +16,8 @@ a general autorouter:
   * the byte lane data nets are point to point trees between the four
     fan-out vias of one lane column (both package ranks share the bus);
   * the SPD bus and VDDSPD are small trees between U1 and the EEPROM U15;
-  * the U15 ground pad lands on the GND planes through a via on the pad;
+  * the U15 ground pad lands on the GND planes through a stub to the nearest
+    GND via;
   * clearance is checked against real copper geometry (pads, tracks, vias,
     board edge) so the result passes KiCad DRC with the project rules.
 
@@ -37,6 +38,7 @@ import pcbnew as P
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import design as D  # noqa: E402
+import negotiate  # noqa: E402
 import gen_pcb  # noqa: E402
 import project  # noqa: E402
 
@@ -50,6 +52,11 @@ LAYERS = [P.F_Cu, P.In2_Cu, P.In3_Cu, P.In5_Cu, P.In6_Cu, P.In8_Cu, P.In9_Cu,
 INNER = [1, 2, 3, 4, 5, 6]       # the chains live on the inner signal layers
 CLR = 0.10                       # copper clearance (net classes)
 TW = 0.10                        # routed track width
+# exact via-to-via spacing rules (centre distance): 0.425 = 0.075 hole radius
+# + 0.20 hole clearance + 0.15 pad radius for vias of different nets;
+# 0.40 = 0.25 hole to hole + 0.15 hole diameter for vias of the same net.
+VIA_SPACE_OTHER = 0.425
+VIA_SPACE_SAME = 0.40
 # keep-out around foreign copper for a track centre. The 0.05 mm grid is fine
 # enough that the fan-out vias (0.4 mm, 0.8 mm staggered pitch) leave a
 # 0.05 mm threading gap at the lane midpoints, which is exactly the copper
@@ -63,7 +70,43 @@ INFL = CLR + TW / 2              # 0.15 mm
 # commit goes through the exact copper check and is rejected instead.
 STAMP = 0.04
 VIA_COST = 12.0
+NEG_OUTER = 0.4          # extra cost per cell on the outer coppers in the negotiated pass
+NEG_TIME_CAP = 2400.0    # seconds, negotiation loop
+NEG_MAX_IT = 160
+NEG_WIDE_AFTER = 8       # consecutive conflicting iterations before a hop is re-routed in the wide box
+SWAP_MAX_TEAR = 6        # maximum number of committed hops torn up for one open hop
+SWAP_HALO = 4            # cells of 0.05 mm, conflict distance of the swap repair
+# layer sets tried by the swap repair, one corridor per set: None = all eight
+# signal layers, the pairs are In2/In3, In5/In6, In8/In9
+SWAP_LAYER_SETS = [None, (1, 2), (3, 4), (5, 6), (1, 2, 3, 4, 5, 6)]
+# maximum number of torn hops in the final mini negotiation of the swap repair
+SWAP_NEG_MAX_TEAR = 20
+NEG_NEIGH_MM = 0.6       # mm, dilation radius of the overused cells for the neighbour rip-up
+NEG_NEIGH_FAC = 3        # neighbour candidates per conflicting hop
+VOID_MASKS = None        # per layer reference plane voids, set in main
+DETOUR_REL, DETOUR_ABS = 1.3, 3.0     # soft detour: beyond max(1.3 x, + 3 mm) of the static shortest path
+DETOUR_COST = 0.4        # extra cost per cell outside that ellipse
+PREF_COST = 0.5          # DQ lane pair: extra cost per cell off the preferred layers
+# SI and EMI rules (task 3e): costs in cell-step units (one cell = 0.05 mm)
+W_VOID = 2.0             # per cell of a track over a void of its reference plane
+W_BROAD = 1.0            # per cell with another net's track within 0.1 mm on the adjacent layer of its pair
+W_CP = 0.5               # per cell with another net's track within 0.3 mm centre spacing, same layer
+PAIR_PEN = 0.9           # per cell outside the corridor of the P hop (clock N hops)
+PAIR_REACH = 0.55        # mm, clock pair corridor half width (centre distance to P)
+PAIR_JOIN = 1.2          # mm, disc around each N endpoint that stays open inside the
+                         # hard pair corridor (the N via sits about 0.8 mm from the P via)
+PAIR_FIX_TOL = 0.25      # mm, P/N length difference per hop that triggers the pair leg repair
+PAIR_LEG_BUDGET_S = 900   # seconds, time budget of the pair leg repair
+PAIR_LEG_GAIN = 0.3        # mm, smallest P/N difference drop a rerouted leg must bring
+VIA_GND_VDD = 6.0        # extra cost of a via between a GND and a VDD referenced layer
+VIA_TO_VPP = 4.0         # extra cost of a via to or from In9/B (allowed in courtyards only)
+BAND9 = 0.35             # mm, In9/B keep-out each side of a VPP/VTT boundary of In10
+ESC_PASSIVE = 1.2        # mm, escape disc around a B.Cu passive pad (In9/B via allowed)
+ESC_J1 = 3.5             # mm, escape band above the J1 B.Cu fingers
+CAP_REL, CAP_ABS = 1.3, 3.0     # detour cap: max(1.3 x straight, straight + 3 mm)
+REF_OF = [1, 1, 4, 4, 7, 7, 10, 10]   # reference plane (In index) of each LAYERS entry
 EDGE_CLR = 0.25
+EDGE_OUT = 0.58          # outer signal track centre to card edge: 0.5 mm + half track + slack
 # contact band: the pour/via keep-out over the gold fingers. No via may be
 # placed inside it (KiCad rule area), so a track leaves a finger pad upwards
 # and reaches a via only below this line.
@@ -72,6 +115,12 @@ VIA_BAND_Y = BAND_TOP - 0.30               # via centres stay below this
 RELEASE_PAD = 1.6                          # endpoint release radius for pad
                                            # endpoints (covers the finger pad
                                            # keep-out box half diagonal)
+RELEASE_HALO = 4                           # cells of 0.05 mm, 0.2 mm >= 0.075
+                                           # hole radius + 0.20 hole clearance
+                                           # + 0.05 half track - 0.15 via copper
+                                           # radius: the release disc may not
+                                           # open the clearance ring of foreign
+                                           # copper
 REQ_SLACK = 0.0                            # margin on the emit-time check; 0
 # keeps the exact check at true clearance, so a track landing exactly on the
 # 0.10 mm boundary is accepted (KiCad flags gap < clearance, not <=) instead of
@@ -120,6 +169,39 @@ def disk(r_cells):
         for dx in range(-R, R + 1):
             if dx * dx + dy * dy <= r_cells * r_cells + 1e-9:
                 out.append((dy, dx))
+    return out
+
+
+def release_mask(noc, code, ey, ex, rr, halo):
+    """Cells of the release disc around endpoint (ey, ex) of radius rr (cells)
+    that may be opened: inside the disc and farther than halo cells from any
+    copper of another net (noc != 0 and noc != code). Cells outside the window
+    are ignored. Returns a bool array of the shape of noc; all work stays in
+    the disc box (grown by halo for the foreign copper test)."""
+    H, W = noc.shape
+    out = np.zeros((H, W), bool)
+    dy0, dy1 = max(0, ey - rr), min(H - 1, ey + rr)
+    dx0, dx1 = max(0, ex - rr), min(W - 1, ex + rr)
+    if dy1 < dy0 or dx1 < dx0:
+        return out
+    yy, xx = np.mgrid[dy0:dy1 + 1, dx0:dx1 + 1]
+    disc = ((yy - ey) ** 2 + (xx - ex) ** 2) <= rr * rr
+    # foreign copper within halo of the disc box
+    gy0, gy1 = max(0, dy0 - halo), min(H - 1, dy1 + halo)
+    gx0, gx1 = max(0, dx0 - halo), min(W - 1, dx1 + halo)
+    sub = noc[gy0:gy1 + 1, gx0:gx1 + 1]
+    ys, xs = np.nonzero((sub != 0) & (sub != code))
+    if len(ys):
+        bh, bw = dy1 - dy0 + 1, dx1 - dx0 + 1
+        ys = ys + gy0 - dy0
+        xs = xs + gx0 - dx0
+        blocked = np.zeros((bh, bw), bool)
+        for dy, dx in disk(halo):
+            y2, x2 = ys + dy, xs + dx
+            ok = (y2 >= 0) & (y2 < bh) & (x2 >= 0) & (x2 < bw)
+            blocked[y2[ok], x2[ok]] = True
+        disc &= ~blocked
+    out[dy0:dy1 + 1, dx0:dx1 + 1] = disc
     return out
 
 
@@ -179,13 +261,20 @@ class Board:
                 nreg = self.net_of[li][y0:y0 + m.shape[0], x0:x0 + m.shape[1]]
                 nreg[:] = np.where(m, netcode, nreg)
 
-    def _add(self, li, pts_mm, width, netcode):
+    def _add(self, li, pts_mm, width, netcode, hole_r=None):
         # Exact sub-cell keep-out: every cell is tested against the true item
         # geometry, not a disc snapped to the grid. Off-grid copper (fan-out
         # vias at arbitrary mm positions) would otherwise get a mask centre up
         # to half a cell diagonal (0.035 mm) away from the real item, which is
         # enough to leak the emit-time clearance check by a few microns.
         r = INFL + width / 2 + STAMP
+        if hole_r is not None:
+            # Existing via barrel: the binding rule for a 0.1 mm track is the hole
+            # clearance (drill radius + 0.20 + half track), exactly 0.325 mm for a
+            # 0.15 mm drill. The generic stamp would put the keep-out at 0.34 mm
+            # and close the lane that runs midway between two rows of fan-out vias
+            # (0.325 mm from each); a cell exactly at the rule distance is legal.
+            r = max(INFL + width / 2, hole_r + 0.20 + TW / 2 - 1e-6)
         # A new via is a disc of radius VIA_D/2, not a track centre: its keep-out
         # against this item is wider (via radius + clearance + item half width).
         # occ/blocked stay track sized for track routing; via_keep carries the
@@ -193,6 +282,8 @@ class Board:
         rv = VIA_D / 2 + CLR + width / 2 + STAMP
         for a, c in zip(pts_mm, pts_mm[1:]):
             for rad, via in ((r, False), (rv, True)):
+                if hole_r is not None and via:
+                    continue
                 R = int(math.ceil(rad / GRID))
                 x0, x1, y0, y1 = (min(mm2c(a[0]), mm2c(c[0])) - R,
                                   max(mm2c(a[0]), mm2c(c[0])) + R,
@@ -211,6 +302,16 @@ class Board:
                     d2 = (xs - (a[0] + t * dx)) ** 2 + (ys - (a[1] + t * dy)) ** 2
                 self._apply(li, x0, y0, d2 <= rad * rad + 1e-12,
                             netcode, via)
+
+    def _add_viakeep(self, li, pts_mm, width):
+        rv = VIA_D / 2 + CLR + width / 2 + STAMP
+        a = pts_mm[0]
+        R = int(math.ceil(rv / GRID))
+        xs, ys, x0, y0 = self._window(mm2c(a[0]) - R, mm2c(a[0]) + R, mm2c(a[1]) - R, mm2c(a[1]) + R)
+        if xs is None:
+            return
+        d2 = (xs - a[0]) ** 2 + (ys - a[1]) ** 2
+        self._apply(li, x0, y0, d2 <= rv * rv + 1e-12, None, True)
 
     def _add_rect(self, li, cx, cy, hx, hy, netcode):
         """Keep-out of a rectangular pad: exact distance from each cell centre
@@ -240,8 +341,11 @@ class Board:
                 p = t.GetStart()
                 pt_mm = [(p.x / 1e6, p.y / 1e6)] * 2
                 w = t.GetWidth(P.F_Cu) / 1e6
+                hr = t.GetDrillValue() / 1e6 / 2
                 for li in range(len(LAYERS)):
-                    self._add(li, pt_mm, w, t.GetNetCode())
+                    self._add(li, pt_mm, w, t.GetNetCode(), hole_r=hr)
+                    # the wider new-via keep-out keeps the generic radius
+                    self._add_viakeep(li, pt_mm, w)
             elif t.GetLayer() in LAYERS:
                 self._add(LAYERS.index(t.GetLayer()),
                           [(t.GetStart().x / 1e6, t.GetStart().y / 1e6),
@@ -255,13 +359,14 @@ class Board:
                 li = next((i for i in range(len(LAYERS)) if pad.IsOnLayer(LAYERS[i])), None)
                 if li is None:
                     continue
-                p = pad.GetPosition()
-                s = pad.GetSize()
-                # rectangular keep-out from the real pad extent; a round pad
-                # comes back with equal sizes and its square of the radius
-                # covers the circle everywhere (conservative at corners)
-                self._add_rect(li, p.x / 1e6, p.y / 1e6,
-                               s.x / 1e6 / 2, s.y / 1e6 / 2,
+                # rectangular keep-out from the real pad extent, rotation
+                # included (GetSize is the unrotated pad frame: a part turned
+                # by 90 degrees would get its box on the wrong axis); a round
+                # pad comes back square and the square of the radius covers
+                # the circle everywhere (conservative at corners)
+                bb = pad.GetBoundingBox()
+                self._add_rect(li, bb.GetCenter().x / 1e6, bb.GetCenter().y / 1e6,
+                               bb.GetWidth() / 1e6 / 2, bb.GetHeight() / 1e6 / 2,
                                pad.GetNetCode())
 
 
@@ -339,7 +444,7 @@ def card_outline():
     return [(OX + x, OY + y) for x, y in pts]
 
 
-def edge_free(board):
+def edge_free(board, clr=None):
     """Cells that are inside the card and at least EDGE_CLR away from the
     edge cuts. The outline is rebuilt analytically from the MO-309 geometry
     with every arc sampled (card_outline), then the inside mask is eroded by
@@ -359,11 +464,17 @@ def edge_free(board):
         t = (ys - y0) / (y1 - y0)
         xcross = x0 + t * (x1 - x0)
         inside ^= cond & (xs < xcross)
-    return erode(inside, disk(EDGE_CLR / GRID))
+    return erode(inside, disk((EDGE_CLR if clr is None else clr) / GRID))
 
 
 def _seg_seg_dist(a1, b1, a2, b2):
-    """Minimum distance between segments a1-b1 and a2-b2."""
+    """Minimum distance between segments a1-b1 and a2-b2 (zero when they cross)."""
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    o1, o2 = orient(a1, b1, a2), orient(a1, b1, b2)
+    o3, o4 = orient(a2, b2, a1), orient(a2, b2, b1)
+    if o1 * o2 < 0 and o3 * o4 < 0:
+        return 0.0
     return min(_pt_seg_dist(a1, a2, b2), _pt_seg_dist(b1, a2, b2),
                _pt_seg_dist(a2, a1, b1), _pt_seg_dist(b2, a1, b1))
 
@@ -464,13 +575,209 @@ class CopperIndex:
         for a, b in zip(pts, pts[1:]):
             self.add_seg(li, a, b, width / 2, code, 0)
 
-    def add_via(self, li, p, code):
+    def add_via(self, li, p, code, dia=None, drill=None):
         # The board hole-clearance rule (0.20 mm from the drill edge) is the
-        # binding one for foreign copper: drill radius + 0.20 exceeds the pad
-        # radius, so a via barrel is indexed at that radius and the clearance
-        # term is folded into it (see verify, kind 1).
+        # binding one for foreign copper with the router via: drill radius +
+        # 0.20 exceeds the pad radius, so a via barrel is indexed at that
+        # radius and the clearance term is folded into it (see verify, kind 1).
+        # A larger board via (the 0.4/0.2 passive vias) is indexed at the
+        # larger of its hole term and its copper radius + 0.10.
+        dia = VIA_D if dia is None else dia
+        drill = VIA_DRILL if drill is None else drill
+        r = max(drill / 2 + 0.20, dia / 2 + 0.10)
         for l2 in range(len(LAYERS)):
-            self.add_seg(l2, p, p, VIA_DRILL / 2 + 0.20, code, 1)
+            self.add_seg(l2, p, p, r, code, 1)
+
+
+def vtt_link_mask(b):
+    """Cells where a router via must not go: the VTT zone of In10 (the real
+    outline, after gen_pcb moved its edges) grown by 0.35 mm, minus the two
+    end strips, where the terminations need vias. Even-odd fill of the
+    rectilinear outline, then a dilation."""
+    inside = np.zeros((NY, NX), dtype=bool)
+    ys = (np.arange(NY) * GRID + OY)[:, None]
+    xs = (np.arange(NX) * GRID + OX)[None, :]
+    for z in b.Zones():
+        if z.GetNetname() != "VTT" or not z.IsOnLayer(P.In10_Cu):
+            continue
+        o = z.Outline()
+        for k in range(o.OutlineCount()):
+            ch = o.Outline(k)
+            pts = [(ch.CPoint(j).x / 1e6, ch.CPoint(j).y / 1e6)
+                   for j in range(ch.PointCount())]
+            par = np.zeros((NY, NX), dtype=bool)
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+                if y1 == y2:
+                    continue
+                cond = (y1 <= ys) != (y2 <= ys)
+                xint = x1 + (ys - y1) * (x2 - x1) / (y2 - y1)
+                par ^= cond & (xs < xint)
+            inside |= par
+    if not inside.any():
+        return inside
+    off = disk(0.35 / GRID)
+    grown = ~erode(~inside, off)
+    for name in ("left_strip", "right_strip"):
+        x0, y0, x1, y1 = gen_pcb.VTT_REGIONS[name]
+        r = ((xs >= OX + x0) & (xs <= OX + x1) & (ys >= OY + y0) & (ys <= OY + y1))
+        grown &= ~r
+    # the J1 escape strip of the island (card y 26.0 to the contact band at
+    # 28.4): a B.Cu finger under the island can leave B.Cu only through a via
+    # there. The strip lies below and beside the pin 77 VTT landing, off the
+    # landing to corridor current path, and the island stays continuous.
+    x0, _y0, x1, _y1 = gen_pcb.VTT_REGIONS["island"]
+    r = ((xs >= OX + x0) & (xs <= OX + x1) & (ys >= OY + 26.0) & (ys <= OY + 28.4))
+    grown &= ~r
+    return grown
+
+
+def hop_cap(a, c):
+    """Longest allowed routed length (mm) of a CA or clock hop."""
+    d = math.hypot(a[0] - c[0], a[1] - c[1])
+    return max(CAP_REL * d, d + CAP_ABS)
+
+
+def path_len_mm(path):
+    n = 0.0
+    for k in range(1, len(path)):
+        if path[k][0] == path[k - 1][0]:
+            n += math.hypot(path[k][1] - path[k - 1][1], path[k][2] - path[k - 1][2]) * GRID
+    return n
+
+
+def courtyard_boxes(b):
+    """Courtyard boxes (board mm) of the register and the DRAM packages."""
+    out = []
+    for fp in b.Footprints():
+        ref = fp.GetReference()
+        if not (ref == "U1" or (ref.startswith("U") and ref[1:].isdigit() and 16 <= int(ref[1:]) <= 51)):
+            continue
+        for lay in (P.F_CrtYd, P.B_CrtYd):
+            c = fp.GetCourtyard(lay)
+            if c.OutlineCount():
+                bb = c.BBox()
+                out.append((bb.GetLeft() / 1e6, bb.GetTop() / 1e6,
+                            bb.GetRight() / 1e6, bb.GetBottom() / 1e6))
+                break
+    return out
+
+
+def _box_mask(boxes, grow=0.0):
+    m = np.zeros((NY, NX), dtype=bool)
+    for x0, y0, x1, y1 in boxes:
+        xa, xb = max(0, mm2c(x0 - grow)), min(NX - 1, mm2c(x1 + grow))
+        ya, yb = max(0, mm2c(y0 - grow)), min(NY - 1, mm2c(y1 + grow))
+        m[ya:yb + 1, xa:xb + 1] = True
+    return m
+
+
+def vtt_region_mask(b):
+    """Cells inside the In10 VTT zone outline (even-odd fill)."""
+    inside = np.zeros((NY, NX), dtype=bool)
+    ys = (np.arange(NY) * GRID + OY)[:, None]
+    xs = (np.arange(NX) * GRID + OX)[None, :]
+    for z in b.Zones():
+        if z.GetNetname() != "VTT" or not z.IsOnLayer(P.In10_Cu):
+            continue
+        o = z.Outline()
+        for k in range(o.OutlineCount()):
+            ch = o.Outline(k)
+            pts = [(ch.CPoint(j).x / 1e6, ch.CPoint(j).y / 1e6) for j in range(ch.PointCount())]
+            par = np.zeros((NY, NX), dtype=bool)
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+                if y1 == y2:
+                    continue
+                cond = (y1 <= ys) != (y2 <= ys)
+                xint = x1 + (ys - y1) * (x2 - x1) / (y2 - y1)
+                par ^= cond & (xs < xint)
+            inside |= par
+    return inside
+
+
+def si_masks(b):
+    """(band9, via9, field): the In9/B keep-out band at the VPP/VTT boundary,
+    the cells where a via may change to or from In9/B (register and DRAM
+    courtyards plus the escape of B.Cu pads), and the BGA field boxes."""
+    inside = vtt_region_mask(b)
+    off = disk(BAND9 / GRID)
+    band = (~erode(~inside, off)) & ~erode(inside, off) if inside.any() else np.zeros((NY, NX), bool)
+    boxes = courtyard_boxes(b)
+    via9 = _box_mask(boxes)
+    ys = (np.arange(NY) * GRID + OY)[:, None]
+    xs = (np.arange(NX) * GRID + OX)[None, :]
+    for fp in b.Footprints():
+        ref = fp.GetReference()
+        if ref == "U1" or (ref.startswith("U") and ref[1:].isdigit() and 16 <= int(ref[1:]) <= 51):
+            continue
+        for pad in fp.Pads():
+            if not pad.IsOnLayer(P.B_Cu) or pad.IsOnLayer(P.F_Cu):
+                continue
+            bb = pad.GetBoundingBox()
+            cx, cy = bb.GetCenter().x / 1e6, bb.GetCenter().y / 1e6
+            if ref == "J1":
+                r = ESC_J1
+                via9 |= (abs(xs - cx) <= r) & (ys <= cy) & (ys >= cy - r)
+            else:
+                via9 |= (xs - cx) ** 2 + (ys - cy) ** 2 <= ESC_PASSIVE ** 2
+    field = _box_mask(boxes, 1.0)
+    return band, via9, field
+
+
+def ref_void_masks(path):
+    """Per LAYERS entry: cells where the reference plane has no copper in the
+    fill of the board at `path` (static voids: edges, fan-out antipads)."""
+    from PIL import Image, ImageDraw
+    fb = P.LoadBoard(path)
+    P.ZONE_FILLER(fb).Fill(fb.Zones())
+    lid = {1: P.In1_Cu, 4: P.In4_Cu, 7: P.In7_Cu, 10: P.In10_Cu}
+    cover = {}
+    for k, lay in lid.items():
+        img = Image.new("L", (NX, NY), 0)
+        dr = ImageDraw.Draw(img)
+        for z in fb.Zones():
+            if z.GetIsRuleArea() or not z.IsOnLayer(lay):
+                continue
+            ps = z.GetFilledPolysList(lay)
+            for i in range(ps.OutlineCount()):
+                dr.polygon([((p.x / 1e6 - OX) / GRID, (p.y / 1e6 - OY) / GRID)
+                            for p in ps.COutline(i).CPoints()], fill=255)
+                for h in range(ps.HoleCount(i)):
+                    dr.polygon([((p.x / 1e6 - OX) / GRID, (p.y / 1e6 - OY) / GRID)
+                                for p in ps.CHole(i, h).CPoints()], fill=0)
+        cover[k] = np.array(img) > 0
+    return [~cover[REF_OF[li]] for li in range(len(LAYERS))]
+
+
+def fill_edge_blocks(void_masks, reach=0.37, close_mm=1.0):
+    """Per LAYERS entry: cells a track centre may not use because it would sit
+    closer than 0.3 mm (plus half a track and slack) to the outline of its
+    reference plane fill. The fill is closed over voids narrower than close_mm
+    (via antipads), the same way si_audit check 8 measures it, so what stays
+    blocked is the card edge strip and the wide voids."""
+    h = int(round(close_mm / GRID / 2))
+    def shifts(m, op):
+        out = m.copy()
+        for ax in (0, 1):
+            acc = out.copy()
+            for d in range(1, h + 1):
+                for sg in (1, -1):
+                    sh = np.roll(out, sg * d, axis=ax)
+                    acc = (acc | sh) if op == "max" else (acc & sh)
+            out = acc
+        return out
+    cache = {}
+    blocks = []
+    for li in range(len(LAYERS)):
+        k = REF_OF[li]
+        if li in (0, 7):
+            blocks.append(np.zeros((NY, NX), dtype=bool))
+            continue
+        if k not in cache:
+            cover = ~void_masks[li]
+            closed = shifts(shifts(cover, "max"), "min")
+            cache[k] = ~erode(closed, disk(reach / GRID))
+        blocks.append(cache[k])
+    return blocks
 
 
 class Router:
@@ -506,7 +813,30 @@ class Router:
         self.via_any = np.zeros((NY, NX), dtype=bool)
         for li in range(len(LAYERS)):
             self.via_any |= board.via_keep[li]
+        # no via in the VTT link copper of In10 (a drill cuts the narrow
+        # rail): the end strips stay open, the terminations need them
+        self.via_any |= vtt_link_mask(board.b)
+        # a via centre keeps the edge rule plus its own radius (and one grid
+        # step of slack) from the card outline, notch arcs included
+        self.via_any |= ~edge_free(board, EDGE_CLR + VIA_D / 2 + GRID)
         self.own_any = np.zeros((NY, NX), dtype=bool)
+        # In9/B: keep-out band at every VPP/VTT boundary of In10 (no track may
+        # cross it), and the only places where a via may change to or from them
+        self.band9, self.via9, self.field = si_masks(board.b)
+        # outer signal copper keeps 0.5 mm (plus half a track and slack) from the card edge,
+        # except at the J1 fingers and their exits (si_audit check 8b)
+        wide = edge_free(board, EDGE_OUT)
+        jy = [pad.GetPosition().y / 1e6 for fp in board.b.Footprints() if fp.GetReference() == "J1"
+              for pad in fp.Pads()]
+        jx = [pad.GetPosition().x / 1e6 for fp in board.b.Footprints() if fp.GetReference() == "J1"
+              for pad in fp.Pads()]
+        ysg = (np.arange(NY) * GRID + OY)[:, None]
+        xsg = (np.arange(NX) * GRID + OX)[None, :]
+        fz = (ysg >= min(jy) - 1.0) & (xsg >= min(jx) - 1.5) & (xsg <= max(jx) + 1.5)
+        for li in (0, 7):
+            self.blocked[li] = self.blocked[li] | (~wide & ~fz)
+        for li in (6, 7):
+            self.blocked[li] = self.blocked[li] | self.band9
         # exact-geometry copper index for the emit-time clearance check
         self.copper = CopperIndex()
         self._index_board(board)
@@ -517,7 +847,8 @@ class Router:
         for t in board.b.Tracks():
             if t.Type() == P.PCB_VIA_T:
                 p = (t.GetStart().x / 1e6, t.GetStart().y / 1e6)
-                self.copper.add_via(0, p, t.GetNetCode())
+                self.copper.add_via(0, p, t.GetNetCode(),
+                                    t.GetWidth(P.F_Cu) / 1e6, t.GetDrillValue() / 1e6)
             elif t.GetLayer() in LAYERS:
                 a = (t.GetStart().x / 1e6, t.GetStart().y / 1e6)
                 b = (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6)
@@ -528,13 +859,13 @@ class Router:
                 li = next((i for i in range(len(LAYERS)) if pad.IsOnLayer(LAYERS[i])), None)
                 if li is None:
                     continue
-                p = pad.GetPosition()
-                s = pad.GetSize()
-                # exact pad rectangle for the check; a round pad comes back
-                # with equal sizes, and its square of the radius covers the
-                # circle everywhere (conservative at the corners)
-                self.copper.add_pad(li, p.x / 1e6, p.y / 1e6,
-                                    s.x / 1e6 / 2, s.y / 1e6 / 2,
+                # exact pad rectangle for the check, rotation included; a
+                # round pad comes back square and covers the circle
+                bb = pad.GetBoundingBox()
+                self.copper.add_pad(li, bb.GetCenter().x / 1e6,
+                                    bb.GetCenter().y / 1e6,
+                                    bb.GetWidth() / 1e6 / 2,
+                                    bb.GetHeight() / 1e6 / 2,
                                     pad.GetNetCode())
 
     def netcode(self, name):
@@ -546,7 +877,7 @@ class Router:
     def route_segment(self, net, a_mm, b_mm, radius=0.45, layers=INNER,
                       relax=False, pad_x=6.0, pad_y=4.0, max_expand=None,
                       start_layer=None, end_layer=None,
-                      radius_a=None, radius_b=None):
+                      radius_a=None, radius_b=None, allow=None):
         """One net segment from a to b (board mm). Returns the path as a list
         of (layer_index, x_cell, y_cell) or None when no path exists.
         `layers` restricts the search to a subset of LAYERS; the SPD bus runs
@@ -592,11 +923,14 @@ class Router:
                 own = own & (noc != code)
             othernet = (noc != 0) & (noc != code)
             fr = ~(self.blocked[li][y0:y1 + 1, x0:x1 + 1] | own)
-            for (ex, ey, rr) in ((ax, ay, rad_a), (bx, by, rad_b)):
-                for dy, dx in disk(rr):
-                    yy, xx = ey + dy - y0, ex + dx - x0
-                    if 0 <= yy < h and 0 <= xx < w and not othernet[yy, xx]:
-                        fr[yy, xx] = True
+            # the clearance halo applies to pad endpoints only (explicit
+            # release radius): around a fan-out via in a BGA field it would
+            # close every escape the exact check accepts
+            for (ex, ey, rr, hl) in ((ax, ay, rad_a, RELEASE_HALO if radius_a is not None else 0),
+                                     (bx, by, rad_b, RELEASE_HALO if radius_b is not None else 0)):
+                fr |= release_mask(noc, code, ey - y0, ex - x0, rr, hl)
+            if allow is not None:
+                fr &= allow[li][y0:y1 + 1, x0:x1 + 1]
             free.append(fr)
         INF = float("inf")
         g = np.full((len(lset), h, w), INF)
@@ -648,6 +982,8 @@ class Router:
                 base = g[k, y - y0, x - x0] + VIA_COST
                 for k2 in range(len(lset)):
                     if k2 == k:
+                        continue
+                    if (lset[k] >= 6 or lset[k2] >= 6) and not self.via9[y, x]:
                         continue
                     if base < g[k2, y - y0, x - x0] - 1e-9:
                         g[k2, y - y0, x - x0] = base
@@ -781,6 +1117,14 @@ class Router:
                 m, it = self.copper.verify(li, [p, p], code, VIA_D)
                 if m < worst[0]:
                     worst = (m, it)
+        # vias of one net are blind to verify(): keep their holes apart too
+        for yc, xc in via_cells:
+            vx, vy = c2mm(xc), c2mm(yc)
+            for (y2, x2, n2) in self.vias:
+                d = math.hypot(c2mm(x2) - vx, c2mm(y2) - vy)
+                lim = VIA_SPACE_SAME if n2 == net else VIA_SPACE_OTHER
+                if d < lim - CHECK_EPS:
+                    return False, -1.0, "via spacing %s d=%.4f" % (n2, d)
         # CHECK_EPS is far below KiCad's 1 nm resolution, so it only absorbs
         # float noise on a track that lands exactly on the clearance boundary
         # (true gap 0.10 mm, which KiCad passes); a genuine shortfall of a
@@ -845,23 +1189,21 @@ class Router:
 
 # ---------------------------------------------------------------- net plan
 
-POWER_SKIP = {"GND", "VDD", "VTT"}   # planes carry these
+POWER_SKIP = {"GND", "VDD", "VPP", "VTT"}   # planes carry these
 # reference nets are not fly-by timing critical: their chains may cross their
-# own earlier copper instead of snaking around it (VREFCA alone, 36 segments)
-RELAX_NETS = {"VREFCA"}
+# own earlier copper instead of snaking around it
+RELAX_NETS = {"QVREFCA", "VREFCA"}
 SINGLE_REF_SKIP = True                          # nets on one part need no track
-
-
-def endpoint_site(fanout, ref, pin):
-    """Fan-out via site of a (ref, pin) in board mm, or None."""
-    return fanout.get((ref, pin))
+CLOCK_NETS = {f"Y{k}_{s}" for k in range(4) for s in "PN"}
+CHAIN_NETS = set(D.CA_FLYBY) | CLOCK_NETS       # fly-by chains, protected from rip-up
+PASSIVE_RELEASE = 0.9                           # endpoint release radius, 0402 pad
+SPD_NETS = {"SA0", "SA1", "SA2", "SCL", "SDA", "VDDSPD"}
 
 
 def net_order(net, pins):
-    """Chain order for a non-CA net: the edge connector first (it is the
-    controller side source), then U1, then package rank 0 chips, then rank 1
-    chips, each in reference order; one endpoint per part. CA nets do not use
-    this: they run the dual-branch chains out of U1 (see plan_nets)."""
+    """Chain order for a data net: the edge connector first (the controller
+    side source), then the DRAMs, package rank 0 before rank 1; one endpoint
+    per part."""
     by_ref = {}
     for ref, pin in pins:
         by_ref.setdefault(ref, (ref, pin))
@@ -871,87 +1213,151 @@ def net_order(net, pins):
     return [by_ref[r] for r in head + refs]
 
 
-def j1_pad_sites(board):
-    """Pad centres of the edge connector: pin number -> (x, y, layer index),
-    in board mm. Front fingers (1-144) live on F.Cu, back fingers (145-288)
-    on B.Cu, pin 145 directly behind pin 1."""
+def pad_sites(b):
+    """Pad centres of every part that has no fan-out site (the edge connector
+    J1, the 0402 passives, the SPD EEPROM): (ref, pin) -> (x, y, layer index)
+    in board mm. The layer is the copper the SMD pad lives on."""
     out = {}
-    for fp in board.b.Footprints():
-        if fp.GetReference() != "J1":
+    for fp in b.Footprints():
+        ref = fp.GetReference()
+        if ref == "U1" or ref in D.DRAMS:
             continue
         for pad in fp.Pads():
             li = next((i for i in range(len(LAYERS)) if pad.IsOnLayer(LAYERS[i])), None)
             if li is None:
                 continue
             p = pad.GetPosition()
-            out[pad.GetPadName()] = (p.x / 1e6, p.y / 1e6, li)
+            out[(ref, pad.GetPadName())] = (p.x / 1e6, p.y / 1e6, li)
     return out
 
 
-def _chain_pts(refs, fanout, pads):
-    """Endpoint list of one chain, (x, y, layer) per endpoint: layer None for
-    a fan-out via, reachable on any signal layer, or an index into LAYERS for
-    a pad that lives on one copper (an edge connector finger). None when an
-    endpoint has no site."""
-    pts = []
-    for ref, pin in refs:
-        if ref == "J1":
-            site = pads.get(pin)
-            if site is None:
-                return None
-            pts.append(site)
-        else:
-            site = fanout.get((ref, pin))
-            if site is None:
-                return None
-            pts.append((site[0], site[1], None))
-    return pts
+def j1_pad_sites(board):
+    """Pad centres of the edge connector: pin number -> (x, y, layer index),
+    in board mm. Front fingers (1-144) live on F.Cu, back fingers (145-288)
+    on B.Cu, pin 145 directly behind pin 1."""
+    return {pin: v for (ref, pin), v in pad_sites(board.b).items() if ref == "J1"}
+
+
+def _endpoint(ref, pin, fanout, pads):
+    """(x, y, layer, release) of one chain endpoint. A fan-out via site is
+    reachable on any signal layer (layer None); a pad (finger, passive,
+    EEPROM) is pinned to its copper with its own release radius. The CA
+    terminations carry a dog-bone via on pad 1, so for them the fan-out via
+    wins over the pad and the chain ends on a via reachable on any layer."""
+    if ref.startswith("R") and (ref, pin) in fanout:
+        vx, vy = fanout[(ref, pin)]
+        return (vx, vy, None, None)
+    site = pads.get((ref, pin))
+    if site is not None:
+        return (site[0], site[1], site[2],
+                RELEASE_PAD if ref == "J1" else PASSIVE_RELEASE)
+    site = fanout.get((ref, pin))
+    if site is None:
+        return None
+    return (site[0], site[1], None, None)
 
 
 def plan_nets(fanout, pads):
-    """(net, [chain, ...]) for every net the router handles, each chain an
-    ordered endpoint list. A CA net carries the dual-branch topology: the
-    J1 -> U1 controller lead-in folded onto the left branch (when the net has
-    a J1 pin) and the symmetric right branch out of the same U1 site, so no
-    chain crosses the field between the bay halves. Other nets carry one
-    chain in net_order."""
+    """(net, family, label, endpoints) for every chain the router handles,
+    plus the list of nets that ended up without a plan. Families: CA (fly-by
+    chains of the register driven nets, one per populated side, ending at the
+    termination pad 1), CLK (the four clock pairs, P and N ending on pads 1
+    and 2 of the clock termination), PULL (DRAM_ALERT_n pull-up stub), QVREF
+    (register reference tree), ZQ, DATA (J1 to the two DRAM sites), HOST
+    (J1 to U1), SPD (J1, U15 and U1 in the shorter chain order)."""
     nets = D.net_pins()
     out = []
+    planned = set()
+    bad = set()
+    term = {t[1]: t[0] for t in D.TERMINATIONS}
+
+    def add(net, fam, label, nodes):
+        pts = [_endpoint(r, p, fanout, pads) for r, p in nodes]
+        if any(q is None for q in pts) or len(pts) < 2:
+            bad.add(net)
+            return
+        out.append((net, fam, label, pts, list(nodes)))
+        planned.add(net)
+
+    for net in D.CA_FLYBY:
+        br = D.ca_branches(net)
+        for side in ("L", "R"):
+            if side not in br:
+                continue
+            nodes = list(br[side])
+            if net in term:
+                nodes.append((term[net], "1"))
+            add(net, "CA", side, nodes)
+        if net == "DRAM_ALERT_n":
+            add(net, "PULL", "", [next(iter(br.values()))[0], (D.ALERT_PULLUP, "1")])
+    for k in range(4):
+        _side, cp, cn = D.clock_branches(k)
+        tref = next(t[0] for t in D.CLOCK_TERMINATIONS if t[1] == k)
+        add(f"Y{k}_P", "CLK", _side, cp + [(tref, "1")])
+        add(f"Y{k}_N", "CLK", _side, cn + [(tref, "2")])
+    for rr, chip in D.ZQ_RESISTORS:
+        net = f"ZQ_{chip}"
+        ball = next(p for r, p in nets[net] if r == chip)
+        add(net, "ZQ", "", [(chip, ball), (rr, "1")])
+    br = D.ca_branches("QVREFCA")
+    for side in ("L", "R"):
+        if side in br:
+            add("QVREFCA", "QVREF", side, br[side])
+    for ref, _v in D.QVREFCA_CAPS:
+        add("QVREFCA", "QVREF", "cap", [br["L"][0], (ref, "1")])
     for net in sorted(nets):
-        if net in POWER_SKIP:
+        if net in POWER_SKIP or net in planned or net in bad or net == "QVREFCA":
             continue
         pins = nets[net]
         refs = {r for r, _ in pins}
-        if len(refs) < 2:
-            continue
-        if net in D.CA_FLYBY:
-            chains = []
-            j1 = next(((r, p) for r, p in pins if r == "J1"), None)
-            for side in ("L", "R"):
-                chain = D.ca_branches(net)[side]
-                pts = _chain_pts(chain, fanout, pads)
-                if pts is None:
-                    pts = None
-                    break
-                chains.append(pts)
-            if chains and j1 is not None:
-                lead = _chain_pts([j1], fanout, pads)
-                if lead is None:
-                    continue    # no finger landing: the lead-in is skipped
-                chains[0] = lead + chains[0][1:]
-            if all(c and len(c) >= 2 for c in chains):
-                out.append((net, chains))
-            continue
-        pts = _chain_pts(net_order(net, pins), fanout, pads)
-        if pts and len(pts) >= 2:
-            out.append((net, [pts]))
-    return out
+        if net == "VREFCA":
+            cap = next(p for p in pins if p[0].startswith("C"))
+            add(net, "HOST", "", [("J1", next(p for r, p in pins if r == "J1")),
+                                  next(p for p in pins if p[0] == "U1"), cap])
+        elif net in SPD_NETS:
+            # one chain through all three parts, in the order with the shorter
+            # total length: the EEPROM pad is pinned to F.Cu, the route may
+            # leave it through a via on any layer
+            by = {r: (r, p) for r, p in pins}
+            def _len(order):
+                q = [_endpoint(r, p, fanout, pads) for r, p in order]
+                if any(x is None for x in q):
+                    return float("inf")
+                return sum(math.hypot(q[k][0] - q[k + 1][0], q[k][1] - q[k + 1][1])
+                           for k in range(len(q) - 1))
+            orders = [[by[r] for r in o] for o in (("J1", "U15", "U1"), ("J1", "U1", "U15"))
+                      if all(r in by for r in o)]
+            add(net, "SPD", "", min(orders, key=_len) if orders else
+                [p for p in net_order(net, pins) if p[0] in ("J1", "U1")])
+        elif dq_lane(net) is not None and "J1" in refs:
+            add(net, "DATA", "", net_order(net, pins))
+        elif refs == {"J1", "U1"}:
+            add(net, "HOST", "", net_order(net, pins))
+    unplanned = sorted(n for n, p in nets.items()
+                       if n not in POWER_SKIP and len(p) >= 2
+                       and (n not in planned or n in bad))
+    return out, unplanned
+
+
+def plan_summary(chains, unplanned):
+    fam = {}
+    for net, f, label, pts, _nodes in chains:
+        d = fam.setdefault(f, [0, 0, set()])
+        d[0] += 1
+        d[1] += len(pts)
+        d[2].add(net)
+    print("plan summary: %d chains" % len(chains))
+    for f in ("CLK", "CA", "PULL", "QVREF", "ZQ", "DATA", "HOST", "SPD"):
+        if f in fam:
+            n, e, nn = fam[f]
+            print("  %-5s %4d chains over %3d nets, %5d endpoints (%.1f per chain), "
+                  "%d hops" % (f, n, len(nn), e, e / n, e - n))
+    print("unplanned: %s" % (", ".join(unplanned) if unplanned else "none"))
 
 
 # ---------------------------------------------------------------- output
 
 VIA_D, VIA_DRILL = gen_pcb.VIA_D, gen_pcb.VIA_DRILL
-SPD_NETS = {"SA0", "SA1", "SA2", "SCL", "SDA", "VDDSPD"}
 
 
 def load_fanout(hw):
@@ -978,10 +1384,10 @@ def u15_pad_sites(board):
 
 def add_via(b, ni, p_mm):
     v = P.PCB_VIA(b)
-    v.SetPosition(P.VECTOR2I(int(p_mm[0] * 1e6), int(p_mm[1] * 1e6)))
+    v.SetPosition(P.VECTOR2I(int(round(p_mm[0] * 1e6)), int(round(p_mm[1] * 1e6))))
     v.SetLayerPair(P.F_Cu, P.B_Cu)
-    v.SetWidth(int(VIA_D * 1e6))
-    v.SetDrill(int(VIA_DRILL * 1e6))
+    v.SetWidth(int(round(VIA_D * 1e6)))
+    v.SetDrill(int(round(VIA_DRILL * 1e6)))
     v.SetNet(ni)
     b.Add(v)
 
@@ -994,10 +1400,10 @@ def emit(board, router):
         ni = board.nets[net]
         for a, c in zip(pts, pts[1:]):
             t = P.PCB_TRACK(b)
-            t.SetStart(P.VECTOR2I(int(a[0] * 1e6), int(a[1] * 1e6)))
-            t.SetEnd(P.VECTOR2I(int(c[0] * 1e6), int(c[1] * 1e6)))
+            t.SetStart(P.VECTOR2I(int(round(a[0] * 1e6)), int(round(a[1] * 1e6))))
+            t.SetEnd(P.VECTOR2I(int(round(c[0] * 1e6)), int(round(c[1] * 1e6))))
             t.SetLayer(layer)
-            t.SetWidth(int(TW * 1e6))
+            t.SetWidth(int(round(TW * 1e6)))
             t.SetNet(ni)
             b.Add(t)
             n_tracks += 1
@@ -1008,22 +1414,577 @@ def emit(board, router):
     return n_tracks, n_vias
 
 
+STRAIGHT_MAX_DEV = 1.0     # mm, how far a skipped corner may sit off the new segment
+STRAIGHT_MAX_CAND = 60     # candidate corners tried per step, farthest first
+STRAIGHT_NEAR = 0.15       # mm, a new segment closer than this to another same net
+                           # segment (no shared end) must cross it at STRAIGHT_NEAR_ANGLE or more
+STRAIGHT_NEAR_ANGLE = 30.0
+STRAIGHT_MIN_ANGLE = 20.0  # degrees, smallest angle a new segment may make with any
+                           # same net segment at its ends (smaller ones make copper slivers)
+
+
+def _seg_dev(pts, i, j):
+    """Largest distance of the corners pts[i+1..j-1] from the segment
+    pts[i]-pts[j]: how far the straight jump strays from the staircase."""
+    a, b = pts[i], pts[j]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    ll = dx * dx + dy * dy
+    if ll == 0.0:
+        return 0.0
+    worst = 0.0
+    for k in range(i + 1, j):
+        p = pts[k]
+        t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll
+        if t < 0.0:
+            t = 0.0
+        elif t > 1.0:
+            t = 1.0
+        d = math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1])
+        if d > worst:
+            worst = d
+    return worst
+
+
+def _seg_cells_free(blocked, a, b):
+    """True when every keep-out cell the segment a-b crosses is free. The
+    segment is sampled every GRID / 2 mm, half a cell, so no cell of the grid
+    is missed; a sample outside the NY x NX grid is not free."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    steps = max(1, int(math.ceil(math.hypot(dx, dy) / (GRID / 2))))
+    for s in range(steps + 1):
+        t = s / steps
+        cy = mm2c(a[1] + t * dy)
+        cx = mm2c(a[0] + t * dx)
+        if cy < 0 or cy >= NY or cx < 0 or cx >= NX:
+            return False
+        if blocked[cy, cx]:
+            return False
+    return True
+
+
+def _angle_ok(dirs, p, q):
+    """True when segment p -> q leaves p at STRAIGHT_MIN_ANGLE or more from
+    every same net segment direction already ending at p (exact overlaps,
+    angle near 0, are allowed: they add no new copper outline)."""
+    a = math.atan2(q[1] - p[1], q[0] - p[0])
+    for b in dirs.get((round(p[0], 4), round(p[1], 4)), ()):
+        d = abs(math.degrees(a - b)) % 360.0
+        d = min(d, 360.0 - d)
+        if 0.05 < d < STRAIGHT_MIN_ANGLE:
+            return False
+    return True
+
+
+def _seg_dist(a, b, c, d):
+    """Distance between segments a-b and c-d (mm)."""
+    return _seg_seg_dist(a, b, c, d)
+
+
+def _near_ok(same, p, q):
+    """True when segment p -> q keeps STRAIGHT_NEAR from every same net
+    segment of `same` that does not share an end with it, unless it crosses
+    that segment at STRAIGHT_NEAR_ANGLE or more: shallow near contacts of one
+    net leave copper slivers in the outline."""
+    a1 = math.atan2(q[1] - p[1], q[0] - p[0])
+    x0, x1 = min(p[0], q[0]) - STRAIGHT_NEAR, max(p[0], q[0]) + STRAIGHT_NEAR
+    y0, y1 = min(p[1], q[1]) - STRAIGHT_NEAR, max(p[1], q[1]) + STRAIGHT_NEAR
+    kp = (round(p[0], 4), round(p[1], 4))
+    kq = (round(q[0], 4), round(q[1], 4))
+    for (c, d) in same:
+        if max(c[0], d[0]) < x0 or min(c[0], d[0]) > x1 or max(c[1], d[1]) < y0 or min(c[1], d[1]) > y1:
+            continue
+        kc = (round(c[0], 4), round(c[1], 4))
+        kd = (round(d[0], 4), round(d[1], 4))
+        if kc in (kp, kq) or kd in (kp, kq) or kc == kd:
+            continue
+        if _seg_dist(p, q, c, d) >= STRAIGHT_NEAR:
+            continue
+        a2 = math.atan2(d[1] - c[1], d[0] - c[0])
+        ang = abs(math.degrees(a1 - a2)) % 180.0
+        ang = min(ang, 180.0 - ang)
+        if ang < STRAIGHT_NEAR_ANGLE:
+            # only a truly collinear overlap is harmless; a parallel segment a
+            # fraction of a track width aside leaves a notch in the outline
+            L = math.hypot(q[0] - p[0], q[1] - p[1])
+            off = max(abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) / L
+                      for r in (c, d)) if L > 0 else 1.0
+            if not (ang <= 0.05 and off < 1e-3):
+                return False
+    return True
+
+
+def _straight_jump(pts, i, blocked, code, li, copper, dirs=None, same=None):
+    """Farthest corner j > i the run may jump to from pts[i], or i + 1 when no
+    jump is legal. The candidates are tried farthest first and at most
+    STRAIGHT_MAX_CAND of them; the cheap tests (corner deviation, keep-out
+    cells) run before the exact copper check, so the index is only asked about
+    the candidates that can still win."""
+    hi = len(pts) - 1
+    tried = 0
+    for j in range(hi, i + 1, -1):
+        if _seg_dev(pts, i, j) > STRAIGHT_MAX_DEV:
+            continue
+        tried += 1
+        if tried > STRAIGHT_MAX_CAND:
+            break
+        if dirs is not None and not (_angle_ok(dirs, pts[i], pts[j])
+                                     and _angle_ok(dirs, pts[j], pts[i])):
+            continue
+        if same is not None and not _near_ok(same + list(zip(pts[j + 1:], pts[j + 2:])),
+                                             pts[i], pts[j]):
+            continue
+        if not _seg_cells_free(blocked, pts[i], pts[j]):
+            continue
+        margin, _item = copper.verify(li, [pts[i], pts[j]], code, TW)
+        if margin >= -CHECK_EPS:
+            return j
+    return i + 1
+
+
+STRAIGHT_NETS = None       # set of nets to straighten, None = all (set in main)
+
+
+def path_len_mm(path):
+    """Track length of a cell path in mm (layer changes add nothing)."""
+    return sum(math.hypot(path[k][1] - path[k - 1][1], path[k][2] - path[k - 1][2])
+               for k in range(1, len(path))) * GRID
+
+
+def path_near_ok(router, net, path):
+    """True when the runs of a cell path keep clear of shallow or parallel
+    offset contact with the copper of the same net already routed (the
+    _near_ok rule of the straightening pass): the A* lets a net overlap its
+    own copper, and two hops of one net a fraction of a track width apart
+    leave a copper sliver."""
+    pts = [(c2mm(x), c2mm(y)) for _l, y, x in path]
+    runs, run, rl = [], [pts[0]], path[0][0]
+    for k in range(1, len(path)):
+        if path[k][0] != path[k - 1][0]:
+            if len(run) >= 2:
+                runs.append((rl, Router.simplify_pts(run)))
+            run, rl = [pts[k]], path[k][0]
+        else:
+            run.append(pts[k])
+    if len(run) >= 2:
+        runs.append((rl, Router.simplify_pts(run)))
+    for li, rp in runs:
+        lay = LAYERS[li]
+        same = [sg for (l2, p2, n2) in router.routes if l2 == lay and n2 == net
+                for sg in zip(p2, p2[1:])]
+        for a, b in zip(rp, rp[1:]):
+            if a != b and not _near_ok(same, a, b):
+                return False
+    return True
+
+
+def pair_leg_reroute(router, rebuild, segs, partner, open_idx, budget=PAIR_LEG_BUDGET_S):
+    """Clock pair length repair, one hop at a time. For every clock hop whose
+    P and N lengths differ by more than PAIR_FIX_TOL, the leg further above
+    its straight endpoint distance (the detoured one) is removed and routed
+    again with a wide search on a router rebuilt without it. The new path is
+    kept only when the P/N difference drops by PAIR_LEG_GAIN or more;
+    otherwise the old path goes back, which always fits because nothing else
+    changed. Returns the router to use from here on."""
+    t0 = time.time()
+    # fan-out dogbone length at each clock via (the generated board holds only
+    # fan-out copper): the audit measures a hop up to the far DRAM ball, so
+    # the far dogbone of each leg joins its length
+    dog = {}
+    for t in router.board.b.GetTracks():
+        if t.Type() == P.PCB_VIA_T or t.GetNetname() not in CLOCK_NETS:
+            continue
+        L = t.GetLength() / 1e6
+        for e in (t.GetStart(), t.GetEnd()):
+            key = (t.GetNetname(), round(e.x / 1e6, 3), round(e.y / 1e6, 3))
+            dog[key] = dog.get(key, 0.0) + L
+
+    def far(k):
+        s_ = segs[k]
+        return dog.get((s_[0], round(s_[2][0], 3), round(s_[2][1], 3)), 0.0)
+
+    path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+    cand = []
+    for i in range(len(segs)):
+        if segs[i][0] not in CLOCK_NETS or not segs[i][0].endswith("_N"):
+            continue
+        pi = partner.get(i)
+        if pi is None or i in open_idx or pi in open_idx or i not in path_of or pi not in path_of:
+            continue
+        d0 = path_len_mm(path_of[pi]) + far(pi) - path_len_mm(path_of[i]) - far(i)
+        if abs(d0) > PAIR_FIX_TOL:
+            cand.append((abs(d0), i, pi))
+    cand.sort(reverse=True)
+    n_ok = 0
+    for (_ad, i, pi) in cand:
+        if time.time() - t0 > budget:
+            print("pair leg: budget reached", flush=True)
+            break
+        path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+        lp, ln = path_len_mm(path_of[pi]) + far(pi), path_len_mm(path_of[i]) + far(i)
+        d0 = lp - ln
+        if abs(d0) <= PAIR_FIX_TOL:
+            continue
+
+        def excess(k, ln_):
+            s = segs[k]
+            return ln_ - math.hypot(s[1][0] - s[2][0], s[1][1] - s[2][1])
+        # reroute the long leg when it is the detoured one, else try the other
+        legs = sorted(((excess(pi, lp), pi, i), (excess(i, ln), i, pi)), reverse=True)
+        done = False
+        for (_ex, k, other) in legs:
+            if done:
+                break
+            want_shorter = (path_len_mm(path_of[k]) + far(k)
+                            > path_len_mm(path_of[other]) + far(other))
+            if not want_shorter:
+                continue            # only shortening a long leg can close the gap here
+            rt = rebuild(router, {k})
+            s = segs[k]
+            p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                                 layers=ALL_SIG, relax=True, pad_x=18.0, pad_y=14.0,
+                                 max_expand=2000000, start_layer=s[3], end_layer=s[4],
+                                 radius_a=s[5], radius_b=s[6])
+            lo = path_len_mm(path_of[other]) + far(other)
+            if p is not None:
+                d1 = abs(path_len_mm(p) + far(k) - lo)
+                gain = d1 <= abs(d0) - PAIR_LEG_GAIN or (d1 <= PAIR_FIX_TOL < abs(d0))
+                if gain and not path_near_ok(rt, s[0], p):
+                    print("pair leg %s hop %d: rejected, same net near contact" % (s[0], k),
+                          flush=True)
+                    continue
+                if gain and rt.commit_checked(s[0], p, k)[0]:
+                    router = rt
+                    n_ok += 1
+                    done = True
+                    print("pair leg %s hop %d: %.2f -> %.2f mm" % (s[0], k, abs(d0), d1),
+                          flush=True)
+                    continue
+            # nothing better: the rebuilt router is dropped, the old one stays
+            print("pair leg %s hop %d: no gain (%s)" % (s[0], k,
+                  "no path" if p is None else "%.2f mm" % abs(path_len_mm(p) + far(k) - lo)),
+                  flush=True)
+    print("pair leg: %d of %d hops improved, %.0fs" % (n_ok, len(cand), time.time() - t0),
+          flush=True)
+    return router
+
+
+def straighten_routes(router, nets=None):
+    """Replace every routed run by a shorter line-of-sight polyline.
+
+    The A* hops are staircases on the 0.05 mm grid and simplify_pts keeps every
+    corner, so a run carries one point per grid step: the clock tracks come out
+    far longer than the hop needs and the tuner finds no room for a serpentine.
+    Walking each run greedily from its first point, the farthest corner that a
+    straight segment may reach becomes the next vertex. A jump is legal when the
+    corners it skips stay within STRAIGHT_MAX_DEV of the new segment, when every
+    keep-out cell it crosses is free, and when the exact copper index confirms
+    the clearance against foreign copper. The first and the last point of a run
+    are never moved, so the run count, the layer and net order and the endpoints
+    stay exactly as they were, and every shortened run is indexed at once so the
+    next run is checked against the copper already placed here.
+    """
+    runs = router.routes
+    segs_before = sum(len(p) - 1 for _l, p, _n in runs)
+    len_before = sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                     for _l, p, _n in runs for a, b in zip(p, p[1:]))
+    n_mod = 0
+    # segment directions per (layer, net, end point), kept current as runs change
+    ends = {}
+
+    def add_dirs(layer, net, pp, s):
+        for a, b in zip(pp, pp[1:]):
+            for p, q in ((a, b), (b, a)):
+                key = (layer, net)
+                d = ends.setdefault(key, {}).setdefault((round(p[0], 4), round(p[1], 4)), [])
+                ang = math.atan2(q[1] - p[1], q[0] - p[0])
+                if s > 0:
+                    d.append(ang)
+                elif ang in d:
+                    d.remove(ang)
+
+    for layer, pts, net in runs:
+        add_dirs(layer, net, pts, 1)
+    # current segments of every run, per (layer, net), for the near contact test
+    run_segs = {}
+    for k, (layer, pts, net) in enumerate(runs):
+        run_segs.setdefault((layer, net), {})[k] = list(zip(pts, pts[1:]))
+    for k, (layer, pts, net) in enumerate(runs):
+        if nets is not None and net not in nets:
+            continue
+        li = LAYERS.index(layer)
+        code = router.netcode(net)
+        blocked = router.blocked[li]
+        n = len(pts)
+        add_dirs(layer, net, pts, -1)
+        dirs = ends.setdefault((layer, net), {})
+        others = [sg for kk, ss in run_segs[(layer, net)].items() if kk != k for sg in ss]
+        i = 0
+        out = [pts[0]]
+        while i < n - 1:
+            # same net segments: other runs plus this run's chosen segments
+            # except the one ending where the new segment starts
+            same = others + list(zip(out, out[1:]))[:-1]
+            j = _straight_jump(pts, i, blocked, code, li, router.copper, dirs, same)
+            # the chosen segment joins the direction set at once, so the next
+            # segment of this run is checked against it as well
+            add_dirs(layer, net, [pts[i], pts[j]], 1)
+            out.append(pts[j])
+            i = j
+        run_segs[(layer, net)][k] = list(zip(out, out[1:]))
+        if len(out) < n:
+            router.routes[k] = (layer, out, net)
+            router.copper.add_run(li, out, code, TW)
+            n_mod += 1
+    segs_after = sum(len(p) - 1 for _l, p, _n in router.routes)
+    len_after = sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                    for _l, p, _n in router.routes for a, b in zip(p, p[1:]))
+    return {'runs': n_mod, 'segs_before': segs_before, 'segs_after': segs_after,
+            'mm_saved': len_before - len_after}
+
+
+def corner_fence(board, router):
+    """One GND through via at each bottom corner beside the J1 contact band,
+    placed after routing (si_audit check 8c: the edge stitching gap there
+    exceeds 5 mm because the generator's fence stops above the band). The
+    site is searched on a ring around the nominal spot, at least 0.9 mm
+    inside the card edge, outside the contact rule area, and checked against
+    the exact copper index with the hole term."""
+    gnd = router.netcode("GND")
+    inside = edge_free(board, 0.9)
+    jx = [pad.GetPosition().x / 1e6 for fp in board.b.Footprints() if fp.GetReference() == "J1"
+          for pad in fp.Pads()]
+    wchk = 2 * max(VIA_D / 2, VIA_DRILL / 2 + 0.20 - CLR)
+    placed = 0
+    y_nom = gen_pcb.OY + D.CONTACT_TOP_Y + 1.0
+    for x_nom in (gen_pcb.OX + 1.15, gen_pcb.OX + D.CARD_W - 1.15):
+        best = None
+        for r in (0.0, 0.2, 0.4, 0.6, 0.8):
+            for k in range(16 if r else 1):
+                # snapped to the grid: emit writes router vias at cell centres
+                px = c2mm(mm2c(x_nom + r * math.cos(k * math.pi / 8)))
+                py = c2mm(mm2c(y_nom + r * math.sin(k * math.pi / 8)))
+                if min(jx) - 1.0 <= px <= max(jx) + 1.0:
+                    continue
+                cx, cy = mm2c(px), mm2c(py)
+                if not (0 <= cy < NY and 0 <= cx < NX) or not inside[cy, cx]:
+                    continue
+                if min(router.copper.verify(li, [(px, py), (px, py)], gnd, wchk)[0]
+                       for li in range(len(LAYERS))) < -CHECK_EPS:
+                    continue
+                best = (px, py)
+                break
+            if best:
+                break
+        if best:
+            router.vias.append((mm2c(best[1]), mm2c(best[0]), "GND"))
+            router.copper.add_via(0, best, gnd)
+            placed += 1
+    return placed
+
+
+def stitch_pass(board, router):
+    """GND stitch vias at every GND to GND layer change of a signal via that has
+    no GND via within 1.0 mm (si_audit check 2): GND referenced layers are F.Cu,
+    In2, In6 and In8, the two GND planes are In1 and In7. Each stitch via is a
+    0.3/0.15 GND through via on the nearest free grid site, checked against the
+    exact copper index and the via keep-outs like any router via."""
+    gnd = router.netcode("GND")
+    sup = gen_pcb.SUPPLY_NETS
+    gnd_class = {0, 1, 4, 5}
+    ends = {}                      # net -> [(layer index, x0, y0, x1, y1)]
+    vias = []                      # (x, y, net)
+    gv = []
+    for t in board.b.Tracks():
+        net = t.GetNetname()
+        if t.Type() == P.PCB_VIA_T:
+            p = (t.GetStart().x / 1e6, t.GetStart().y / 1e6)
+            if net == "GND":
+                gv.append(p)
+            elif net and net not in sup:
+                vias.append((p[0], p[1], net))
+        elif t.GetLayer() in LAYERS and net and net not in sup:
+            a, c = t.GetStart(), t.GetEnd()
+            ends.setdefault(net, []).append((LAYERS.index(t.GetLayer()), a.x / 1e6, a.y / 1e6,
+                                             c.x / 1e6, c.y / 1e6))
+    for lay, pts, net in router.routes:
+        if net in sup:
+            continue
+        li = LAYERS.index(lay)
+        for a, c in zip(pts, pts[1:]):
+            ends.setdefault(net, []).append((li, a[0], a[1], c[0], c[1]))
+    for y, x, net in router.vias:
+        if net == "GND":
+            gv.append((c2mm(x), c2mm(y)))
+        elif net not in sup:
+            vias.append((c2mm(x), c2mm(y), net))
+    rad = VIA_D / 2 + 0.06
+    ring = []
+    for r_ in range(8, 20):
+        rr = r_ * GRID
+        for k in range(24):
+            ang = 2 * math.pi * k / 24
+            ring.append((rr, rr * math.cos(ang), rr * math.sin(ang)))
+    ring.sort()
+    n_need = n_have = n_new = n_fail = 0
+    band_y = mm2c(OY + VIA_BAND_Y)
+    fails = []
+    for (x, y, net) in vias:
+        ls = sorted({li for (li, x1, y1, x2, y2) in ends.get(net, ())
+                     if min(math.hypot(x1 - x, y1 - y), math.hypot(x2 - x, y2 - y)) <= rad})
+        need = False
+        for la, lb in zip(ls, ls[1:]):
+            if la in gnd_class and lb in gnd_class and REF_OF[la] != REF_OF[lb]:
+                need = True
+        if not need:
+            continue
+        n_need += 1
+        if any(math.hypot(gx - x, gy - y) <= 1.0 for gx, gy in gv):
+            n_have += 1
+            continue
+        done = False
+        for _r, dx, dy in ring:
+            cx, cy = mm2c(x + dx), mm2c(y + dy)
+            if not (0 <= cx < NX and 0 <= cy < NY) or cy >= band_y:
+                continue
+            if router.via_any[cy, cx] or router.own_any[cy, cx]:
+                continue
+            px, py = c2mm(cx), c2mm(cy)
+            if math.hypot(px - x, py - y) > 0.98:
+                continue
+            if any(math.hypot(gx - px, gy - py) < VIA_SPACE_SAME - CHECK_EPS for gx, gy in gv):
+                continue
+            if any(math.hypot(vx - px, vy - py) < (VIA_SPACE_SAME if _n == "GND" else VIA_SPACE_OTHER) - CHECK_EPS
+                   for vx, vy, _n in vias):
+                continue
+            # the via is checked at the larger of its copper radius and its hole
+            # term (drill/2 + 0.20 minus the copper clearance verify adds back),
+            # so the hole-clearance rule holds against angled tracks as well
+            wchk = 2 * max(VIA_D / 2, VIA_DRILL / 2 + 0.20 - CLR)
+            worst = min(router.copper.verify(li, [(px, py), (px, py)], gnd, wchk)[0]
+                        for li in range(len(LAYERS)))
+            if worst < -CHECK_EPS:
+                continue
+            router.vias.append((cy, cx, "GND"))
+            router.copper.add_via(0, (px, py), gnd)
+            gv.append((px, py))
+            n_new += 1
+            done = True
+            break
+        if not done:
+            n_fail += 1
+            fails.append((net, round(x, 2), round(y, 2)))
+    print("stitch vias: %d GND-GND signal vias, %d already covered, %d new GND vias, %d without a site"
+          % (n_need, n_have, n_new, n_fail), flush=True)
+    if fails:
+        print("stitch missing: %s" % fails[:20], flush=True)
+    return n_new
+
+
 ALL_SIG = list(range(len(LAYERS)))
 
-# Byte-lane data bus grouping. The DQ/DQS/DM/DBI nets are routed as ordered
-# bundles, lane by lane, each lane pinned to one orthogonal inner layer pair
-# (In2/In3, In5/In6, In8/In9; DIRCOST makes the two layers of a pair run H then
-# V). Routing the data bus before the sparse command/address traces keeps the
-# inter-column corridors coherent for the lane that needs them.
+
+def prune_dangling(b):
+    """Delete signal tracks with a free end, then the vias at their ends left
+    with tracks on one layer and no pad, until nothing changes. A free end
+    connects nothing, so the routed connectivity is unchanged; this removes the
+    dead branches a failed attach can leave (an inner-layer track ending under
+    an outer-layer SMD pad with no via)."""
+    removed_t = removed_v = 0
+    ends = []
+    while True:
+        b.BuildConnectivity()
+        c = b.GetConnectivity()
+        dead = [t for t in b.GetTracks()
+                if t.Type() == P.PCB_TRACE_T and t.GetNetname() not in POWER_SKIP
+                and c.TestTrackEndpointDangling(t, False)]
+        if not dead:
+            break
+        ends += [(t.GetNetCode(), P.VECTOR2I(p.x, p.y))
+                 for t in dead for p in (t.GetStart(), t.GetEnd())]
+        for t in dead:
+            print("prune dangling %s %s %.2f mm" % (t.GetNetname(), b.GetLayerName(t.GetLayer()),
+                                                   t.GetLength() / 1e6), flush=True)
+            b.Delete(t)
+        removed_t += len(dead)
+        b.BuildConnectivity()
+        for v in [x for x in b.GetTracks() if x.Type() == P.PCB_VIA_T]:
+            if not any(nc == v.GetNetCode() and v.HitTest(p, 0) for nc, p in ends):
+                continue
+            touching = [t for t in b.GetTracks() if t.Type() == P.PCB_TRACE_T
+                        and t.GetNetCode() == v.GetNetCode()
+                        and (v.HitTest(t.GetStart(), 0) or v.HitTest(t.GetEnd(), 0))]
+            pads = [p for p in b.GetPads() if p.GetNetCode() == v.GetNetCode()
+                    and p.HitTest(v.GetPosition(), 0)]
+            if len({t.GetLayer() for t in touching}) <= 1 and not pads:
+                b.Delete(v)
+                removed_v += 1
+    return removed_t, removed_v
+
+
+def prune_stubs(b):
+    """Remove fan-out via stubs. A signal via touched by tracks on one layer only
+    and by no pad of its net joins nothing: deleting the via alone leaves those
+    tracks joined where they meet (a dog-bone whose route continues on the same
+    layer) or leaves a dead end that prune_dangling then removes. The candidates
+    go in one batch; if the unconnected count rises they are tested one by one."""
+    sup = gen_pcb.SUPPLY_NETS
+
+    def unconnected():
+        b.BuildConnectivity()
+        return b.GetConnectivity().GetUnconnectedCount(False)
+    b.BuildConnectivity()
+    pads = list(b.GetPads())
+    cands = []
+    for v in [x for x in b.GetTracks() if x.Type() == P.PCB_VIA_T]:
+        if v.GetNetname() in sup or not v.GetNetname():
+            continue
+        touching = [t for t in b.GetTracks() if t.Type() == P.PCB_TRACE_T
+                    and t.GetNetCode() == v.GetNetCode()
+                    and (v.HitTest(t.GetStart(), 0) or v.HitTest(t.GetEnd(), 0))]
+        if len({t.GetLayer() for t in touching}) > 1:
+            continue
+        if any(p.GetNetCode() == v.GetNetCode() and p.HitTest(v.GetPosition(), 0) for p in pads):
+            continue
+        cands.append(v)
+    if not cands:
+        print("prune stubs: no single-layer via found", flush=True)
+        return 0, 0
+    base = unconnected()
+    for v in cands:
+        b.Remove(v)
+    kept = []
+    if unconnected() > base:
+        for v in cands:
+            b.Add(v)
+        unconnected()
+        cands2 = []
+        for v in cands:
+            b.Remove(v)
+            if unconnected() > base:
+                b.Add(v)
+            else:
+                cands2.append(v)
+        cands = cands2
+    after = unconnected()
+    for v in cands:                  # hand the removed vias back, then delete them for good
+        b.Add(v)
+    for v in cands:
+        b.Delete(v)
+    b.BuildConnectivity()
+    print("prune stubs: %d single-layer vias removed (unconnected %d -> %d)"
+          % (len(cands), base, after), flush=True)
+    return len(cands), 0
+
+
 DQ_PREFIXES = ("DQ", "DQS", "DM", "DBI")
 DQ_PAIRS = [[1, 2], [3, 4], [5, 6]]   # In2/In3, In5/In6, In8/In9 (H/V pairs)
 
 
 def dq_lane(net):
-    """Lane index of a byte-lane data net (DQ0.., DQS0.., DM0.., DBI0..), or
-    None for a command/address/control/power net. The alpha prefix is split
-    off, then the first digit run is the lane number, so DQ0_4, DQS0_P and
-    DM0_n all map to lane 0."""
+    """Byte lane (0..8) of a data net, or None for any other net. DQ{lane}_{bit}
+    carries the lane number directly; DQS{k}_P/N is the strobe of lane k % 9
+    (k and k + 9 are the two rows of one column). The alpha prefix is split off
+    and the first digit run is the number."""
     j = 0
     while j < len(net) and net[j].isalpha():
         j += 1
@@ -1034,7 +1995,8 @@ def dq_lane(net):
         i += 1
     if i == j:
         return None
-    return int(net[j:i])
+    k = int(net[j:i])
+    return k % 9 if net[:j] == "DQS" else k
 
 
 def dq_layers(lane):
@@ -1042,9 +2004,28 @@ def dq_layers(lane):
     return DQ_PAIRS[lane % len(DQ_PAIRS)]
 
 
-def j1_power_landings(board, pads):
-    """Land the plane-net finger pads (GND/VDD/VTT) and tie the J1-only nets
-    (VPP/VTT) together. The contact-band rule area forbids vias inside it, so
+def report_landings(board, landed):
+    """Print the plane-net landing vias and, for VPP and VTT, the In10 zone
+    (highest priority) whose outline holds the via: VTT fingers must sit in
+    the VTT island, VPP fingers in the VPP area."""
+    zs = [z for z in board.b.Zones() if z.IsOnLayer(P.In10_Cu)]
+    for net, pin, x, y in landed:
+        if net in ("VPP", "VTT"):
+            pt = P.VECTOR2I(int(round(x * 1e6)), int(round(y * 1e6)))
+            hit = [z for z in zs if z.Outline().Contains(pt)]
+            hit.sort(key=lambda z: -z.GetAssignedPriority())
+            where = hit[0].GetNetname() if hit else "none"
+            print("  landing %-4s pin %-4s via (%.3f, %.3f) In10 zone %s%s"
+                  % (net, pin, x, y, where,
+                     "" if where == net else "   <-- MISMATCH"), flush=True)
+        else:
+            print("  landing %-4s pin %-4s via (%.3f, %.3f)" % (net, pin, x, y),
+                  flush=True)
+
+
+def j1_power_landings(board, pads, verbose=False):
+    """Land the plane-net finger pads (GND/VDD/VPP/VTT) and tie the J1-only nets
+    together. The contact-band rule area forbids vias inside it, so
     each plane finger gets a short straight track up out of the band and a
     via below the keep-out line whose barrel reaches the GND/VDD pours. Nets
     that exist only on the connector are chained pad to pad on their own
@@ -1062,6 +2043,9 @@ def j1_power_landings(board, pads):
     # the second is a co-located hole (DRC holes_co_located). Track the spots
     # already used and place each landing via only once.
     via_spots = set()
+    landed = []
+    old_vias = [(t.GetPosition().x / 1e6, t.GetPosition().y / 1e6, t.GetNetname())
+                for t in board.b.Tracks() if t.Type() == P.PCB_VIA_T]
     for net, plist in sorted(by_net.items()):
         plist.sort()
         code = board.nets[net].GetNetCode()
@@ -1069,18 +2053,40 @@ def j1_power_landings(board, pads):
             for _pin, _pn, x, y, li in plist:
                 layer = LAYERS[li]
                 t = P.PCB_TRACK(board.b)
-                t.SetStart(P.VECTOR2I(int(x * 1e6), int(y * 1e6)))
-                t.SetEnd(P.VECTOR2I(int(x * 1e6), int((OY + vy_card) * 1e6)))
+                t.SetStart(P.VECTOR2I(int(round(x * 1e6)), int(round(y * 1e6))))
+                t.SetEnd(P.VECTOR2I(int(round(x * 1e6)), int(round((OY + vy_card) * 1e6))))
                 t.SetLayer(layer)
-                t.SetWidth(int(TW * 1e6))
+                t.SetWidth(int(round(TW * 1e6)))
                 t.SetNet(board.nets[net])
                 board.b.Add(t)
                 n_tracks += 1
                 spot = (mm2c(x), mm2c(OY + vy_card), code)
                 if spot not in via_spots:
                     via_spots.add(spot)
+                    # a via of the placed board closer than the hole to hole
+                    # rule allows: same net, link the landing track to it
+                    # instead of drilling a second hole beside it
+                    near = [(vx, vy, vn) for vx, vy, vn in old_vias
+                            if math.hypot(vx - x, vy - (OY + vy_card)) < 0.45]
+                    if near:
+                        vx, vy, vn = near[0]
+                        if vn == net:
+                            t = P.PCB_TRACK(board.b)
+                            t.SetStart(P.VECTOR2I(int(round(x * 1e6)), int(round((OY + vy_card) * 1e6))))
+                            t.SetEnd(P.VECTOR2I(int(round(vx * 1e6)), int(round(vy * 1e6))))
+                            t.SetLayer(layer)
+                            t.SetWidth(int(round(TW * 1e6)))
+                            t.SetNet(board.nets[net])
+                            board.b.Add(t)
+                            n_tracks += 1
+                            landed.append((net, _pin, vx, vy))
+                        else:
+                            print("  landing %s pin %s blocked by %s via at (%.3f, %.3f)"
+                                  % (net, _pin, vn, vx, vy), flush=True)
+                        continue
                     add_via(board.b, board.nets[net], (x, OY + vy_card))
                     n_vias += 1
+                    landed.append((net, _pin, x, OY + vy_card))
             continue
         refs = {r for r, _ in nets.get(net, [])}
         if len(refs) != 1 or "J1" not in refs:
@@ -1101,10 +2107,10 @@ def j1_power_landings(board, pads):
                 continue
             x1, y1 = b[2], b[3]
             t = P.PCB_TRACK(board.b)
-            t.SetStart(P.VECTOR2I(int(x0 * 1e6), int(y0 * 1e6)))
-            t.SetEnd(P.VECTOR2I(int(x0 * 1e6), int(vyb * 1e6)))
+            t.SetStart(P.VECTOR2I(int(round(x0 * 1e6)), int(round(y0 * 1e6))))
+            t.SetEnd(P.VECTOR2I(int(round(x0 * 1e6)), int(round(vyb * 1e6))))
             t.SetLayer(LAYERS[0])
-            t.SetWidth(int(TW * 1e6))
+            t.SetWidth(int(round(TW * 1e6)))
             t.SetNet(board.nets[net])
             board.b.Add(t)
             spot = (mm2c(x0), mm2c(vyb), code)
@@ -1113,10 +2119,10 @@ def j1_power_landings(board, pads):
                 add_via(board.b, board.nets[net], (x0, vyb))
                 n_vias += 1
             t = P.PCB_TRACK(board.b)
-            t.SetStart(P.VECTOR2I(int(x1 * 1e6), int(y1 * 1e6)))
-            t.SetEnd(P.VECTOR2I(int(x1 * 1e6), int(vyb * 1e6)))
+            t.SetStart(P.VECTOR2I(int(round(x1 * 1e6)), int(round(y1 * 1e6))))
+            t.SetEnd(P.VECTOR2I(int(round(x1 * 1e6)), int(round(vyb * 1e6))))
             t.SetLayer(LAYERS[7])
-            t.SetWidth(int(TW * 1e6))
+            t.SetWidth(int(round(TW * 1e6)))
             t.SetNet(board.nets[net])
             board.b.Add(t)
             n_tracks += 2
@@ -1124,14 +2130,182 @@ def j1_power_landings(board, pads):
             layer = LAYERS[li]
             for (p0, pn0, x0, y0, _l0), (p1, pn1, x1, y1, _l1) in zip(grp, grp[1:]):
                 t = P.PCB_TRACK(board.b)
-                t.SetStart(P.VECTOR2I(int(x0 * 1e6), int(y0 * 1e6)))
-                t.SetEnd(P.VECTOR2I(int(x1 * 1e6), int(y1 * 1e6)))
+                t.SetStart(P.VECTOR2I(int(round(x0 * 1e6)), int(round(y0 * 1e6))))
+                t.SetEnd(P.VECTOR2I(int(round(x1 * 1e6)), int(round(y1 * 1e6))))
                 t.SetLayer(layer)
-                t.SetWidth(int(TW * 1e6))
+                t.SetWidth(int(round(TW * 1e6)))
                 t.SetNet(board.nets[net])
                 board.b.Add(t)
                 n_tracks += 1
     print("J1 power landings: %d tracks, %d vias" % (n_tracks, n_vias), flush=True)
+    if verbose:
+        report_landings(board, landed)
+
+
+def run_negotiation(router, segs, ids, partner, stats, t0, fam=None):
+    """PathFinder loop over the hops `ids` (segment indices), then legalisation
+    through the exact copper check. Returns the set of hops left open."""
+    fam = fam or {}
+    neg = negotiate.Neg(sys.modules[__name__], router)
+    pf, PF_FAC, HIST_INC = 0.5, 1.5, 0.6
+    PAD = (10.0, 7.0)
+    dead = set()
+    paths = {}
+    tstart = time.time()
+
+    static_len = {}
+    streak = {}
+    hard_ct = {"try": 0, "ok": 0}       # hard pair corridor attempts per iteration
+
+    def reroute(i):
+        seg = segs[i]
+        layers = None
+        pair_path, pair_hop = None, None
+        if i in partner and partner[i] in neg.routes:
+            pr = neg.routes[partner[i]]
+            layers = {l for l, _y, _x in pr.path}
+            pair_path, pair_hop = pr.tracks, partner[i]
+        si_on, pref = fam.get(i, (True, None))
+        sl_ = static_len.get(i)
+        soft = None if sl_ is None else max(DETOUR_REL * sl_, sl_ + DETOUR_ABS)
+        neg.remove(i)
+        kw = dict(soft_cap=soft, pair_path=pair_path, pair_hop=pair_hop, si=si_on, pref=pref)
+        path = None
+        if pair_path is not None:
+            # P is already routed: first attempt confined to the hard pair corridor
+            path = neg.route_hop(i, seg, pf, PAD[0], PAD[1], pair_hard=True, **kw)
+            hard_ct["try"] += 1
+            hard_ct["ok"] += path is not None
+        if path is None and streak.get(i, 0) >= NEG_WIDE_AFTER:
+            # long standing conflict: try the wide box with no detour cap first
+            path = neg.route_hop(i, seg, pf, 18.0, 14.0, max_expand=8_000_000,
+                                 soft_cap=None, pair_path=pair_path, pair_hop=pair_hop,
+                                 si=si_on, pref=pref)
+        if layers is not None and path is None:
+            path = neg.route_hop(i, seg, pf, PAD[0], PAD[1], layers=layers, **kw)
+        if path is None:
+            path = neg.route_hop(i, seg, pf, PAD[0], PAD[1], **kw)
+        if path is None:
+            path = neg.route_hop(i, seg, pf, 18.0, 14.0, max_expand=8_000_000, **kw)
+        if path is None:
+            dead.add(i)
+            return False
+        dead.discard(i)
+        neg.add(i, seg[0], path)
+        return True
+
+    # static shortest path of every hop with no other hop present: the base of
+    # the soft detour cost and the detour statistics
+    t_d = time.time()
+    for i in ids:
+        seg = segs[i]
+        si_on, pref = fam.get(i, (True, None))
+        p0 = neg.route_hop(i, seg, 0.0, PAD[0], PAD[1], si=si_on, pref=pref)
+        if p0 is None:
+            p0 = neg.route_hop(i, seg, 0.0, 18.0, 14.0, max_expand=8_000_000, si=si_on, pref=pref)
+        if p0 is not None:
+            static_len[i] = path_len_mm(p0)
+    print("static shortest paths: %d of %d hops have one (%.0fs)"
+          % (len(static_len), len(ids), time.time() - t_d), flush=True)
+    over = set()
+    best = None
+    todo = list(ids)
+    stall = 0
+    for it in range(NEG_MAX_IT):
+        t_it = time.time()
+        for i in todo:
+            reroute(i)
+        per_hop, bad_cells, bad_vias = neg.conflicts()
+        for i in ids:
+            streak[i] = streak.get(i, 0) + 1 if i in per_hop else 0
+        for i in over:
+            if i in neg.routes:
+                per_hop[i] = per_hop.get(i, 0) + 1
+                for l, t in neg.routes[i].tracks.items():
+                    bad_cells.setdefault(l, set()).update((t[:, 0] * NX + t[:, 1]).tolist())
+        nbad = sum(len(v) for v in bad_cells.values()) + len(bad_vias)
+        # neighbour rip-up: dilate the overused cells by NEG_NEIGH_MM and pull in
+        # clean hops whose path passes through the halo, so they give up space
+        # instead of blocking the conflicting hops forever
+        neigh = set()
+        if bad_cells:
+            r_cells = int(round(NEG_NEIGH_MM / GRID))
+            offs = np.array(disk(r_cells), dtype=np.int64)
+            masks = {}
+            for l, cells in bad_cells.items():
+                m = np.zeros((NY, NX), dtype=bool)
+                idx = np.fromiter(cells, dtype=np.int64, count=len(cells))
+                yy = np.clip((idx // NX)[:, None] + offs[None, :, 0], 0, NY - 1)
+                xx = np.clip((idx % NX)[:, None] + offs[None, :, 1], 0, NX - 1)
+                m[yy.ravel(), xx.ravel()] = True
+                masks[l] = m
+            cand = []
+            for i in ids:
+                if i in per_hop or i not in neg.routes:
+                    continue
+                n = 0
+                for l, t in neg.routes[i].tracks.items():
+                    if l in masks:
+                        n += int(masks[l][t[:, 0], t[:, 1]].sum())
+                if n > 0:
+                    cand.append((n, i))
+            cand.sort(key=lambda kv: (-kv[0], kv[1]))
+            neigh = {i for _n, i in cand[:NEG_NEIGH_FAC * len(per_hop)]}
+        print("neg it %2d: rerouted=%d hops_in_conflict=%d neigh=%d wide=%d hard=%d/%d "
+              "overused_cells=%d dead=%d over=%d pf=%.2f %.0fs (it %.0fs)"
+              % (it, len(todo), len(per_hop), len(neigh),
+                 sum(1 for i in ids if streak.get(i, 0) >= NEG_WIDE_AFTER),
+                 hard_ct["ok"], hard_ct["try"],
+                 nbad, len(dead), len(over), pf,
+                 time.time() - t0, time.time() - t_it), flush=True)
+        hard_ct["try"] = hard_ct["ok"] = 0
+        if best is None or (len(per_hop), nbad) < best[0]:
+            best = ((len(per_hop), nbad), {i: r.path for i, r in neg.routes.items() if i not in over},
+                    dict(per_hop), {l: set(v) for l, v in bad_cells.items()},
+                    set(bad_vias))
+            stall = 0
+        else:
+            stall += 1
+        if not per_hop or time.time() - tstart > NEG_TIME_CAP or stall >= 25:
+            break
+        neg.add_history(bad_cells, bad_vias, HIST_INC)
+        pf = min(pf * PF_FAC, 500.0)
+        todo = [i for i in ids if i in per_hop or i in neigh]
+    (_n, paths, per_hop, bad_cells, bad_vias) = best
+    # overuse map of the best state: 10 mm columns per layer
+    colmap = {}
+    for l, cells in bad_cells.items():
+        for f in cells:
+            key = (l, int((c2mm(f % NX) - OX) // 10))
+            colmap[key] = colmap.get(key, 0) + 1
+    print("overuse map (layer index, 10 mm column from card left): %s"
+          % sorted(colmap.items()), flush=True)
+    print("overused vias: %d" % len(bad_vias), flush=True)
+    for i, n_bad in sorted(per_hop.items(), key=lambda kv: -kv[1])[:25]:
+        a, c = segs[i][1], segs[i][2]
+        print("  conflict hop %s %d: %d cells (%.1f,%.1f)->(%.1f,%.1f) pads=%s/%s"
+              % (segs[i][0], i, n_bad, a[0], a[1], c[0], c[1],
+                 segs[i][3], segs[i][4]), flush=True)
+    # legalisation: clean hops first, then the ones still in conflict, fewest
+    # conflicting cells first; the exact check decides, an illegal track is
+    # never committed
+    order = sorted(paths, key=lambda i: (per_hop.get(i, 0), i))
+    opened = set(i for i in ids if i not in paths)
+    n_ok = n_rej = 0
+    for i in order:
+        ok, margin, item = router.commit_checked(segs[i][0], paths[i], i)
+        if ok:
+            n_ok += 1
+            stats["routed"] += 1
+        else:
+            n_rej += 1
+            stats["rejected"] += 1
+            opened.add(i)
+            print("legal reject %s hop %d conflict=%d margin %.4f %s"
+                  % (segs[i][0], i, per_hop.get(i, 0), margin, item), flush=True)
+    print("legalised: %d hops committed, %d rejected by the exact check, %d without path"
+          % (n_ok, n_rej, len(ids) - len(paths)), flush=True)
+    return opened
 
 
 def main():
@@ -1140,31 +2314,57 @@ def main():
     path = os.path.join(hw, "ddr4-rdimm-128gb.kicad_pcb")
     fanout = load_fanout(hw)
     t0 = time.time()
+    if "--plan" in sys.argv:
+        # dry check: build the net plan from the placed board and stop
+        b = P.LoadBoard(path)
+        chains, unplanned = plan_nets(fanout, pad_sites(b))
+        plan_summary(chains, unplanned)
+        return 1 if unplanned else 0
     board = Board(path)
+    all_pads = pad_sites(board.b)
     pads = j1_pad_sites(board)
     # the finger landings go on before the router rasterises, so its keep-out
     # masks and copper index see them
-    j1_power_landings(board, pads)
+    j1_power_landings(board, pads, verbose=True)
     board._rasterise()
     router = Router(board, fanout)
+    global VOID_MASKS
+    tv = time.time()
+    VOID_MASKS = ref_void_masks(path)
+    print("reference plane voids: %s cells per layer, %.0fs"
+          % ([int((VOID_MASKS[l] & ~router.field).sum()) for l in range(len(LAYERS))],
+             time.time() - tv), flush=True)
     stats = {"routed": 0, "open": 0, "rejected": 0}
 
-    # expand the net plan into segments; a finger pad endpoint pins the
-    # segment to its copper and releases with the wider pad disc. seg_side
-    # records the branch chain each CA segment belongs to ("lead-in" marks
-    # the J1 -> U1 controller lead folded onto the left branch).
+    chains, unplanned = plan_nets(fanout, all_pads)
+    plan_summary(chains, unplanned)
+
+    # expand the chains into segments. An endpoint is (x, y, layer, release):
+    # a pad endpoint pins the segment to its copper and releases with its own
+    # disc. seg_chain records (net, chain number) of each segment, chain_info
+    # the (family, label) of each chain.
     segs = []
-    seg_side = []
-    for net, chains in plan_nets(fanout, pads):
-        for side, pts in enumerate(chains):
-            for a, c in zip(pts, pts[1:]):
-                ra = RELEASE_PAD if a[2] is not None else None
-                rc = RELEASE_PAD if c[2] is not None else None
-                segs.append((net, a, c, a[2], c[2], ra, rc))
-                seg_side.append((net, side))
+    seg_chain = []
+    chain_info = []
+    chain_nodes = []
+    chain_hops = []
+    for cn_, (net, fam, label, pts, nodes) in enumerate(chains):
+        chain_info.append((net, fam, label))
+        chain_nodes.append(nodes)
+        hops = []
+        for a, c in zip(pts, pts[1:]):
+            if math.hypot(a[0] - c[0], a[1] - c[1]) < 0.02:
+                hops.append(None)
+                continue        # two endpoints on one site: nothing to route
+            segs.append((net, a, c, a[2], c[2], a[3], c[3]))
+            seg_chain.append((net, cn_))
+            hops.append(len(segs) - 1)
+        chain_hops.append(hops)
 
     def attempt(seg, layers, relax, pad_x, pad_y, max_expand, seg_idx=None):
         net, a, c, sa, sc, ra, rc = seg
+        # a pad endpoint lives on one copper: that layer joins the search set
+        layers = sorted(set(layers) | {x for x in (sa, sc) if x is not None})
         cells = router.route_segment(net, (a[0], a[1]), (c[0], c[1]),
                                      layers=layers,
                                      relax=relax or net in RELAX_NETS,
@@ -1183,41 +2383,56 @@ def main():
         stats["routed"] += 1
         return True
 
-    # Main pass: longest segments first, so the long cross-board runs keep
-    # clear corridors before the short ones fill the board. Own-net crossing is
-    # allowed from the start: a chain hop may pass over its own earlier copper
-    # (same net, so no clearance violation and no stub penalty that matters
-    # here), which stops the chains from boxing themselves in. Foreign copper
-    # and the board edge still block, and every commit goes through the exact
-    # copper check, so the board stays violation-free.
-    order = sorted(range(len(segs)),
-                   key=lambda i: -math.hypot(segs[i][1][0] - segs[i][2][0],
-                                             segs[i][1][1] - segs[i][2][1]))
+    def is_finger(i):
+        return RELEASE_PAD in (segs[i][5], segs[i][6])
+
     # Dedicated edge-comb pass first, in pin order: a segment that ends on an
     # edge connector finger pad is pinned to that finger's copper (F.Cu or B.Cu)
     # and has no fan-out via of its own, so it cannot seed from the inner-layer
     # set. Route those segments on all eight signal layers before the internal
     # chains run, sweeping the comb along the J1 edge in pin order so the escape
     # corridors fill in sequence and early runs do not cut across the paths of
-    # later fingers. Everything else keeps the inner-layer main pass, longest
-    # first.
+    # later fingers. Everything else keeps the inner-layer passes.
     def _finger_x(i):
         s = segs[i]
         for ep in (s[1], s[2]):
-            if ep[2] is not None:
+            if ep[3] == RELEASE_PAD:
                 return ep[0]
         return 0.0
-    finger_ids = [i for i in range(len(segs))
-                  if segs[i][3] is not None or segs[i][4] is not None]
-    finger = sorted(finger_ids, key=_finger_x)
-    body = [i for i in order
-            if segs[i][3] is None and segs[i][4] is None]
+    # the U15 ground pad is reserved first, before the corridors fill
+    # the U15 ground pad (pin 4) lands on the GND planes through the nearest
+    # GND via of the board: a checked F.Cu stub, no via on the pad (the back
+    # side of the pad is occupied by a termination)
+    u15 = u15_pad_sites(board)
+    gnd = u15.get("4")
+    if gnd is not None and "GND" in board.nets:
+        gv = sorted((math.hypot(t.GetPosition().x / 1e6 - gnd[0],
+                                t.GetPosition().y / 1e6 - gnd[1]),
+                     t.GetPosition().x / 1e6, t.GetPosition().y / 1e6)
+                    for t in board.b.Tracks()
+                    if t.Type() == P.PCB_VIA_T and t.GetNetname() == "GND")
+        done = False
+        for _d, vx, vy in gv[:8]:
+            if _d < 0.3:
+                continue
+            for lyr in ([0], ALL_SIG):
+                if attempt(("GND", (gnd[0], gnd[1], 0, PASSIVE_RELEASE),
+                            (vx, vy, None, None), 0, None, PASSIVE_RELEASE, None),
+                           lyr, False, 4.0, 4.0, 60000):
+                    done = True
+                    break
+            if done:
+                break
+        print("U15 GND pad stub: %s" % ("routed" if done else "OPEN"), flush=True)
+
+    finger = sorted((i for i in range(len(segs)) if is_finger(i)), key=_finger_x)
+    body = [i for i in range(len(segs)) if not is_finger(i)]
     open_idx = []
-    for n, i in enumerate(finger):
+    body = list(range(len(segs)))      # the finger hops join the negotiation too
+    for n, i in enumerate([]):
         # the finger runs are long cross-board hops (up to ~64 mm); a low pop
         # cap strands them as opens even though a path exists, so the comb pass
-        # runs with a high cap on the still-clean board (measured: 39 -> 78 of
-        # 124 finger segments route at 300k vs 60k)
+        # runs with a high cap on the still-clean board
         if not attempt(segs[i], ALL_SIG, True, 6.0, 4.0, 300000, i):
             open_idx.append(i)
         if (n + 1) % 100 == 0:
@@ -1227,118 +2442,79 @@ def main():
     print("comb pass done: %d finger segments, routed=%d open=%d %.0fs"
           % (len(finger), stats["routed"], len(open_idx), time.time() - t0),
           flush=True)
-    # DQ bus-grouping pass: the byte-lane data nets (DQ/DQS/DM/DBI) are routed
-    # as ordered bundles, lane by lane, each lane pinned to its own orthogonal
-    # inner layer pair, in geometric order from the J1 edge inward toward the
-    # DRAM columns. Doing this before the sparse command/address traces run
-    # keeps the inter-column corridors coherent for the lane that needs them;
-    # a segment whose pair is full falls through to the negotiated retry rounds
-    # with all layers, so no dedicated-pair segment is lost.
+    # DQ bus-grouping pass: the byte-lane data nets (DQ/DQS) are routed as
+    # ordered bundles, lane by lane, each lane pinned to its own orthogonal
+    # inner layer pair, from the J1 side inward toward the DRAM columns. A
+    # segment whose pair is full falls through to the negotiated retry rounds
+    # with all layers.
     dq_body = [i for i in body if dq_lane(segs[i][0]) is not None]
     sparse_body = [i for i in body if dq_lane(segs[i][0]) is None]
-    lanes = {}
-    for i in dq_body:
-        lanes.setdefault(dq_lane(segs[i][0]), []).append(i)
-    dq_open0 = len(open_idx)
-    dq_routed0 = stats["routed"]
-    for lane in sorted(lanes):
-        layers = dq_layers(lane)
-        # geometric order: the J1 edge sits at high board y and the DRAM
-        # columns inward at lower y, so sweep each lane from the J1 side in
-        idxs = sorted(lanes[lane],
-                      key=lambda i: -(segs[i][1][1] + segs[i][2][1]))
-        for i in idxs:
-            if not attempt(segs[i], layers, True, 6.0, 4.0, 200000, i):
-                open_idx.append(i)
-        print("dq lane %d: %d segments on layers %s routed=%d open=%d %.0fs"
-              % (lane, len(idxs), layers, stats["routed"], len(open_idx),
-                 time.time() - t0), flush=True)
-    print("dq bus pass done: %d segments, routed=%d open=%d %.0fs"
-          % (len(dq_body), stats["routed"] - dq_routed0,
-             len(open_idx) - dq_open0, time.time() - t0), flush=True)
-    # CA chain bus-grouping pass: the register-driven command/address chains
-    # and the remaining per-rank chains are routed net by net in fly-by order
-    # (hop by hop from the register outward), not globally longest-first.
-    # Chain order keeps a net's corridors coherent hop to hop and lets each
-    # chain complete prefix by prefix; the DIRCOST factors keep the orthogonal
-    # inner-layer pairs (In2/In3, In5/In6, In8/In9) preferred per hop, the same
-    # dedicated-pair discipline the DQ buses run under. Under the dual-branch
-    # topology every CA branch hop stays within its half of the field (the
-    # register reaches its nearest column first), so the column hops keep the
-    # tight box and cap and no cross-board wrap remains.
     by_net = {}
     for i in sparse_body:
         by_net.setdefault(segs[i][0], []).append(i)
+
     def long_hop(i):
         a, c = segs[i][1], segs[i][2]
         return math.hypot(a[0] - c[0], a[1] - c[1]) > 25.0
 
-    # CA chain priority pass: the register-driven command/address chains run
-    # first, net by net in fly-by order. Each hop is negotiated on the spot:
-    # a long hop that the inner-layer attempt strands gets one immediate
-    # wide-box all-layer retry, and a hop that still fails breaks the chain,
-    # so the rest of that net goes to the retry rounds instead of consuming
-    # corridors a live chain needs.
-    ca_ids = sorted(n for n in by_net if n in D.CA_FLYBY)
+    def hop_open_msg(i):
+        a, c = segs[i][1], segs[i][2]
+        print("hop open %s %d len %.1f (%.2f,%.2f)->(%.2f,%.2f)"
+              % (segs[i][0], i, math.hypot(a[0] - c[0], a[1] - c[1]),
+                 a[0], a[1], c[0], c[1]), flush=True)
+
+    # Negotiated congestion pass for the CA fly-by chains and the clock
+    # chains (negotiate.py): all hops compete for the channels at once, costs
+    # settle who yields, then the result is legalised hop by hop through the
+    # exact copper check. DQ, the finger comb and the earlier passes are fixed
+    # obstacles (they were routed before).
+    sparse_set = set(sparse_body)
+    neg_ids = list(body)          # every signal hop competes in one negotiation
+    hop_no = {}
+    for cn_, hops in enumerate(chain_hops):
+        for h, i in enumerate(hops):
+            if i is not None:
+                hop_no[i] = (h, cn_)
+    def neg_key(i):
+        net = segs[i][0]
+        return (hop_no[i][0], net[3:] if net[:3] in ("QA_", "QB_") else net, net)
+    fam = {}
+    for i in neg_ids:
+        net = segs[i][0]
+        ln_ = dq_lane(net)
+        if ln_ is not None:
+            fam[i] = (True, tuple(dq_layers(ln_)))
+        elif net in CHAIN_NETS:
+            fam[i] = (True, None)
+        else:
+            fam[i] = (False, None)
+    neg_ids.sort(key=neg_key)
     ca_routed0 = stats["routed"]
     ca_open0 = len(open_idx)
-    # Traversal pre-pass: every long hop (>= 25 mm) is routed before any short
-    # CA hop. Under the dual-branch topology the CA branches carry no hop above
-    # ~12 mm (the register reaches its nearest column first), so this pre-pass
-    # finds nothing on CA nets and is a no-op; it stays for any long hop the
-    # per-rank reference chains may still carry.
-    trav_done = set()
-    trav_try = 0
-    for net in ca_ids:
-        for i in sorted(by_net[net]):
-            if long_hop(i):
-                trav_try += 1
-                if attempt(segs[i], INNER, True, 14.0, 10.0, 500000, i):
-                    trav_done.add(i)
-    # failures are not recorded here: the per-net loop below retries them and
-    # records the final state, so open_idx stays free of stale entries
-    print("traversal pre-pass done: %d/%d long hops, routed=%d %.0fs"
-          % (len(trav_done), trav_try, stats["routed"] - ca_routed0,
-             time.time() - t0), flush=True)
-    n_alive = 0
-    for net in ca_ids:
-        n_ok = 0
-        for i in sorted(by_net[net]):
-            if i in trav_done:
-                n_ok += 1
+    partner = {}
+    chain_of = {(chain_info[c][0], chain_info[c][2]): c for c in range(len(chain_info))}
+    for cn_, hops in enumerate(chain_hops):
+        nm, _f, lb = chain_info[cn_]
+        if (nm in CLOCK_NETS or nm.startswith("DQS")) and nm.endswith("_N"):
+            cp_ = chain_of.get((nm[:-1] + "P", lb))
+            if cp_ is None or len(chain_hops[cp_]) != len(hops):
                 continue
-            if long_hop(i):
-                # already tried in the pre-pass on a cleaner board; a retry
-                # here would only face more copper. Record and move on; the
-                # retry/rip-up/repair passes escalate on it later.
-                ok = False
-                a, c = segs[i][1], segs[i][2]
-                print("hop open %s %d len %.1f (%.2f,%.2f)->(%.2f,%.2f)"
-                      % (net, i, math.hypot(a[0] - c[0], a[1] - c[1]),
-                         a[0], a[1], c[0], c[1]), flush=True)
-            else:
-                ok = attempt(segs[i], INNER, True, 6.0, 4.0, 120000, i)
-                if not ok:
-                    # a stranded short hop (the RCD-crossing runs and the
-                    # column-gap threads) gets one immediate all-layer retry
-                    ok = attempt(segs[i], ALL_SIG, True, 14.0, 10.0, 200000, i)
-            if not ok:
-                open_idx.append(i)
-                a, c = segs[i][1], segs[i][2]
-                print("hop open %s %d len %.1f (%.2f,%.2f)->(%.2f,%.2f)"
-                      % (net, i, math.hypot(a[0] - c[0], a[1] - c[1]),
-                         a[0], a[1], c[0], c[1]), flush=True)
-            else:
-                n_ok += 1
-        n_alive += (n_ok == len(by_net[net]))
-        print("ca chain %-8s %d/%d %.0fs"
-              % (net, n_ok, len(by_net[net]), time.time() - t0), flush=True)
-    print("ca chain pass done: %d/%d chains intact, routed=%d open=%d %.0fs"
-          % (n_alive, len(ca_ids), stats["routed"] - ca_routed0,
-             len(open_idx) - ca_open0, time.time() - t0), flush=True)
-    # Remaining chains (per-rank CK/CS and the reference nets) run the same
-    # chain-order, length-capped pass without negotiation.
-    net_ids = sorted(n for n in by_net if n not in D.CA_FLYBY)
+            for h, i in enumerate(hops):
+                if i is not None and chain_hops[cp_][h] is not None:
+                    partner[i] = chain_hops[cp_][h]
+    neg_open = run_negotiation(router, segs, neg_ids, partner, stats, t0, fam)
+    for i in neg_ids:
+        if i in neg_open:
+            open_idx.append(i)
+    if "--neg-only" in sys.argv:
+        return 0
+    print("negotiated CA/clock pass done: %d hops, routed=%d open=%d %.0fs"
+          % (len(neg_ids), stats["routed"] - ca_routed0, len(open_idx) - ca_open0,
+             time.time() - t0), flush=True)
+    # Remaining chains (ZQ and pull-up stubs, the register reference tree,
+    # the rest of VREFCA) run the same chain-order, length-capped pass without
+    # negotiation.
+    net_ids = []          # every hop went through the negotiation above
     for n, net in enumerate(net_ids):
         # segs were built hop by hop along each chain, so the segment indices
         # inside a net are already in fly-by order
@@ -1424,7 +2600,7 @@ def main():
                     # the CA chains and the DQ buses are protected: tearing
                     # their copper to free a corridor breaks a fly-by chain or
                     # a routed data bus, which costs more than the corridor
-                    if bnet in D.CA_FLYBY or bnet.startswith(DQ_PREFIXES):
+                    if bnet in CHAIN_NETS or bnet.startswith(DQ_PREFIXES):
                         continue
                     if (bx0 <= xc + Rc and bx1 >= xc - Rc
                             and by0 <= yc + Rc and by1 >= yc - Rc):
@@ -1439,6 +2615,9 @@ def main():
         print("rip-up round %d: tearing up %d segments, %d opens"
               % (rip_round, len(rip), len(open_idx)), flush=True)
         old_log = router.commit_log
+        # the round is a transaction: the router before the rip-up is kept and
+        # restored when the round does not lower the open count
+        pre_router, pre_open = router, list(open_idx)
         nboard = Board(hw_path)
         j1_power_landings(nboard, pads)
         nboard._rasterise()
@@ -1465,6 +2644,10 @@ def main():
         open_idx = sorted(set(still) | set(torn_open)) + rest
         print("rip-up round %d done: recovered=%d open=%d %.0fs"
               % (rip_round, rec, len(open_idx), time.time() - t0), flush=True)
+        if len(open_idx) >= len(pre_open):
+            router, open_idx = pre_router, pre_open
+            print("rip-up round %d reverted: %d opens kept" % (rip_round, len(open_idx)),
+                  flush=True)
 
     # Chain repair: the fly-by chains that lost only a few hops get their open
     # segments one more time with escalated caps, on the rip-up board whose
@@ -1476,7 +2659,7 @@ def main():
     REPAIR_HOP_BUDGET = 140
     open_by_net = {}
     for i in open_idx:
-        if segs[i][0] in D.CA_FLYBY:
+        if segs[i][0] in CHAIN_NETS:
             open_by_net.setdefault(segs[i][0], []).append(i)
     repair = []
     for net in sorted(open_by_net, key=lambda n: (len(open_by_net[n]), n)):
@@ -1507,7 +2690,7 @@ def main():
     FINISH_NET_MAX_OPEN = 7
     open2 = {}
     for i in open_idx:
-        if segs[i][0] in D.CA_FLYBY:
+        if segs[i][0] in CHAIN_NETS:
             open2.setdefault(segs[i][0], []).append(i)
     fin = []
     for net in sorted(open2, key=lambda n: (len(open2[n]), n)):
@@ -1531,50 +2714,325 @@ def main():
           % (rec2, sum(1 for n in open2 if len(open2[n]) <= FINISH_NET_MAX_OPEN),
              len(open_idx), time.time() - t0), flush=True)
 
+    # Swap repair: an open hop whose free corridor is occupied by a few
+    # committed hops of other nets. The corridor is planned on a clean board,
+    # the foreign hops inside it are torn up, the open hop is routed first and
+    # the torn hops are re-routed around the new copper. The whole thing is a
+    # transaction: the router and the open list are restored when any attempt
+    # fails, so no routed hop is ever lost.
+    swap_closed = 0
+    swap_open0 = len(open_idx)
+    sb = Board(hw_path)
+    j1_power_landings(sb, pads)
+    sb._rasterise()
+    sr = Router(sb, fanout)
+    for i in list(open_idx):
+        seg = segs[i]
+        net = seg[0]
+        a, c = seg[1], seg[2]
+        # union of the hops torn by every layer set (reverted and "too many"
+        # ones included): the final mini negotiation reroutes them together
+        tear_union = set()
+        for ls in SWAP_LAYER_SETS:
+            lay = ALL_SIG if ls is None else list(ls)
+            p = sr.route_segment(net, (a[0], a[1]), (c[0], c[1]),
+                                 layers=sorted(set(lay)
+                                               | {x for x in (seg[3], seg[4])
+                                                 if x is not None}),
+                                 relax=True, pad_x=14.0, pad_y=10.0,
+                                 max_expand=300000, start_layer=seg[3],
+                                 end_layer=seg[4], radius_a=seg[5], radius_b=seg[6])
+            if p is None:
+                print("swap repair %s layers %s: skipped (no corridor)"
+                      % (net, ls), flush=True)
+                continue
+            # conflict cells: the corridor of the open hop grown by the halo on
+            # its own layer, plus a wider disc around every via of the corridor
+            # on all layers, so a torn hop cannot leave a via inside the new path
+            halo = {l: set() for l in range(len(LAYERS))}
+            for (l, y, x) in p:
+                for dy, dx in disk(SWAP_HALO):
+                    halo[l].add((y + dy, x + dx))
+            for k in range(1, len(p)):
+                if p[k][0] != p[k - 1][0]:
+                    for l in range(len(LAYERS)):
+                        for dy, dx in disk(SWAP_HALO + 4):
+                            halo[l].add((p[k][1] + dy, p[k][2] + dx))
+            tear = []
+            for j, (bnet, bpath, bidx) in enumerate(router.commit_log):
+                if bnet == net or bidx is None:
+                    continue
+                if any((y, x) in halo[l] for (l, y, x) in bpath):
+                    tear.append(j)
+            if not tear:
+                print("swap repair %s layers %s: skipped (no conflict)"
+                      % (net, ls), flush=True)
+                continue
+            if len(tear) > SWAP_MAX_TEAR:
+                print("swap repair %s layers %s: skipped (too many: %d)"
+                      % (net, ls, len(tear)), flush=True)
+                for j in tear:
+                    bidx = router.commit_log[j][2]
+                    if bidx is not None and bidx < len(segs):
+                        tear_union.add(bidx)
+                continue
+            for j in tear:
+                bidx = router.commit_log[j][2]
+                if bidx is not None and bidx < len(segs):
+                    tear_union.add(bidx)
+            pre_router, pre_open = router, list(open_idx)
+            nb = Board(hw_path)
+            j1_power_landings(nb, pads)
+            nb._rasterise()
+            router = Router(nb, fanout)
+            tear_set = set(tear)
+            for j, (bnet, bpath, bidx) in enumerate(pre_router.commit_log):
+                if j not in tear_set:
+                    router.commit_unchecked(bnet, bpath, bidx)
+            all_ok = attempt(segs[i], sorted(set(lay)
+                                             | {x for x in (seg[3], seg[4])
+                                               if x is not None}),
+                             True, 14.0, 10.0, 300000, i)
+            if not all_ok:
+                all_ok = attempt(segs[i], ALL_SIG, True, 14.0, 10.0, 300000, i)
+            failed = [] if all_ok else [net]
+            for j in tear:
+                bidx = pre_router.commit_log[j][2]
+                if bidx is None or bidx >= len(segs):
+                    continue
+                if not (attempt(segs[bidx], ALL_SIG, True, 14.0, 10.0, 300000, bidx) or
+                        attempt(segs[bidx], ALL_SIG, True, 18.0, 14.0, 600000, bidx)):
+                    all_ok = False
+                    failed.append(segs[bidx][0])
+            if all_ok:
+                open_idx.remove(i)
+                swap_closed += 1
+                print("swap repair %s layers %s: tore %d hops (%s), closed"
+                      % (net, ls, len(tear),
+                         ", ".join(pre_router.commit_log[j][0] for j in tear)),
+                      flush=True)
+                break
+            else:
+                router, open_idx = pre_router, pre_open
+                print("swap repair %s layers %s: tore %d hops (%s), reverted, failed: %s"
+                      % (net, ls, len(tear),
+                         ", ".join(pre_router.commit_log[j][0] for j in tear),
+                         ", ".join(failed)), flush=True)
+        # last strategy for a hop still open after all layer sets: a fresh
+        # PathFinder negotiation over the open hop and the union of the hops
+        # torn by the layer sets, everything else stays fixed. Two hops that
+        # each unroute on an empty board in any order are mutually contested,
+        # which the one-at-a-time A* above cannot resolve.
+        if i in open_idx and 0 < len(tear_union) <= SWAP_NEG_MAX_TEAR:
+            pre_router, pre_open = router, list(open_idx)
+            nb = Board(hw_path)
+            j1_power_landings(nb, pads)
+            nb._rasterise()
+            router = Router(nb, fanout)
+            for j, (bnet, bpath, bidx) in enumerate(pre_router.commit_log):
+                if bidx not in tear_union:
+                    router.commit_unchecked(bnet, bpath, bidx)
+            ids_n = [i] + sorted(tear_union)
+            still = run_negotiation(router, segs, ids_n,
+                                    {k: v for k, v in partner.items()
+                                     if k in ids_n and v in ids_n},
+                                    stats, t0,
+                                    {k: fam[k] for k in ids_n if k in fam})
+            if not still:
+                open_idx.remove(i)
+                swap_closed += 1
+                print("swap negotiation %s: %d hops, closed"
+                      % (net, len(ids_n)), flush=True)
+            else:
+                router, open_idx = pre_router, pre_open
+                print("swap negotiation %s: %d hops, reverted, open: %s"
+                      % (net, len(ids_n),
+                         ", ".join(segs[k][0] for k in sorted(still))),
+                      flush=True)
+    print("swap repair: %d of %d opens closed, %.0fs"
+          % (swap_closed, swap_open0, time.time() - t0), flush=True)
+
+    swaps = []
+    swapped_at = {}
+    open_set = set(open_idx)
+
+    # Tree attach (non fly-by nets): a hop that stays open may land on any
+    # copper of its own net that is already connected to the net root.
+    TREE_FAMS = ("QVREF", "ZQ", "PULL", "HOST", "SPD")
+    def comp_of(net, root):
+        """Node coordinates (rounded) joined to root by committed hops of net."""
+        adj = {}
+        for j2, (n2, _c) in enumerate(seg_chain):
+            if n2 != net or j2 in open_set:
+                continue
+            a2, c2 = segs[j2][1], segs[j2][2]
+            ka, kc = (round(a2[0], 3), round(a2[1], 3)), (round(c2[0], 3), round(c2[1], 3))
+            adj.setdefault(ka, set()).add(kc)
+            adj.setdefault(kc, set()).add(ka)
+        seen = {root}
+        stack = [root]
+        while stack:
+            u = stack.pop()
+            for v in adj.get(u, ()):
+                if v not in seen:
+                    seen.add(v)
+                    stack.append(v)
+        return seen
+    pad_coords = set()
+    for sg in segs:
+        for ep in (sg[1], sg[2]):
+            if len(ep) > 2 and ep[2] is not None:
+                pad_coords.add((round(ep[0], 3), round(ep[1], 3)))
+    n_tree = 0
+    for cn_, (cnet, cfam, clabel, _pts, nodes) in enumerate(chains):
+        if cfam not in TREE_FAMS:
+            continue
+        root = (round(chains[cn_][3][0][0], 3), round(chains[cn_][3][0][1], 3))
+        for h, i in enumerate(chain_hops[cn_]):
+            if i is None or i not in open_set:
+                continue
+            comp = comp_of(cnet, root)
+            c = segs[i][2]
+            ck = (round(c[0], 3), round(c[1], 3))
+            if ck in comp:
+                continue
+            code = router.netcode(cnet)
+            tg = []
+            for (bn, bpath, bidx) in router.commit_log:
+                if bn != cnet or bidx is None or bidx >= len(seg_chain):
+                    continue
+                a2, c2 = segs[bidx][1], segs[bidx][2]
+                if (round(a2[0], 3), round(a2[1], 3)) not in comp and \
+                   (round(c2[0], 3), round(c2[1], 3)) not in comp:
+                    continue
+                for (li_, y_, x_) in bpath[::20]:
+                    tg.append((math.hypot(c2mm(x_) - c[0], c2mm(y_) - c[1]),
+                               c2mm(x_), c2mm(y_), li_))
+            for (xx, yy) in comp:
+                if (xx, yy) in pad_coords:
+                    continue    # an SMD pad is reachable only on its own layer
+                tg.append((math.hypot(xx - c[0], yy - c[1]), xx, yy, None))
+            tg.sort(key=lambda t: t[0])
+            done = False
+            for d, tx, ty, tl in tg[:8]:
+                if d < 0.3:
+                    continue
+                seg = (cnet, segs[i][2], (tx, ty, tl, None), segs[i][4], tl,
+                       segs[i][6], None)
+                segs.append(seg)
+                seg_chain.append((cnet, cn_))
+                k = len(segs) - 1
+                if attempt(seg, INNER, True, 8.0, 6.0, 200000, k) or \
+                   attempt(seg, ALL_SIG, True, 14.0, 10.0, 300000, k):
+                    done = True
+                    break
+            if done:
+                open_set.discard(i)
+                n_tree += 1
+                print("tree attach %s hop %d landed on own copper" % (cnet, h), flush=True)
+    open_idx = [i for i in open_idx if i in open_set]
+    print("tree attach: %d hops closed, %d opens left, %.0fs"
+          % (n_tree, len(open_idx), time.time() - t0), flush=True)
+
     for i in open_idx:
         net, a, c = segs[i][0], segs[i][1], segs[i][2]
         print("open: %s (%.2f, %.2f) -> (%.2f, %.2f)"
               % (net, a[0], a[1], c[0], c[1]))
 
-    # SPD bus: U1 fan-out sites straight to the U15 pads on F.Cu, the EEPROM
-    # carries no fan-out vias of its own. VDDSPD also runs through the net
-    # plan with its J1 endpoint; the extra F.Cu link is a harmless second
-    # connection of the same net.
-    u15 = u15_pad_sites(board)
-    nets = D.net_pins()
-    for net in sorted(SPD_NETS):
-        pins = nets.get(net, [])
-        u1 = next(((r, p) for r, p in pins if r == "U1"), None)
-        p15 = next(((r, p) for r, p in pins if r == "U15"), None)
-        if u1 is None or p15 is None:
-            continue
-        site = fanout.get((u1[0], u1[1]))
-        pad = u15.get(p15[1])
-        if site is None or pad is None:
-            print("no endpoint: %s" % net)
-            continue
-        attempt((net, (site[0], site[1], None), (pad[0], pad[1], None),
-                 None, None, None, None),
-                [LAYERS.index(P.F_Cu)], False, 6.0, 4.0, None)
+    if os.environ.get("RDIMM_DUMP_STATE"):
+        # offline analysis of the clock pairs: state just before the pair pass
+        import pickle
+        import shutil
+        dump = os.environ["RDIMM_DUMP_STATE"]
+        with open(dump, "wb") as fh:
+            pickle.dump({"segs": segs, "partner": partner, "open_idx": list(open_idx),
+                         "commit_log": router.commit_log}, fh)
+        shutil.copy(hw_path, dump + ".kicad_pcb")
+        print("state dumped to %s" % dump, flush=True)
 
-    # the U15 ground pad lands on the GND planes through a via on the pad
-    gnd = u15.get("4")
-    if gnd is not None and "GND" in board.nets:
-        add_via(board.b, board.nets["GND"], gnd)
+    def rebuild(base, skip):
+        nb = Board(hw_path)
+        j1_power_landings(nb, pads)
+        nb._rasterise()
+        rt = Router(nb, fanout)
+        for (bnet, bpath, bidx) in base.commit_log:
+            if bidx not in skip:
+                rt.commit_unchecked(bnet, bpath, bidx)
+        return rt
 
+    router = pair_leg_reroute(router, rebuild, segs, partner, open_idx)
+
+    # SPD bus: U15 is a node of the SPD chain plan (J1, U15, U1), so its
+    # links route with the rest of the tree families.
+    t_s = time.time()
+    # clock pairs only: the tree nets (CA, DQ) carry many same net branches
+    # whose straightened overlaps leave copper slivers
+    st_ = straighten_routes(router, CLOCK_NETS)
+    print('straighten: %d runs, %d -> %d segments, %.0f mm saved, %.0fs'
+          % (st_['runs'], st_['segs_before'], st_['segs_after'], st_['mm_saved'],
+             time.time() - t_s), flush=True)
+    stitch_pass(board, router)
+    print("corner fence: %d GND vias" % corner_fence(board, router), flush=True)
     n_tracks, n_vias = emit(board, router)
+    print("prune: %d dangling tracks, %d vias removed" % prune_dangling(board.b), flush=True)
+    prune_stubs(board.b)
+    prune_dangling(board.b)
+    if "--tune" in sys.argv:
+        import tune
+        flat = {}
+        for cn_, (cnet, cfam, clabel, _pts, nodes) in enumerate(chains):
+            if cfam in ("CA", "CLK"):
+                k_ = cnet if clabel in ("", None) or cfam == "CLK" else "%s/%s" % (cnet, clabel)
+                flat[k_] = [tuple(x) for x in nodes]
+        t_t = time.time()
+        T = tune.Tuner(board.b, flat)
+        print("tune pair mismatch raw: %s" % (tune.pair_mismatch(T),), flush=True)
+        print("tune dq: %s" % tune.tune_dq(T), flush=True)
+        print("tune arrival: %s" % tune.tune_arrival(T), flush=True)
+        print("tune pair mismatch after arrival: %s" % (tune.pair_mismatch(T),), flush=True)
+        print("tune pairs: %s" % tune.match_pairs(T), flush=True)
+        print("tune pair mismatch after pairs: %s" % (tune.pair_mismatch(T),), flush=True)
+        print("tune: %d nets lengthened, %.1f mm added in total, %d shortfalls, %.0fs"
+              % (len(T.added), sum(T.added.values()), len(T.fail), time.time() - t_t), flush=True)
+        for fam_, pat_ in (("clock", r"Y\d_[PN]"), ("DQ/DQS", r"DQS?\d+"), ("CA", r"Q[AB]_|DRAM|QRST|QPAR")):
+            import re as re_
+            tot_ = sum(v for n_, v in T.added.items() if re_.match(pat_, n_))
+            print("  meander %s: %.1f mm" % (fam_, tot_), flush=True)
+        print("tune shortfalls: %s" % [(n_, round(v, 2)) for n_, v in T.fail[:20]], flush=True)
     board.b.Save(path)
     open_set = set(open_idx)
     chain_segs = {}
-    for i, (net, side) in enumerate(seg_side):
-        if net in D.CA_FLYBY:
-            chain_segs.setdefault((net, side), []).append(i)
-    intact = sum(1 for idxs in chain_segs.values() if not open_set.intersection(idxs))
+    for i, (net, cn_) in enumerate(seg_chain):
+        chain_segs.setdefault(cn_, []).append(i)
+    import json
+    routed = {}
+    for cn_, (cnet, cfam, clabel, _pts, nodes) in enumerate(chains):
+        if cfam not in ("CA", "CLK"):
+            continue
+        order = list(nodes)
+        for h in swapped_at.get(cn_, []):
+            order[h + 1], order[h + 2] = order[h + 2], order[h + 1]
+        key = cnet if clabel in ("", None) or cfam == "CLK" else "%s/%s" % (cnet, clabel)
+        routed[key] = ["%s|%s" % (r, p_) for r, p_ in order]
+    with open(os.path.join(hw, "routed_chains.json"), "w") as f:
+        json.dump({"chains": routed, "stubs": {}}, f, indent=0)
+    print("chain order swaps: %d" % len(swaps))
+    for sw in swaps:
+        print("  swap %s %s: %s" % (sw[0], sw[1], " ".join("%s|%s" % t for t in sw[2:])))
+    print("chains intact (no open hop):")
+    grp = {}
+    for cn_, idxs in chain_segs.items():
+        net, fam, label = chain_info[cn_]
+        key = (fam, label)
+        g = grp.setdefault(key, [0, 0])
+        g[1] += 1
+        g[0] += not open_set.intersection(idxs)
+    for (fam, label), (ok_, tot) in sorted(grp.items()):
+        print("  %-5s %-3s %d/%d" % (fam, label, ok_, tot))
     print("routing done in %.1fs: %d segments routed, %d tracks, %d new vias, "
-          "%d segments without a path, %d rejected at the copper check, "
-          "%d/%d fly-by branch chains intact"
+          "%d segments without a path, %d rejected at the copper check"
           % (time.time() - t0, stats["routed"], n_tracks, n_vias,
-             len(open_idx), stats["rejected"], intact, len(chain_segs)))
+             len(open_idx), stats["rejected"]))
     return 0
 
 

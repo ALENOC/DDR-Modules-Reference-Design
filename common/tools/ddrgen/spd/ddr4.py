@@ -17,6 +17,12 @@ DENSITY_CODE = {0.25: 0, 0.5: 1, 1: 2, 2: 3, 4: 4, 8: 5, 16: 6, 32: 7, 12: 8, 24
 ROW_BITS = {12: 0, 13: 1, 14: 2, 15: 3, 16: 4, 17: 5, 18: 6}
 COL_BITS = {9: 0, 10: 1, 11: 2, 12: 3}
 WIDTH_CODE = {4: 0, 8: 1, 16: 2, 32: 3}
+MODULE_WIDTH_CODE = {8: 0, 16: 1, 32: 2, 64: 3}
+# A 72-bit module (64 data bits + 8 parity bits) has no width code of its own in the
+# SPD: the data width code stays 64 (3) and the ECC bit at byte 13 bit 3 marks the
+# eight parity lanes that sit next to the data bus.
+MODULE_WIDTH_72 = MODULE_WIDTH_CODE[64]
+ECC_BIT = 0x08
 
 
 def crc16(data: bytes) -> int:
@@ -87,7 +93,9 @@ class Ddr4Udimm:
     rank1_mirrored: bool = False     # byte 131 bit 0: odd ranks use DDR4 address mirroring
 
     def capacity_bytes(self):
-        dies = self.bus_width // self.device_width * self.package_ranks
+        # Capacity counts data bits only: parity lanes carry no user data.
+        data_bits = self.bus_width - 8 if self.bus_width == 72 and self.ecc else self.bus_width
+        dies = data_bits // self.device_width * self.package_ranks
         return dies * self.die_density_gbit * (1 << 30) // 8
 
 
@@ -109,7 +117,13 @@ def build(m: Ddr4Udimm) -> bytes:
     s[10] = 0x00
     s[11] = 0x03           # 1.2 V operable and endurant
     s[12] = ((m.package_ranks - 1) << 3) | WIDTH_CODE[m.device_width]
-    s[13] = (0x08 if m.ecc else 0x00) | {8: 0, 16: 1, 32: 2, 64: 3}[m.bus_width]
+    # The module data bus width is reported as data bits only: a 72-bit module is
+    # 64 data bits plus 8 parity bits, so the width code is 3 (64) and the ECC bit
+    # is set. Byte 13 bit 3 (0x08) carries the parity lanes.
+    assert m.bus_width in MODULE_WIDTH_CODE or m.bus_width == 72, "module bus width is not a DDR4 DIMM width"
+    data_bits = m.bus_width - 8 if m.bus_width == 72 and m.ecc else m.bus_width
+    assert data_bits in MODULE_WIDTH_CODE, "module data bus width has no SPD code"
+    s[13] = (ECC_BIT if m.ecc else 0x00) | MODULE_WIDTH_CODE[data_bits]
     s[14] = 0x00           # no thermal sensor
     s[15] = 0x00
     s[16] = 0x00
@@ -193,6 +207,10 @@ def check(img: bytes):
         errs.append("module CRC (bytes 254-255) mismatch")
     if img[2] != 0x0C:
         errs.append("byte 2 is not DDR4")
+    if img[13] & 0x07 > 3:
+        errs.append("byte 13 module data bus width code is reserved")
+    if img[13] & ECC_BIT and (img[13] & 0x07) != MODULE_WIDTH_72:
+        errs.append("ECC bit set but module data width is not 64 bits")
     return errs
 
 
@@ -203,6 +221,10 @@ def describe(img: bytes) -> str:
     width = {v: k for k, v in WIDTH_CODE.items()}[img[12] & 7]
     ranks = ((img[12] >> 3) & 7) + 1
     bus = {0: 8, 1: 16, 2: 32, 3: 64}[img[13] & 7]
+    # Byte 13 bit 3 marks eight parity lanes next to the data bus, so a module
+    # carrying the ECC bit is 64 data bits + 8 parity bits = 72 bits wide.
+    parity = 8 if img[13] & ECC_BIT else 0
+    data_bits = bus
 
     def ps(i, fi):
         f = img[fi] - 256 if img[fi] > 127 else img[fi]
@@ -210,7 +232,8 @@ def describe(img: bytes) -> str:
 
     tck = ps(18, 125)
     cls = [c for c in range(7, 37) if (int.from_bytes(img[20:24], "little") >> (c - 7)) & 1]
-    cap = bus // width * ranks * dens / 8
+    cap = data_bits // width * ranks * dens / 8
+    bus_str = f"{bus + parity}-bit module" if parity else f"{bus}-bit module"
     return (f"DDR4 UDIMM {cap:g} GB, {ranks}R x{width}, {dens} Gb dies, {rows} row / {cols} col bits, "
-            f"tCKmin {tck} ps (DDR4-{int(2e6 / tck)}), CL {cls[0]}-{cls[-1]}, "
+            f"{bus_str}, tCKmin {tck} ps (DDR4-{int(2e6 / tck)}), CL {cls[0]}-{cls[-1]}, "
             f"tAA {ps(24, 123) / 1000:.2f} ns, part '{img[329:349].decode().strip()}'")

@@ -5,9 +5,13 @@ routed board with hardware/<project>.kisi.json, keeps the raw JSON in
 docs/si/, and writes docs/si-report.md. The first routing pass is kept in
 docs/si/baseline-*.json for the before/after table.
 
-Usage: python3 si_report.py [--baseline]   (--baseline stores this run as the baseline)
+Usage: python3 si_report.py [--baseline] [--board PCB] [--kisi-config JSON] [--out DIR]
+(--baseline stores this run as the baseline). The .kicad_pro and .kicad_dru that sit
+next to the board are copied with it. With --out the JSON goes to DIR/si and the
+report to DIR/si-report.md, otherwise docs/ of the design.
 """
 
+import argparse
 import json
 import os
 import shutil
@@ -24,6 +28,8 @@ KISI = os.environ.get("KISI", os.path.expanduser("~/.local/opt/kisi-release/kisi
 HW = os.path.join(os.path.dirname(D.HERE), "hardware")
 DOCS = os.path.join(os.path.dirname(D.HERE), "docs")
 OUT = os.path.join(DOCS, "si")
+BOARD = os.path.join(HW, f"{D.PROJECT}.kicad_pcb")
+KISI_CFG = os.path.join(HW, f"{D.PROJECT}.kisi.json")
 
 
 def plain(v):
@@ -37,11 +43,13 @@ def plain(v):
     return v
 
 
-def run_kisi():
+def run_kisi(board=BOARD, kisi_cfg=KISI_CFG):
     tmp = tempfile.mkdtemp(prefix="kisi-")
-    for ext in ("kicad_pcb", "kicad_pro"):
-        shutil.copy(os.path.join(HW, f"{D.PROJECT}.{ext}"), os.path.join(tmp, f"board.{ext}"))
-    cfg = json.load(open(os.path.join(HW, f"{D.PROJECT}.kisi.json")))
+    stem = os.path.splitext(board)[0]
+    for ext in ("kicad_pcb", "kicad_pro", "kicad_dru"):
+        if os.path.exists(f"{stem}.{ext}"):
+            shutil.copy(f"{stem}.{ext}", os.path.join(tmp, f"board.{ext}"))
+    cfg = json.load(open(kisi_cfg))
     cfg["board"] = "board.kicad_pcb"
     json.dump(cfg, open(os.path.join(tmp, "board.kisi.json"), "w"))
     res = {}
@@ -97,9 +105,19 @@ def table(s):
 
 
 def main():
+    global DOCS, OUT
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--baseline", action="store_true")
+    ap.add_argument("--board", default=BOARD)
+    ap.add_argument("--kisi-config", default=KISI_CFG)
+    ap.add_argument("--out", default=None, help="directory for si/ and si-report.md (default: docs/)")
+    args = ap.parse_args()
+    if args.out:
+        DOCS = args.out
+        OUT = os.path.join(DOCS, "si")
     os.makedirs(OUT, exist_ok=True)
-    res = run_kisi()
-    tag = "baseline" if "--baseline" in sys.argv else "current"
+    res = run_kisi(args.board, args.kisi_config)
+    tag = "baseline" if args.baseline else "current"
     for k, v in res.items():
         json.dump(v, open(os.path.join(OUT, f"{tag}-{k}.json"), "w"))
     cur = summarize(res)

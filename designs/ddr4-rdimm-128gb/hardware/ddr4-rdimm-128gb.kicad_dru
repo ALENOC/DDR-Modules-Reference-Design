@@ -1,20 +1,25 @@
 (version 1)
 
+# Every value carries its unit: KiCad discards the whole file when a number has
+# no unit suffix, and the rules below then silently stop applying.
+
 # Copper to card edge. The board setup minimum is 0 so that the contacts can be
 # exempted below; every other copper item keeps 0.25 mm.
 (rule "copper to edge"
-  (constraint edge_clearance (min 0.25)))
+  (constraint edge_clearance (min 0.25mm)))
 
-# No edge connector is populated on this reference board (design.py has no J1),
-# so the 32 GB connector exemption rules are not carried over here. When a J1
-# is added, restore:
-#   (rule "contacts to edge" (constraint edge_clearance (min 0.1))
-#     (condition "A.Parent.Reference == 'J1'"))
-#   (rule "pour to contacts" (layer outer) (constraint clearance (min 0.3))
-#     (condition "A.Type == 'Zone' && B.Parent.Reference == 'J1'"))
+# The J1 gold fingers run to 0.15 mm from the bottom edge by design.
+(rule "contacts to edge"
+  (constraint edge_clearance (min 0.1mm))
+  (condition "A.Parent.Reference == 'J1' || B.Parent.Reference == 'J1'"))
+
+# Outer pours keep 0.3 mm away from the gold fingers.
+(rule "pour to contacts"
+  (layer outer)
+  (constraint clearance (min 0.3mm))
+  (condition "A.Type == 'Zone' && B.Parent.Reference == 'J1'"))
 
 # Copper pours keep 0.3 mm away from the card edge outline.
 (rule "pour to edge"
-  (layer outer)
-  (constraint clearance (min 0.3))
-  (condition "A.Type == 'Zone'"))
+  (constraint edge_clearance (min 0.3mm))
+  (condition "A.Type == 'Zone' || B.Type == 'Zone'"))

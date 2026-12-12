@@ -1,11 +1,12 @@
 """Generate the fly-by eye and KiSI DQS skew plots as SVG.
 
-Usage: si_figures.py [SECTIONS_JSON] [OUT_DIR]
+Usage: si_figures.py [--sections SECTIONS_JSON] [--out OUT_DIR] [--si-dir KISI_JSON_DIR]
 
-No CA-to-CK skew plot: the CK nets carry no driver ball in the netlist, so
-there is no clock arrival reference on this board (see si-flyby.md).
+The eye plots use the same chain model as si_flyby.py (terminated 39 ohm chains,
+speed bin loads). The CA to CK skew per DRAM is in the audit (si_audit.py, check 3).
 """
 
+import argparse
 import json
 import math
 import os
@@ -20,7 +21,6 @@ import si_flyby as S  # noqa: E402
 
 FB = S.FB
 FONT = "font-family=\"Helvetica, Arial, sans-serif\""
-RATES = {1.333e9: "DDR4-2666", 1.6e9: "DDR4-3200"}
 
 
 class Svg:
@@ -105,17 +105,16 @@ class Svg:
 
 
 def chains(data):
-    """Complete branch chains of the dual-branch topology: (net, side, refs,
-    sections, stubs) per chain without an open hop."""
+    """Complete CA chains: (net, side, chain dict) without an open hop."""
     out = []
     for net, brs in sorted(data["nets"].items()):
+        if net in ("QRST_n", "DRAM_ALERT_n"):
+            continue
         for side in ("L", "R"):
-            br = brs[side]
-            if any(s is None for s in br["segments"]):
+            br = brs.get(side)
+            if br is None or any(s is None for s in br["segments"]):
                 continue
-            stubs = {int(k): v for k, v in
-                     data.get("stubs", {}).get(net, {}).get(side, {}).items()}
-            out.append((net, side, br["refs"], br["segments"], stubs))
+            out.append((net, side, br))
     return out
 
 
@@ -129,17 +128,17 @@ def prbs7(n):
 
 
 def eye_figure(data, rate, path):
-    drv = FB.Driver()
+    """rate is a key of S.RATES (for example "DDR4-2666")."""
+    drv = S.make_driver()
+    bit_rate = S.RATES[rate]["ca"]
     worst = None
-    for net, side, refs, sections, stubs in chains(data):
-        if net not in D.CA_FLYBY:
-            continue
-        fb = FB.FlyBy(sections=sections, layers=S.LAYERS, r_term=S.OPEN,
-                      c_term_pf=0.0, stubs=stubs)
-        res, spu = FB.eyes(fb, drv, rate)
-        for k in range(1, len(res)):
+    for net, side, br in chains(data):
+        refs = br["refs"]
+        fb = S.ca_fb(net, br, rate)
+        res, spu = FB.eyes(fb, drv, bit_rate)
+        for k in range(1, len(res) - 1):      # DRAM nodes, the last node is the termination
             if worst is None or res[k][0] < worst[0]:
-                worst = (res[k][0], net, side, refs[k - 1], k, fb)
+                worst = (res[k][0], net, side, refs[k], k, fb)
     if worst is None:
         # every chain has an open hop: write a placeholder instead of crashing,
         # so si-flyby.md keeps its image links
@@ -149,13 +148,13 @@ def eye_figure(data, rate, path):
         g.save(path)
         return None, None, None
     h_worst, net, side, at, k, fb = worst
-    t, p, ui = FB.pulse_responses(fb, drv, rate)
+    t, p, ui = FB.pulse_responses(fb, drv, bit_rate)
     dt = t[1] - t[0]
     spu = int(round(ui / dt))
     pk = p[k]
     hi, lo = FB.dc_levels(fb, drv)
     vref = fb.v_tt
-    ac = S.AC_MV[rate] / 1000
+    ac = S.RATES[rate]["ac"] / 1000
     # eye centre: midpoint of the eye opening over a full +-1 UI search around i_peak
     i_peak = int(np.argmax(pk))
 
@@ -187,7 +186,7 @@ def eye_figure(data, rate, path):
     g.axes([(x * ui_ps, f"{x:g}") for x in np.arange(-1, 1.01, 0.25)],
            [(v, f"{v:.1f}") for v in np.arange(0, 1.21, 0.2)],
            f"time from the eye centre (UI, 1 UI = {ui_ps:.0f} ps)", "voltage at the DRAM ball (V)",
-           f"{net}/{side} at {at}, {RATES[rate]}: PRBS7 and worst case eye")
+           f"{net}/{side} at {at}, {rate}: PRBS7 and worst case eye")
     tt = (np.arange(-spu, spu + 1) * dt * 1e12)
     for m in range(127, 254):
         i0 = m * spu + i_c
@@ -216,7 +215,7 @@ def eye_figure(data, rate, path):
     g.line([(-ui_ps, vref), (ui_ps, vref)], "#555555", 1.0, 0.8, "4 4")
     g.legend(84, 62, [("line", "#1f6fb2", "PRBS7 traces"),
                       ("box", "#2ca02c", f"worst case opening ({h_worst * 1000:.0f} mV)"),
-                      ("box", "#d62728", f"screen: 2 x AC{S.AC_MV[rate]} by 0.5 UI"),
+                      ("box", "#d62728", f"screen: 2 x AC{S.RATES[rate]['ac']} by 0.5 UI"),
                       ("dash", "#555555", f"VREFCA {vref:.2f} V")])
     g.save(path)
     return f"{net}/{side}", at, h_worst
@@ -254,17 +253,21 @@ def dqs_figure(si_dir, path):
 
 
 def main():
-    src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(S.DOCS, "flyby-sections.json")
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(S.DOCS, "images")
-    os.makedirs(out, exist_ok=True)
-    data = json.load(open(src))
-    for rate, name in ((1.333e9, "si-eye-2666.svg"), (1.6e9, "si-eye-3200.svg")):
-        net, at, h = eye_figure(data, rate, os.path.join(out, name))
+    ap = argparse.ArgumentParser(description="eye and DQS skew figures")
+    ap.add_argument("--sections", default=os.path.join(S.DOCS, "flyby-sections.json"))
+    ap.add_argument("--out", default=os.path.join(S.DOCS, "images"))
+    ap.add_argument("--si-dir", default=os.path.join(S.DOCS, "si"))
+    args = ap.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    data = json.load(open(args.sections))
+    for rate, name in (("DDR4-2666", "si-eye-2666.svg"), ("DDR4-2933", "si-eye-2933.svg"),
+                       ("DDR4-3200", "si-eye-3200.svg")):
+        net, at, h = eye_figure(data, rate, os.path.join(args.out, name))
         if net is None:
             print(f"{name}: no complete chain, placeholder written")
         else:
             print(f"{name}: {net} at {at}, worst case eye {h * 1000:.0f} mV")
-    r = dqs_figure(os.path.join(S.DOCS, "si"), os.path.join(out, "si-dqs-skew.svg"))
+    r = dqs_figure(args.si_dir, os.path.join(args.out, "si-dqs-skew.svg"))
     print("si-dqs-skew.svg: " + ("no KiSI check results" if r is None else f"current {r[0]:.2f} to {r[1]:.2f} ps"))
 
 

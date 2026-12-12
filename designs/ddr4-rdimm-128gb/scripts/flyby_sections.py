@@ -1,25 +1,34 @@
 """Fly-by section geometry read from the routed board.
 
-Writes docs/flyby-sections.json for si_flyby.py: for every register-driven
-command/address net the copper path between consecutive chain nodes of each
-of the two symmetric branches out of the register (the RDIMM dual-branch
-fan-out: U1 -> left column chain and U1 -> right column chain, fly-by order
-within each branch) as runs of [layer, length mm] with a ["via", 0] entry at
-every layer change. The geometry comes from the board itself. There is no
-contact or termination node on this board: the register drives both branches
-and the DRAM inputs are high impedance.
+Writes docs/flyby-sections.json for si_flyby.py and si_audit.py. A chain is a
+list of ref|ball pads: the register ball, the DRAM balls in fly-by order and, for
+a terminated net, pad 1 of the termination resistor (design.TERMINATIONS, 39R to
+VTT) or, for a clock pair, the 82R across P and N (design.CLOCK_TERMINATIONS).
+The chain order comes from --chains (routed_chains.json: "net/side" or
+"Y0_P" -> ["ref|ball", ...], the order route.py actually routed) when given,
+else from design.ca_branches / design.clock_branches. Only the populated sides
+exist: QA_* on the left, QB_* on the right, QRST_n and DRAM_ALERT_n on both.
 
-JSON layout: {"nets": {net: {"L": {"refs": [...], "segments": [runs|null]},
-                             "R": {...}}}, "stubs": {net: {side: {...}}}}.
+For every chain the copper path between consecutive pads is measured on the
+board as runs of [layer, length mm] with a ["via", 0] entry at every layer
+change; a section with no copper path is written as null (open) and the SI
+scripts skip that chain and count it.
+
+JSON layout: {"nets": {net: {"L": {"refs": [...], "pads": [...], "terminated": bool,
+                                    "segments": [runs|null], "stubs": {...}},
+                             "R": {...}}},
+              "clocks": {"Y0": {"side": "R", "P": {chain}, "N": {chain}}},
+              "stubs": {net: {side: {node index: runs}}}}.
 A node that does not sit on the path between its neighbours hangs on a stub:
 the path to the next node runs back over copper that the previous segment
 already used. That copper is taken out of both segments and written under
 "stubs" (node index -> runs from the junction on the chain to the DRAM), the
 form the fly-by model in ddrgen.si.flyby takes.
 
-usage: flyby_sections.py [BOARD] [OUT_JSON]
+usage: flyby_sections.py [--board PCB] [--chains JSON] [--out JSON]
 """
 
+import argparse
 import heapq
 import json
 import math
@@ -38,6 +47,7 @@ LAYERS = {P.F_Cu: "F.Cu", P.In2_Cu: "In2.Cu", P.In3_Cu: "In3.Cu",
           P.In9_Cu: "In9.Cu", P.B_Cu: "B.Cu"}
 TOL = 1000          # nm: a point on a track body closer than this splits the track
 STUB_MIN = 0.5      # mm: shared copper shorter than this is the joint at a via rim
+STUB_LONG = 2.0     # mm: stubs longer than this are listed by main()
 HW = 50000          # nm: half the narrowest track; an end this close to a via or pad touches it
 
 
@@ -170,52 +180,42 @@ def runs_of(edges):
     return [[n, round(x, 3)] for n, x in runs]
 
 
-def load_fanout():
-    """The fan-out via sites written by gen_pcb, in board mm."""
-    import json
-    path = os.path.join(os.path.dirname(D.HERE), "hardware", "fanout.json")
-    with open(path) as f:
-        raw = json.load(f)
-    return {tuple(k.split("|")): (v[0] + gen_pcb.OX, v[1] + gen_pcb.OY)
-            for k, v in raw.items()}
+def default_chains():
+    """Chain order from the design data: (net, side) -> [(ref, ball), ...] for the
+    CA nets with the termination pad 1 last, and "Y0_P" style keys for clocks."""
+    term = {(n, s): r for r, n, s, _, _ in D.TERMINATIONS}
+    out = {}
+    for net in D.CA_FLYBY:
+        for side, refs in D.ca_branches(net).items():
+            chain = list(refs)
+            if (net, side) in term:
+                chain.append((term[(net, side)], "1"))
+            out[f"{net}/{side}"] = chain
+    for ref, k, side, _ in D.CLOCK_TERMINATIONS:
+        _, cp, cn = D.clock_branches(k)
+        out[f"Y{k}_P"] = list(cp) + [(ref, "1")]
+        out[f"Y{k}_N"] = list(cn) + [(ref, "2")]
+    return out
 
 
-def chain(fanout, refs):
-    """Chain node ids of one branch: the fan-out via of U1 and of every DRAM
-    in fly-by order. Any pin without a fan-out via is not a fly-by node, so it
-    is skipped."""
-    nodes = []
-    for ref, pin in refs:
-        if (ref, pin) not in fanout:
-            continue
-        site = fanout[(ref, pin)]
-        nodes.append(("via", key((P.FromMM(site[0]), P.FromMM(site[1])))))
-    return nodes
+def load_chains(path):
+    """routed_chains.json -> {"net/side" or "Y0_P": [(ref, ball), ...]}."""
+    raw = json.load(open(path))
+    return {k: [tuple(v.split("|", 1)) for v in vs] for k, vs in raw.items()}
 
 
-def branch_sections(adj, fanout, refs):
-    """Segments (copper runs) and stubs of one branch chain: the path between
-    consecutive chain nodes with shared copper around an off-path node carved
+def pad_chain(adj, pads):
+    """Segments and stubs of one chain of (ref, ball) pads: the shortest copper path
+    between consecutive pads, with the shared copper around an off-path DRAM carved
     out as a stub, the form ddrgen.si.flyby takes."""
-    nodes = chain(fanout, refs)
-    kept = [(rp, nd) for rp, nd in zip(refs, nodes)]
-    # a fan-out via that joined only one layer may have been removed: the
-    # node is then the track joint at its place, or the ball pad
-    fixed = []
-    for (rp, nd) in kept:
-        if nd[0] == "via" and nd not in adj:
-            pts = [u for u in adj if u[0] in LAYERS.values() and u[1] == nd[1]]
-            if pts:
-                nd = pts[0]
-            else:
-                nd = ("pad", rp[0], rp[1])
-        fixed.append(nd)
-    nodes = fixed
+    nodes = [("pad", r, p) for r, p in pads]
     paths = []
     for k in range(len(nodes) - 1):
+        if nodes[k] not in adj or nodes[k + 1] not in adj:
+            paths.append(None)
+            continue
         banned = set(nodes) - {nodes[k], nodes[k + 1]}
         paths.append(shortest(adj, nodes[k], nodes[k + 1], banned))
-    # copper used by both segments around a DRAM node is a stub to that DRAM
     st = {}
     for k in range(1, len(paths)):
         a, b = paths[k - 1], paths[k]
@@ -224,50 +224,87 @@ def branch_sections(adj, fanout, refs):
         va = [a[0][0]] + [x[1] for x in a]
         vb = [b[0][0]] + [x[1] for x in b]
         inb = {v: i for i, v in enumerate(vb)}
-        ja = next(i for i, v in enumerate(va) if v in inb)
+        ja = next((i for i, v in enumerate(va) if v in inb), None)
+        if ja is None:
+            continue
         stub = a[ja:]
         length = sum(w for _, _, w, lay in stub if lay is not None)
         if length > STUB_MIN:
             st[k] = runs_of(stub)
             paths[k - 1] = a[:ja]
             paths[k] = b[inb[va[ja]]:]
-    return {"refs": [rp[0] for rp in refs],
-            "segments": [runs_of(e) if e is not None else None for e in paths],
-            "stubs": st}
+    segs = [runs_of(e) if e is not None else None for e in paths]
+    return {"refs": [r for r, _ in pads], "pads": [f"{r}|{p}" for r, p in pads],
+            "segments": segs, "stubs": st}
+
+
+def run_len(runs):
+    return sum(x for t, x in runs if t != "via")
+
+
+def measure(board_path, chains_path=None, out=None, board=None):
+    """Measure every chain on the board; returns the JSON dict (and writes it to out).
+    A pcbnew board already loaded from board_path can be passed in."""
+    board = board or P.LoadBoard(board_path)
+    chains = load_chains(chains_path) if chains_path else default_chains()
+    term_net = {(n, s) for _, n, s, _, _ in D.TERMINATIONS}
+    nets, stubs, clocks = {}, {}, {}
+    graphs = {}
+
+    def graph(net):
+        if net not in graphs:
+            graphs[net] = net_graph(board, net)
+        return graphs[net]
+    for key, pads in sorted(chains.items()):
+        if "/" in key:
+            net, side = key.split("/")
+            br = pad_chain(graph(net), pads)
+            br["terminated"] = (net, side) in term_net
+            nets.setdefault(net, {})[side] = br
+            if br["stubs"]:
+                stubs.setdefault(net, {}).setdefault(side, br["stubs"])
+        else:
+            k = key[:2]
+            br = pad_chain(graph(key), pads)
+            ent = clocks.setdefault(k, {})
+            ent[key[3]] = br
+            ent["side"] = D.branch_of(pads[1][0])
+    data = {"source": "board", "board": os.path.abspath(board_path),
+            "topology": "rdimm-dual-branch", "nets": nets, "clocks": clocks, "stubs": stubs}
+    if out:
+        with open(out, "w") as f:
+            json.dump(data, f, indent=0)
+    return data
 
 
 def main():
-    board_path = sys.argv[1] if len(sys.argv) > 1 else gen_pcb.PCB_PATH
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(D.HERE), "docs",
-                                                            "flyby-sections.json")
-    board = P.LoadBoard(board_path)
-    fanout = load_fanout()
-    nets, stubs = {}, {}
-    n_complete = 0
-    for net in D.CA_FLYBY:
-        adj = net_graph(board, net)
-        nets[net] = {}
-        for side in ("L", "R"):
-            br = branch_sections(adj, fanout, D.ca_branches(net)[side])
-            n_complete += all(s is not None for s in br["segments"])
-            nets[net][side] = {"refs": br["refs"], "segments": br["segments"]}
-            if br["stubs"]:
-                stubs.setdefault(net, {})[side] = br["stubs"]
-    with open(out, "w") as f:
-        json.dump({"source": "board", "topology": "rdimm-dual-branch",
-                   "nets": nets, "stubs": stubs}, f, indent=0)
+    ap = argparse.ArgumentParser(description="measure fly-by sections on the routed board")
+    ap.add_argument("--board", default=gen_pcb.PCB_PATH)
+    ap.add_argument("--chains", default=None, help="routed_chains.json (default: design order)")
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(D.HERE), "docs", "flyby-sections.json"))
+    args = ap.parse_args()
+    data = measure(args.board, args.chains, args.out)
+    nets, clocks, stubs = data["nets"], data["clocks"], data["stubs"]
+    n_complete = sum(all(s is not None for s in br["segments"])
+                     for brs in nets.values() for br in brs.values())
     n_branches = sum(len(brs) for brs in nets.values())
     opens = sorted(f"{n}/{s} seg {k}" for n, brs in nets.items() for s, b in brs.items()
                    for k, v in enumerate(b["segments"]) if v is None)
+    c_opens = sorted(f"{k}_{leg} seg {i}" for k, e in clocks.items() for leg in "PN"
+                     for i, v in enumerate(e[leg]["segments"]) if v is None)
     print(f"{len(nets)} fly-by nets, {n_branches} branch chains "
-          f"({n_complete} complete), "
-          f"segments with no chain path: {', '.join(opens) or 'none'}")
-    for n, sides in stubs.items():
-        for side, s in sides.items():
-            refs = nets[n][side]["refs"]
-            print(f"  {n}/{side}: stub " + ", ".join(
-                f"{refs[k - 1]} {sum(x for t, x in r if t != 'via'):.2f} mm"
-                for k, r in s.items()))
+          f"({n_complete} complete, {n_branches - n_complete} with open sections), "
+          f"{len(opens)} open sections")
+    print(f"{len(clocks)} clock pairs, {len(c_opens)} open clock sections")
+    tot = sum(run_len(r) for b in nets.values() for br in b.values()
+              for r in br["segments"] if r is not None)
+    print(f"routed CA copper in the sections: {tot:.0f} mm")
+    # every DRAM hangs on a short fan-out stub (ball to via); list the long ones
+    long_stubs = [f"{n}/{side} {nets[n][side]['refs'][k]} {run_len(r):.2f} mm"
+                  for n, sides in stubs.items() for side, s in sides.items()
+                  for k, r in s.items() if run_len(r) > STUB_LONG]
+    print(f"stubs over {STUB_LONG} mm ({len(long_stubs)}): " + ", ".join(long_stubs))
+    print("open: " + (", ".join(opens + c_opens) or "none"))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ single 4RCD0232K register stands in the central bay and the SPD EEPROM with
 its power flags sit at the right end. Every BGA ball that is not a power ball
 gets a fan-out via through the interstitial sites of the package grid, and the
 whole board is written as a 12 layer stackup (8 signal layers for routing,
-In1/In7 GND and In4/In10 VDD planes) with impedance controlled widths.
+In1/In7 GND, In4 VDD and In10 VPP/VTT planes) with impedance controlled widths.
 
 All placement and ball positions come from design.py (chip_center, rcd_center,
 ball_xy, rcd_ball_xy), so the board, the schematic and the netlist check agree
@@ -67,7 +67,9 @@ def ball_xy(ref, ball):
 
 
 def mm(v):
-    return P.FromMM(v)
+    # nearest nanometre: FromMM truncates, which puts a 65.225 mm site at
+    # 65224999 nm and makes a track at the exact clearance fail by 1 nm
+    return int(round(v * 1e6))
 
 
 def pt(x, y):
@@ -119,7 +121,7 @@ class Builder:
         ds = self.b.GetDesignSettings()
         ds.SetBoardThickness(mm(1.40))
         self.nets = {}
-        for n in D.all_nets() + ["CK_TERM"]:
+        for n in D.all_nets():
             self.net(n)
 
     def net(self, name):
@@ -274,8 +276,16 @@ class Builder:
             z.SetNet(self.net(net))
         z.SetAssignedPriority(priority)
         z.SetZoneName(name)
-        z.SetLocalClearance(mm(0.15))
-        z.SetMinThickness(mm(0.15))
+        inner = layer not in (P.F_Cu, P.B_Cu)
+        # Inner planes: 0.10 mm clearance and min width, so a 0.3/0.15 via gets a
+        # 0.275 mm radius antipad (hole clearance 0.075 + 0.20) and 0.65 mm pitch
+        # fan-out rows keep a 0.10 mm copper web instead of a slot. The outer
+        # pours keep 0.15.
+        z.SetLocalClearance(mm(0.10 if inner else 0.15))
+        z.SetMinThickness(mm(0.10 if inner else 0.15))
+        if not inner:
+            # no isolated copper islands on the outer GND pours
+            z.SetIslandRemovalMode(P.ISLAND_REMOVAL_MODE_ALWAYS)
         z.SetPadConnection(P.ZONE_CONNECTION_FULL if layer not in (P.F_Cu, P.B_Cu) else P.ZONE_CONNECTION_THERMAL)
         z.SetThermalReliefGap(mm(0.2))
         z.SetThermalReliefSpokeWidth(mm(0.25))
@@ -365,22 +375,22 @@ def _fallback_site(b, balls, site_net):
 
 # The back rank sits back to back on the front one (mirror symmetry about the
 # card centre), so a back ball lands coincident with a front ball of a different
-# net; at each coincident site the two nets contest the same four interstitial
-# via positions and only one wins. The back-rank ground balls therefore ride the
-# B.Cu ground pour on thermal relief (stitched to the In1/In7 GND planes by the
-# front-rank ground through-vias) instead of demanding a via of their own, and
-# the rank-1 clock inputs CK1_P/CK1_N carry no driver on this board (the
-# register clock leaves U1 on the separate CK_P/CK_N and BCK_P/BCK_N nets), so
-# they take no fan-out via either. Excluding exactly these three back nets lets
-# every other ball, including the back-rank VDD/VREFCA supplies, keep a via.
-BACK_FANOUT_EXCLUDE = {"GND", "CK1_P", "CK1_N"}
+# net; at each coincident site the two nets contest the same interstitial via
+# positions. The back-rank ground balls therefore ride the B.Cu ground pour on
+# thermal relief (stitched to the In1/In7 GND planes by the front-rank ground
+# through vias) instead of demanding a via of their own. Every other ball,
+# front and back, gets a fan-out via.
+BACK_FANOUT_EXCLUDE = set()
+
+# Nets whose balls may share a fan-out site and take the wider dog-bone.
+SUPPLY_NETS = {"GND", "VDD", "VPP", "VTT", "VREFCA", "QVREFCA", "VDDSPD"}
 
 
 def dram_fanout(bd):
     """Through vias for the DRAM balls on the 0.8 mm x4 grid. assign() in
     ddrgen.viasites matches the signal balls first, then lets the supply
     balls share a site of their own net."""
-    supply = {"GND", "VDD", "VTT", "VREFCA", "VDDSPD"}
+    supply = SUPPLY_NETS
     balls = []
     for ref in [f"U{i}" for i in range(16, 52)]:
         part = D.BY_REF[ref]
@@ -430,7 +440,7 @@ def rcd_fanout(bd):
     leave 0.11 mm of copper and 0.21 mm of hole clearance: both inside the
     project rules without a local exception. The supply dog-bones are 0.15 mm
     wide so they keep 0.1 mm to the neighbouring fan-out vias."""
-    supply = {"GND", "VDD", "VTT", "VREFCA", "VDDSPD"}
+    supply = SUPPLY_NETS
     px, py = RCD02.PITCH_X, RCD02.PITCH_Y
     part = D.BY_REF["U1"]
     used, net_of = set(), {}
@@ -683,6 +693,859 @@ def emit_fanout(bd):
         bd.via(site, net)
 
 
+# ------------------------------------------------------------------ passives helpers
+
+def _rect_seg_dist(px, py, hx, hy, a, c):
+    """Distance of an axis-aligned pad rectangle to a track segment. The
+    segment is first clipped against the rectangle (Cyrus-Beck): a segment
+    that enters the rectangle has distance 0 -- the vertex-pair minimum below
+    does not see it, because a crossing segment touches no corner. When the
+    sets are disjoint the minimum is reached at a vertex of one of them, so
+    the four rectangle corners against the segment and the two segment
+    endpoints against the rectangle cover it."""
+    t0, t1 = 0.0, 1.0
+    dx, dy = c[0] - a[0], c[1] - a[1]
+    for p, d, lo, hi in ((a[0] - px, dx, -hx, hx),
+                         (a[1] - py, dy, -hy, hy)):
+        if abs(d) < 1e-12:
+            if p < lo or p > hi:
+                return _rect_seg_disjoint(px, py, hx, hy, a, c)
+            continue
+        ta, tb = (lo - p) / d, (hi - p) / d
+        if ta > tb:
+            ta, tb = tb, ta
+        t0 = max(t0, ta)
+        t1 = min(t1, tb)
+        if t0 > t1:
+            return _rect_seg_disjoint(px, py, hx, hy, a, c)
+    return 0.0
+
+
+def _rect_seg_disjoint(px, py, hx, hy, a, c):
+    """Vertex-pair minimum distance of a disjoint pad rectangle and segment."""
+    def pt_rect(x, y):
+        dx = max(abs(x - px) - hx, 0.0)
+        dy = max(abs(y - py) - hy, 0.0)
+        return math.hypot(dx, dy)
+    def pt_seg(x, y):
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        ll = dx * dx + dy * dy
+        t = 0.0 if ll == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / ll))
+        return math.hypot(a[0] + t * dx - x, a[1] + t * dy - y)
+    d = min(pt_rect(a[0], a[1]), pt_rect(c[0], c[1]))
+    for sx in (px - hx, px + hx):
+        for sy in (py - hy, py + hy):
+            d = min(d, pt_seg(sx, sy))
+    return d
+
+
+# ------------------------------------------------------------------ passives
+
+# In10 carries the VPP rail over the whole card; the VTT rail is cut out of it
+# on these rectangles (card-local mm, x0 y0 x1 y1): the left strip, the thin
+# band above the contact band, the island and corridor in the central bay, the
+# top right band and the right strip. VTT_REGIONS is mutable on purpose:
+# fix_vtt_regions() moves an edge when a DRAM VPP fan-out via would sit inside.
+VTT_REGIONS = {
+    "left_strip": (0.30, 0.30, 8.40, 28.55),
+    "top_left": (0.30, 0.30, 71.50, 3.00),
+    # the island runs down to the card edge so the B.Cu finger exits under it
+    # (DPAR, DBA1) never cross its In9/B keep-out band; its sides sit midway
+    # between fingers (DA2/VDD at 63.70/64.55, DBA1/DA10 at 75.60/76.45)
+    "island": (64.125, 22.95, 76.025, 30.95),
+    "corridor": (70.90, 0.30, 73.20, 22.95),
+    "top_right": (70.90, 0.30, 133.05, 3.00),
+    "right_strip": (124.95, 0.30, 133.05, 26.00),
+}
+VPP_BRIDGES = [(4.8, 70.10, 74.00), (6.6, 70.10, 74.00)]   # (y, x0, x1), B.Cu, 0.5 mm
+VTT_LANDING = (67.95, 27.75)       # J1 pin 77 landing
+
+# clearances used by the placement validity check (mm)
+PAD_CLR = 0.12        # copper to foreign copper
+HOLE_CLR = 0.22       # copper to via hole edge (project rule 0.20)
+HOLE_HOLE = 0.27      # hole edge to hole edge (project rule 0.25)
+EDGE_PAD = 0.35       # pad to board edge
+EDGE_VIA = 0.30       # via copper to board edge
+CRT_GAP = 0.05        # courtyard to courtyard
+TRK_W = 0.25          # pad to via link width
+X_MIN, X_MAX, Y_MAX = 1.80, 131.55, 28.10
+VIA_Y_MAX = 27.95
+
+
+def _in_rect(x, y, r, m=0.0):
+    return r[0] - m <= x <= r[2] + m and r[1] - m <= y <= r[3] + m
+
+
+def _via_region_ok(net, x, y):
+    """A VTT via must sit inside a VTT rectangle shrunk by 0.35, a VPP via
+    outside every rectangle grown by 0.35; other nets go anywhere."""
+    if net == "VTT":
+        return any(_in_rect(x, y, r, -0.35) for r in VTT_REGIONS.values())
+    if net == "VPP":
+        return not any(_in_rect(x, y, r, 0.35) for r in VTT_REGIONS.values())
+    return True
+
+
+def _ss_dist(a, b, c, d):
+    """Exact distance between segments a-b and c-d."""
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    o1, o2 = orient(a, b, c), orient(a, b, d)
+    o3, o4 = orient(c, d, a), orient(c, d, b)
+    if o1 * o2 < 0 and o3 * o4 < 0:
+        return 0.0
+    return min(_seg_dist(a, c, d), _seg_dist(b, c, d),
+               _seg_dist(c, a, b), _seg_dist(d, a, b))
+
+
+def _gap(p, q):
+    """Edge to edge distance of two copper primitives: ('c', x, y, r) disc,
+    ('r', x, y, hx, hy) axis aligned rectangle, ('s', a, b, hw) capsule."""
+    if p[0] > q[0]:
+        p, q = q, p
+    kp, kq = p[0], q[0]
+    if kp == "c" and kq == "c":
+        return math.hypot(p[1] - q[1], p[2] - q[2]) - p[3] - q[3]
+    if kp == "c" and kq == "r":
+        dx = max(abs(p[1] - q[1]) - q[3], 0.0)
+        dy = max(abs(p[2] - q[2]) - q[4], 0.0)
+        return math.hypot(dx, dy) - p[3]
+    if kp == "c" and kq == "s":
+        return _seg_dist((p[1], p[2]), q[1], q[2]) - q[3] - p[3]
+    if kp == "r" and kq == "r":
+        dx = max(abs(p[1] - q[1]) - p[3] - q[3], 0.0)
+        dy = max(abs(p[2] - q[2]) - p[4] - q[4], 0.0)
+        return math.hypot(dx, dy)
+    if kp == "r" and kq == "s":
+        return _rect_seg_dist(p[1], p[2], p[3], p[4], q[1], q[2]) - q[3]
+    return _ss_dist(p[1], p[2], q[1], q[2]) - p[3] - q[3]
+
+
+def _bbox(p):
+    if p[0] == "c":
+        return (p[1] - p[3], p[2] - p[3], p[1] + p[3], p[2] + p[3])
+    if p[0] == "r":
+        return (p[1] - p[3], p[2] - p[4], p[1] + p[3], p[2] + p[4])
+    a, c, hw = p[1], p[2], p[3]
+    return (min(a[0], c[0]) - hw, min(a[1], c[1]) - hw,
+            max(a[0], c[0]) + hw, max(a[1], c[1]) + hw)
+
+
+class CopperIndex:
+    """Grid hash of the copper of the board (layers 'F' and 'B'), the via
+    holes ('H') and the board edge ('E'), for the placement validity check."""
+    CELL = 1.0
+
+    def __init__(self):
+        self.items = []
+        self.cells = {}
+
+    def add(self, layer, net, prim):
+        i = len(self.items)
+        self.items.append((layer, net, prim))
+        x0, y0, x1, y1 = _bbox(prim)
+        c = self.CELL
+        for ix in range(math.floor(x0 / c), math.floor(x1 / c) + 1):
+            for iy in range(math.floor(y0 / c), math.floor(y1 / c) + 1):
+                self.cells.setdefault((layer, ix, iy), []).append(i)
+
+    def near(self, layer, prim, reach):
+        x0, y0, x1, y1 = _bbox(prim)
+        c = self.CELL
+        seen = set()
+        for ix in range(math.floor((x0 - reach) / c), math.floor((x1 + reach) / c) + 1):
+            for iy in range(math.floor((y0 - reach) / c), math.floor((y1 + reach) / c) + 1):
+                for i in self.cells.get((layer, ix, iy), ()):
+                    if i not in seen:
+                        seen.add(i)
+                        yield self.items[i]
+
+
+def _arc_points(a, m, c, n=8):
+    """Sample the arc through three points."""
+    ax, ay = a
+    bx, by = m
+    cx, cy = c
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-12:
+        return [a, c]
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay)
+          + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx)
+          + (cx * cx + cy * cy) * (bx - ax)) / d
+    r = math.hypot(ax - ux, ay - uy)
+    a0 = math.atan2(ay - uy, ax - ux)
+    am = math.atan2(by - uy, bx - ux)
+    a1 = math.atan2(cy - uy, cx - ux)
+    # sweep from a0 through am to a1
+    def norm(t):
+        while t < 0:
+            t += 2 * math.pi
+        return t
+    s_m, s_1 = norm(am - a0), norm(a1 - a0)
+    sweep = s_1 if s_m <= s_1 else s_1 - 2 * math.pi
+    return [(ux + r * math.cos(a0 + sweep * k / n), uy + r * math.sin(a0 + sweep * k / n))
+            for k in range(n + 1)]
+
+
+class Placer:
+    """Validity check and commit for the passives placed after the fan-out.
+    The copper index is read back from the board, so every fan-out dog-bone,
+    via and pad is known; each accepted placement is added to it."""
+
+    def __init__(self, bd):
+        self.bd = bd
+        self.idx = CopperIndex()
+        self.crt = {"F": [], "B": []}
+        self.tpl = {}
+        self.table = []
+        self.vias_added = []
+        self.read_board()
+
+    def _card(self, p):
+        return (p.x / 1e6 - OX, p.y / 1e6 - OY)
+
+    def read_board(self):
+        b = self.bd.b
+        for t in b.Tracks():
+            net = t.GetNetname() or None
+            if t.Type() == P.PCB_VIA_T:
+                x, y = self._card(t.GetStart())
+                r = t.GetWidth(P.F_Cu) / 2e6
+                for ly in ("F", "B"):
+                    self.idx.add(ly, net, ("c", x, y, r))
+                self.idx.add("H", net, ("c", x, y, t.GetDrill() / 2e6))
+            else:
+                ly = "F" if t.GetLayer() == P.F_Cu else "B" if t.GetLayer() == P.B_Cu else None
+                if ly:
+                    self.idx.add(ly, net, ("s", self._card(t.GetStart()),
+                                           self._card(t.GetEnd()), t.GetWidth() / 2e6))
+        for fp in b.Footprints():
+            for pad in fp.Pads():
+                net = pad.GetNetname() or None
+                bb = pad.GetBoundingBox()
+                cx, cy = self._card(bb.GetCenter())
+                hx, hy = bb.GetWidth() / 2e6, bb.GetHeight() / 2e6
+                if pad.GetShape() == P.PAD_SHAPE_CIRCLE:
+                    prim = ("c", cx, cy, max(hx, hy))
+                else:
+                    prim = ("r", cx, cy, hx, hy)
+                for ly, lid in (("F", P.F_Cu), ("B", P.B_Cu)):
+                    if pad.IsOnLayer(lid):
+                        self.idx.add(ly, net, prim)
+            for ly, lid in (("F", P.F_CrtYd), ("B", P.B_CrtYd)):
+                box = None
+                for g in fp.GraphicalItems():
+                    if g.GetLayer() == lid:
+                        bb = g.GetBoundingBox()
+                        x0, y0 = self._card(bb.GetOrigin())
+                        x1, y1 = self._card(bb.GetEnd())
+                        box = (x0, y0, x1, y1) if box is None else (
+                            min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1))
+                if box:
+                    self.crt[ly].append(box)
+        # board edge, split into short pieces so the grid stays selective
+        for d in b.GetDrawings():
+            if d.GetLayer() != P.Edge_Cuts:
+                continue
+            if d.GetShape() == P.SHAPE_T_SEGMENT:
+                pts = [self._card(d.GetStart()), self._card(d.GetEnd())]
+            elif d.GetShape() == P.SHAPE_T_ARC:
+                pts = _arc_points(self._card(d.GetStart()), self._card(d.GetArcMid()),
+                                  self._card(d.GetEnd()))
+            else:
+                continue
+            for a, c in zip(pts, pts[1:]):
+                n = max(1, int(math.hypot(c[0] - a[0], c[1] - a[1]) / 2.0) + 1)
+                for k in range(n):
+                    p0 = (a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n)
+                    p1 = (a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n)
+                    self.idx.add("E", None, ("s", p0, p1, 0.0))
+
+    # ------------------------------------------------------------ templates
+
+    def template(self, part, rot, back):
+        key = (part.footprint, rot, back)
+        if key in self.tpl:
+            return self.tpl[key]
+        lib, name = part.footprint.split(":")
+        base = LOCAL_FP if lib == "ddr_modules" else STOCK_FP
+        fp = P.FootprintLoad(os.path.join(base, lib + ".pretty"), name)
+        fp.SetPosition(pt(0, 0))
+        fp.SetOrientationDegrees(rot)
+        c = fp.GetPosition()
+        # the back face is the front one mirrored top to bottom about the
+        # footprint position (Flip needs a footprint on a board, so mirror here;
+        # commit() checks the result against the placed footprint)
+        sgn = -1.0 if back else 1.0
+        pads = []
+        for pad in fp.Pads():
+            p = pad.GetPosition()
+            bb = pad.GetBoundingBox()
+            shape = "c" if pad.GetShape() == P.PAD_SHAPE_CIRCLE else "r"
+            pads.append((pad.GetNumber(), (p.x - c.x) / 1e6, sgn * (p.y - c.y) / 1e6, shape,
+                         bb.GetWidth() / 2e6, bb.GetHeight() / 2e6))
+        box = None
+        for g in fp.GraphicalItems():
+            if g.GetLayer() == P.F_CrtYd:
+                bb = g.GetBoundingBox()
+                x0, y0 = (bb.GetX() - c.x) / 1e6, sgn * (bb.GetY() - c.y) / 1e6
+                x1, y1 = x0 + bb.GetWidth() / 1e6, sgn * (bb.GetY() - c.y + bb.GetHeight()) / 1e6
+                x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+                box = (x0, y0, x1, y1) if box is None else (
+                    min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1))
+        t = {"pads": pads, "crt": box}
+        self.tpl[key] = t
+        return t
+
+    # ------------------------------------------------------------ validity
+
+    def _check_prim(self, layer, net, prim, clr, own, edge_min):
+        """Copper clearance, hole clearance and board edge of one primitive
+        against the board index and against the candidate's own items."""
+        for ly2, n2, p2 in self.idx.near(layer, prim, 0.4):
+            if net is not None and n2 == net:
+                continue
+            if _gap(prim, p2) < clr:
+                return False
+        for ly2, n2, p2 in self.idx.near("H", prim, 0.4):
+            if _gap(prim, p2) < HOLE_CLR:
+                return False
+        for ly2, n2, p2 in self.idx.near("E", prim, 0.6):
+            if _gap(prim, p2) < edge_min:
+                return False
+        for ly2, n2, p2, skip_hole in own:
+            if ly2 != layer or (net is not None and n2 == net):
+                continue
+            if _gap(prim, p2) < clr:
+                return False
+        return True
+
+    def spot_ok(self, part, x, y, rot, back, vias=None, box=None, dists=(0.8, 0.7, 0.9, 0.6, 1.0),
+                dirs="o"):
+        """Validity of one footprint candidate with the local vias it needs.
+        vias maps a pad number to the net of its via (pad to via link of
+        TRK_W). Returns the placement dict or None."""
+        tpl = self.template(part, rot, back)
+        ly = "B" if back else "F"
+        pads = []
+        for num, dx, dy, shape, hx, hy in tpl["pads"]:
+            px, py = x + dx, y + dy
+            prim = ("c", px, py, max(hx, hy)) if shape == "c" else ("r", px, py, hx, hy)
+            if px - hx < X_MIN or px + hx > X_MAX or py + hy > Y_MAX:
+                return None
+            if box and (px - hx < box[0] or px + hx > box[2] or py - hy < box[1] or py + hy > box[3]):
+                return None
+            pads.append((num, px, py, prim, part.pins.get(num)))
+        if tpl["crt"]:
+            c0 = tpl["crt"]
+            r = (x + c0[0], y + c0[1], x + c0[2], y + c0[3])
+            for o in self.crt[ly]:
+                if (r[0] < o[2] + CRT_GAP and o[0] < r[2] + CRT_GAP
+                        and r[1] < o[3] + CRT_GAP and o[1] < r[3] + CRT_GAP):
+                    return None
+        own = []      # (layer, net, prim, _) of the candidate itself
+        for num, px, py, prim, net in pads:
+            if not self._check_prim(ly, net, prim, PAD_CLR, own, EDGE_PAD):
+                return None
+        for num, px, py, prim, net in pads:
+            own.append((ly, net, prim, False))
+        cx = sum(p[1] for p in pads) / len(pads)
+        cy = sum(p[2] for p in pads) / len(pads)
+        out_vias, out_tracks = [], []
+        for num, vnet in (vias or {}).items():
+            pad = next(p for p in pads if p[0] == num)
+            ux, uy = pad[1] - cx, pad[2] - cy
+            n = math.hypot(ux, uy) or 1.0
+            ux, uy = ux / n, uy / n
+            dirs_l = [(ux, uy)]
+            if dirs == "any":
+                dirs_l += [(-uy, ux), (uy, -ux), (-ux, -uy)]
+            placed = None
+            for dux, duy in dirs_l:
+                for d in dists:
+                    vx, vy = pad[1] + dux * d, pad[2] + duy * d
+                    if vy > VIA_Y_MAX or not _via_region_ok(vnet, vx, vy):
+                        continue
+                    if self._via_ok(vx, vy, vnet, ly, pad, own):
+                        placed = (vx, vy, vnet)
+                        break
+                if placed:
+                    break
+            if not placed:
+                return None
+            vx, vy, vnet = placed
+            seg = ("s", (pad[1], pad[2]), (vx, vy), TRK_W / 2)
+            vp = ("c", vx, vy, VIA_D2 / 2)
+            for l2 in ("F", "B"):
+                own.append((l2, vnet, vp, False))
+            own.append((ly, vnet, seg, True))
+            out_vias.append((vx, vy, vnet))
+            out_tracks.append(((pad[1], pad[2]), (vx, vy), vnet))
+        return {"x": x, "y": y, "rot": rot, "back": back, "vias": out_vias,
+                "tracks": out_tracks, "pads": [(p[0], p[1], p[2]) for p in pads]}
+
+    def _via_ok(self, vx, vy, vnet, ly, pad, own):
+        vp = ("c", vx, vy, VIA_D2 / 2)
+        hole = ("c", vx, vy, VIA_DRILL2 / 2)
+        seg = ("s", (pad[1], pad[2]), (vx, vy), TRK_W / 2)
+        for l2 in ("F", "B"):
+            if not self._check_prim(l2, vnet, vp, PAD_CLR, own, EDGE_VIA):
+                return False
+        # hole against every copper item on both layers (the own link ends in it)
+        for l2 in ("F", "B"):
+            for ly2, n2, p2 in self.idx.near(l2, hole, 0.4):
+                if _gap(hole, p2) < HOLE_CLR:
+                    return False
+        for ly2, n2, p2 in self.idx.near("H", hole, 0.4):
+            if _gap(hole, p2) < HOLE_HOLE:
+                return False
+        for l2, n2, p2, is_link in own:
+            if is_link:
+                continue
+            if _gap(hole, p2) < HOLE_CLR:
+                return False
+        # the pad to via link
+        if not self._check_prim(ly, vnet, seg, PAD_CLR, own, EDGE_VIA):
+            return False
+        for ly2, n2, p2 in self.idx.near("H", seg, 0.4):
+            if _gap(seg, p2) < HOLE_CLR:
+                return False
+        return True
+
+    # ------------------------------------------------------------ commit
+
+    def commit(self, part, pl, note=""):
+        bd = self.bd
+        back = pl["back"]
+        ly = "B" if back else "F"
+        lid = P.B_Cu if back else P.F_Cu
+        bd.footprint(part, pl["x"], pl["y"], rot=pl["rot"], back=back)
+        tpl = self.template(part, pl["rot"], back)
+        fpl = next(f for f in bd.b.Footprints() if f.GetReference() == part.ref)
+        for pd in fpl.Pads():
+            t0 = next(t for t in tpl["pads"] if t[0] == pd.GetNumber())
+            q = self._card(pd.GetPosition())
+            assert abs(q[0] - pl["x"] - t0[1]) < 2e-3 and abs(q[1] - pl["y"] - t0[2]) < 2e-3, \
+                (part.ref, pd.GetNumber(), q, pl["x"] + t0[1], pl["y"] + t0[2])
+        for num, dx, dy, shape, hx, hy in tpl["pads"]:
+            px, py = pl["x"] + dx, pl["y"] + dy
+            prim = ("c", px, py, max(hx, hy)) if shape == "c" else ("r", px, py, hx, hy)
+            self.idx.add(ly, part.pins.get(num), prim)
+        if tpl["crt"]:
+            c0 = tpl["crt"]
+            self.crt[ly].append((pl["x"] + c0[0], pl["y"] + c0[1], pl["x"] + c0[2], pl["y"] + c0[3]))
+        for a, c, net in pl["tracks"]:
+            bd.track(a, c, lid, TRK_W, net)
+            self.idx.add(ly, net, ("s", a, c, TRK_W / 2))
+        for vx, vy, net in pl["vias"]:
+            bd.via((vx, vy), net, VIA_D2, VIA_DRILL2)
+            for l2 in ("F", "B"):
+                self.idx.add(l2, net, ("c", vx, vy, VIA_D2 / 2))
+            self.idx.add("H", net, ("c", vx, vy, VIA_DRILL2 / 2))
+            self.vias_added.append((vx, vy, net))
+        self.table.append((part.ref, part.value, pl["x"], pl["y"], ly, note))
+
+    def add_track_item(self, layer, net, a, c, hw):
+        self.idx.add(layer, net, ("s", a, c, hw))
+
+    # ------------------------------------------------------------ search
+
+    def search(self, part, back, cands, rots, vias=None, box=None, dists=(0.8, 0.7, 0.9, 0.6, 1.0),
+               dirs="o"):
+        for x, y in cands:
+            for rot in rots:
+                pl = self.spot_ok(part, round(x, 3), round(y, 3), rot, back, vias, box, dists, dirs)
+                if pl:
+                    return pl
+        return None
+
+
+# via of the local passives: 0.4 / 0.2 mm, the project default
+VIA_D2, VIA_DRILL2 = 0.40, 0.20
+
+
+def _disc_points(cx, cy, r0, r1, step=0.1):
+    """Grid points of the annulus r0..r1 around (cx, cy), nearest first."""
+    n = int(math.ceil(r1 / step))
+    pts = []
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            d = math.hypot(i * step, j * step)
+            if r0 <= d <= r1:
+                pts.append((d, round(cx + i * step, 3), round(cy + j * step, 3)))
+    pts.sort()
+    return [(x, y) for _, x, y in pts]
+
+
+def _rect_points(box, margin, step=0.1):
+    x0, y0, x1, y1 = box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin
+    nx, ny = int((x1 - x0) / step), int((y1 - y0) / step)
+    return [(round(x0 + i * step, 3), round(y0 + j * step, 3))
+            for j in range(ny + 1) for i in range(nx + 1)]
+
+
+def _facing_rots(pl, part, back, toward):
+    """Rotations 0/180 ordered so that pad 1 sits on the `toward` side (+1 = +x)."""
+    out = []
+    for rot in (0, 180):
+        t = pl.template(part, rot, back)
+        p1 = next(p for p in t["pads"] if p[0] == "1")
+        out.append((0 if p1[1] * toward > 0 else 1, rot))
+    return [r for _, r in sorted(out)]
+
+
+STRIPS = {
+    # side: (box of the pad extents, columns of part centres, toward the field)
+    "L": ((1.80, 3.40, 8.10, 27.80), (7.2, 4.7), +1),
+    "R": ((125.20, 3.40, 131.55, 25.60), (126.0, 128.5), -1),
+}
+SLOT_PITCH = 1.2
+
+
+def _slots(side, back, target_y):
+    """Grid slots of a strip for one face: two columns, rows every 1.2 mm
+    (the back face rows are offset by half a pitch so the through vias of the
+    two faces interleave), ordered by distance of the row to target_y."""
+    box, cols, _ = STRIPS[side]
+    y0 = box[1] + 0.35 + (SLOT_PITCH / 2 if back else 0.0)
+    rows = []
+    k = 0
+    while y0 + k * SLOT_PITCH <= box[3]:
+        rows.append(round(y0 + k * SLOT_PITCH, 3))
+        k += 1
+    out = [(abs(y - target_y) + 0.35 * ci, c, y) for ci, c in enumerate(cols) for y in rows]
+    out.sort()
+    return [(c, y) for _, c, y in out]
+
+
+def _end_site_y(ref, ball):
+    return FANOUT[(ref, ball)][1]
+
+
+def place_passives(bd):
+    """Place the 64 CA terminations, the 4 clock terminations, the VTT / VPP /
+    reference capacitors, the ZQ resistors and the ALERT pull-up, one at a time
+    through Placer.spot_ok. Runs after emit_fanout so the fan-out copper is
+    known. Each CA termination first tries a dog-bone via on pad 1 (signal net)
+    next to the VTT via on pad 2, so the fly-by chain can end on a via that the
+    router reaches on any layer; only if that fails it falls back to the VTT via
+    on pad 2 alone."""
+    pl = Placer(bd)
+    fails = []
+
+    def put(part, res, note=""):
+        if res is None:
+            fails.append(part.ref)
+            print("NO SPOT for", part.ref, part.value, note)
+            return False
+        pl.commit(part, res, note)
+        return True
+
+    # ---- VDD vias of the 48 decoupling caps C1..C48: pad 1 gets a via and a
+    # 0.25 mm link, outside the VTT rectangles grown by 0.35 so the VTT band
+    # keeps its copper
+    n_vdd = 0
+    for cp in D.PARTS:
+        if not (cp.ref.startswith("C") and int(cp.ref[1:]) <= len(D.CAP_XY)):
+            continue
+        fpc = next(f for f in bd.b.Footprints() if f.GetReference() == cp.ref)
+        pd = next(q for q in fpc.Pads() if q.GetNumber() == "1")
+        px, py = pl._card(pd.GetPosition())
+        pad = ("1", px, py)
+        cands = sorted(((math.hypot(dx / 10, dy / 10), px + dx / 10, py + dy / 10)
+                        for dx in range(-20, 21) for dy in range(-20, 21)
+                        if math.hypot(dx / 10, dy / 10) >= 0.6), key=lambda c: c[0])
+        done = None
+        # second pass (end caps whose only room is inside the strip): the via
+        # may knock one hole in the VTT copper
+        for avoid in (True, False):
+            for _d, vx, vy in cands:
+                vx, vy = round(vx, 3), round(vy, 3)
+                if vy > VIA_Y_MAX or (avoid and any(_in_rect(vx, vy, r, 0.35)
+                                                    for r in VTT_REGIONS.values())):
+                    continue
+                if pl._via_ok(vx, vy, "VDD", "F", pad, []):
+                    done = (vx, vy)
+                    break
+            if done:
+                break
+        if done and any(_in_rect(done[0], done[1], r, 0.35) for r in VTT_REGIONS.values()):
+            print("VDD via of %s inside a VTT rectangle at %s" % (cp.ref, done))
+        if done is None:
+            fails.append(cp.ref)
+            print("NO VDD VIA SPOT for", cp.ref)
+            continue
+        bd.track((px, py), done, P.F_Cu, TRK_W, "VDD")
+        pl.idx.add("F", "VDD", ("s", (px, py), done, TRK_W / 2))
+        bd.via(done, "VDD", VIA_D2, VIA_DRILL2)
+        for l2 in ("F", "B"):
+            pl.idx.add(l2, "VDD", ("c", done[0], done[1], VIA_D2 / 2))
+        pl.idx.add("H", "VDD", ("c", done[0], done[1], VIA_DRILL2 / 2))
+        n_vdd += 1
+    print("decoupling cap VDD vias: %d" % n_vdd)
+
+    # ---- d) ZQ resistors, within 5 mm of the DRAM ZQ ball (B9) on the face of the DRAM
+    for ref, chip in D.ZQ_RESISTORS:
+        part = D.BY_REF[ref]
+        if chip == "U1":
+            bx, by = D.rcd_ball_xy("A8")
+            back = False
+        else:
+            bx, by = ball_xy(chip, "B9")
+            back = chip in BACK
+        res = None
+        for rmax in (5.0, 5.5, 6.0):
+            cands = _disc_points(bx, by, 0.0, rmax)
+            res = pl.search(part, back, cands, (90, 270, 0, 180), vias={"2": "GND"}, dirs="any",
+                            dists=(0.65, 0.8, 0.95, 0.6))
+            if res:
+                break
+        put(part, res, f"ZQ {chip} d={math.hypot(res['x'] - bx, res['y'] - by):.1f}" if res else chip)
+
+    # ---- a) 64 x 39R terminations in the end strips
+    rank0 = {"CS0_n", "CKE0", "ODT0"}
+    term_table = []
+    for side in ("L", "R"):
+        box, cols, toward = STRIPS[side]
+        mine = [t for t in D.TERMINATIONS if t[2] == side]
+        face = {}
+        shared = []
+        for t in mine:
+            sig = t[1].split("_", 1)[1]
+            if sig in rank0:
+                face[t[0]] = False
+            elif sig in {"CS1_n", "CKE1", "ODT1"}:
+                face[t[0]] = True
+            else:
+                shared.append(t)
+        shared.sort(key=lambda t: (_end_site_y(t[3], t[4]), t[1]))
+        for i, t in enumerate(shared):
+            face[t[0]] = bool(i % 2)
+        for back in (False, True):
+            group = [t for t in mine if face[t[0]] == back]
+            group.sort(key=lambda t: (_end_site_y(t[3], t[4]), t[1]))
+            for ref, net, sd, end_ref, end_ball in group:
+                part = D.BY_REF[ref]
+                ty = _end_site_y(end_ref, end_ball)
+                rots = _facing_rots(pl, part, back, toward)
+                # grid exhausted (the strip is shared with the SPD and the
+                # back rank fan-out): fine search over the whole strip
+                fine = [(box[0] + 0.8 + 0.1 * i, box[1] + 0.35 + 0.1 * j)
+                        for i in range(int((box[2] - box[0] - 1.6) / 0.1) + 1)
+                        for j in range(int((box[3] - box[1] - 0.7) / 0.1) + 1)]
+                fine.sort(key=lambda p: abs(p[1] - ty) + 0.05 * abs(p[0] - cols[0]))
+                # first pass: a dog-bone via on pad 1 as well, so the fly-by
+                # chain can end on a via reachable on any layer
+                res = pl.search(part, back, _slots(side, back, ty), rots[:1],
+                                vias={"1": net, "2": "VTT"}, box=box, dirs="any")
+                if res is None:
+                    res = pl.search(part, back, _slots(side, back, ty), rots,
+                                    vias={"1": net, "2": "VTT"}, box=box, dirs="any",
+                                    dists=(0.8, 0.7, 0.9, 0.6, 1.0))
+                if res is None:
+                    res = pl.search(part, back, fine, rots,
+                                    vias={"1": net, "2": "VTT"}, box=box, dirs="any")
+                if res is None:
+                    # no room for the pad 1 via: fall back to the VTT via only
+                    res = pl.search(part, back, _slots(side, back, ty), rots[:1],
+                                    vias={"2": "VTT"}, box=box)
+                    if res is None:
+                        res = pl.search(part, back, _slots(side, back, ty), rots,
+                                        vias={"2": "VTT"}, box=box,
+                                        dists=(0.8, 0.7, 0.9, 0.6, 1.0))
+                    if res is None:
+                        res = pl.search(part, back, fine, rots, vias={"2": "VTT"}, box=box)
+                if put(part, res, net):
+                    term_table.append((ref, net, res["x"], res["y"], side, "B" if back else "F"))
+                    for vx, vy, vnet in res["vias"]:
+                        if vnet == net:
+                            FANOUT[(ref, "1")] = (vx, vy)
+
+    # ---- b) clock terminations: face of the clock rank, no local via
+    for ref, k, side, end_ref in D.CLOCK_TERMINATIONS:
+        part = D.BY_REF[ref]
+        back = D.rank_of(end_ref) == 1
+        box, cols, toward = STRIPS[side]
+        ball = next(b for b, n in D.BY_REF[end_ref].pins.items() if n == f"Y{k}_P")
+        ty = _end_site_y(end_ref, ball)
+        cands = [(c, y) for _, c, y in sorted(
+            (abs(y - ty) + 0.35 * ci, c, y) for ci, c in enumerate(cols)
+            for y in [round(box[1] + 0.35 + 0.1 * j, 3) for j in range(int((box[3] - box[1]) / 0.1))])]
+        res = pl.search(part, back, cands, _facing_rots(pl, part, back, toward), box=box)
+        put(part, res, f"Y{k}")
+
+    # ---- c) VTT capacitors, 4 x 100n + 1 x 1u per end, F.Cu, VTT via at pad 1, GND via at pad 2
+    for end in ("L", "R"):
+        box, cols, toward = STRIPS[end]
+        caps = [c for c in D.VTT_CAPS if c[2] == end]
+        for i, (ref, val, _e) in enumerate(caps):
+            part = D.BY_REF[ref]
+            ty = box[1] + 3.0 + (box[3] - box[1] - 6.0) * (i + 0.5) / len(caps)
+            # pad 1 (VTT) outboard, pad 2 (GND) towards the field
+            rots = _facing_rots(pl, part, False, -toward)
+            cands = _rect_points(box, 0.0, 0.1)
+            cands.sort(key=lambda p: abs(p[1] - ty) + 0.2 * abs(p[0] - cols[0]))
+            res = pl.search(part, False, cands, rots + [90, 270],
+                            vias={"1": "VTT", "2": "GND"}, box=box, dirs="any",
+                            dists=(0.7, 0.8, 0.65, 0.9, 1.0))
+            put(part, res, "VTT cap")
+
+    # ---- e) ALERT pull-up above U1, pad 2 VDD via
+    part = D.BY_REF[D.ALERT_PULLUP]
+    band = (60.0, 3.2, 80.0, 8.5)
+    cands = _rect_points(band, 0.0, 0.1)
+    cands.sort(key=lambda p: abs(p[0] - 66.675) + abs(p[1] - 6.0))
+    res = pl.search(part, False, cands, (0, 180, 90, 270), vias={"2": "VDD"}, box=(59.5, 2.8, 80.5, 9.0),
+                    dirs="any", dists=(0.65, 0.8, 0.95))
+    put(part, res, "ALERT pull-up")
+
+    # ---- f) QVREFCA / VREFCA capacitors near U1 R7 / R10, else above U1
+    near = {}
+    for ref, val in D.QVREFCA_CAPS:
+        near[ref] = D.rcd_ball_xy("R7")
+    for ref, val in D.VREFCA_CAPS:
+        near[ref] = D.rcd_ball_xy("R10")
+    for ref, (bx, by) in near.items():
+        part = D.BY_REF[ref]
+        res = None
+        for rmax in (6.0, 6.5, 7.0):
+            cands = [(x, y) for x, y in _disc_points(bx, by, 0.0, rmax)
+                     if not any(_in_rect(x, y, r, 1.0) for r in VTT_REGIONS.values())]
+            res = pl.search(part, False, cands, (90, 270, 0, 180), vias={"2": "GND"}, dirs="any",
+                            dists=(0.65, 0.8, 0.95))
+            if res:
+                break
+        if res is None:
+            cands = _rect_points(band, 0.0, 0.1)
+            cands.sort(key=lambda p: abs(p[0] - bx) + abs(p[1] - 6.0))
+            res = pl.search(part, False, cands, (90, 270, 0, 180), vias={"2": "GND"},
+                            box=(59.5, 2.8, 80.5, 9.0), dirs="any", dists=(0.65, 0.8, 0.95))
+        put(part, res, "ref cap")
+
+    # ---- g) VPP capacitors above U1, VPP via at pad 1 (VPP area), GND via at pad 2
+    for ref, val in D.VPP_CAPS:
+        part = D.BY_REF[ref]
+        cands = _rect_points(band, 0.0, 0.1)
+        cands.sort(key=lambda p: abs(p[0] - 66.675) + abs(p[1] - 6.0))
+        res = pl.search(part, False, cands, (0, 180, 90, 270), vias={"1": "VPP", "2": "GND"},
+                        box=(59.5, 2.8, 80.5, 9.0), dirs="any", dists=(0.7, 0.8, 0.65, 0.9, 1.0))
+        put(part, res, "VPP cap")
+
+    print("CA far-end terminations placed: %d / 64" % len(term_table))
+    print("%-5s %-9s %8s %7s %s %s" % ("ref", "net", "x", "y", "side", "face"))
+    for ref, net, x, y, side, face in sorted(term_table, key=lambda r: (r[4], r[5], r[3])):
+        print("%-5s %-9s %8.3f %7.3f %s    %s" % (ref, net, x, y, side, face))
+    print("passives placed: %d, local vias: %d, failures: %s" % (len(pl.table), len(pl.vias_added), fails))
+    if fails:
+        raise SystemExit("placement failed for " + ", ".join(fails))
+    return pl
+
+
+def fix_vtt_regions(bd, label):
+    """Assert that no VPP via lies inside a VTT rectangle grown by 0.3 mm and
+    that no VTT via lies outside them. A VPP via inside moves the nearest
+    rectangle edge by the minimum needed (printed)."""
+    vias = []
+    for t in bd.b.Tracks():
+        if t.Type() == P.PCB_VIA_T:
+            p = t.GetStart()
+            vias.append((p.x / 1e6 - OX, p.y / 1e6 - OY, t.GetNetname()))
+    changed = True
+    while changed:
+        changed = False
+        for vx, vy, net in vias:
+            if net != "VPP":
+                continue
+            for name, r in list(VTT_REGIONS.items()):
+                if not _in_rect(vx, vy, r, 0.3):
+                    continue
+                opts = []
+                for edge, new in (("x0", vx + 0.31), ("x1", vx - 0.31), ("y0", vy + 0.31), ("y1", vy - 0.31)):
+                    nr = {"x0": (new, r[1], r[2], r[3]), "x1": (r[0], r[1], new, r[3]),
+                          "y0": (r[0], new, r[2], r[3]), "y1": (r[0], r[1], r[2], new)}[edge]
+                    if nr[2] - nr[0] >= 1.0 and nr[3] - nr[1] >= 1.0:
+                        amt = abs((r[{"x0": 0, "x1": 2, "y0": 1, "y1": 3}[edge]]) - new)
+                        opts.append((amt, edge, nr))
+                amt, edge, nr = min(opts)
+                print("VTT region %s: edge %s moved %.3f mm, %s -> %s (VPP via at %.3f, %.3f)"
+                      % (name, edge, amt, tuple(round(v, 3) for v in r),
+                         tuple(round(v, 3) for v in nr), vx, vy))
+                VTT_REGIONS[name] = nr
+                changed = True
+                break
+            if changed:
+                break
+    nv = sum(1 for v in vias if v[2] == "VPP")
+    bad_vpp = [v for v in vias if v[2] == "VPP"
+               and any(_in_rect(v[0], v[1], r, 0.3) for r in VTT_REGIONS.values())]
+    vtt = [v for v in vias if v[2] == "VTT"]
+    bad_vtt = [v for v in vtt if not any(_in_rect(v[0], v[1], r) for r in VTT_REGIONS.values())]
+    print("VTT/VPP region check (%s): %d VPP vias, %d inside a grown VTT rectangle; "
+          "%d VTT vias, %d outside the rectangles" % (label, nv, len(bad_vpp), len(vtt), len(bad_vtt)))
+    for v in bad_vpp + bad_vtt:
+        print("  VIOLATION", v)
+    assert not bad_vpp and not bad_vtt, "VTT/VPP region assertion failed"
+
+
+def vtt_resistance(bd):
+    """DC resistance of the VTT copper on In10 from the J1 pin 77 landing to
+    the farthest termination via of each side, in squares along the
+    rectangles (via perforation ignored)."""
+    rs = 1.72e-8 / 0.0152e-3          # ohm per square, 15.2 um copper
+    R = VTT_REGIONS
+    lx, ly = VTT_LANDING
+    vias = []
+    for t in bd.b.Tracks():
+        if t.Type() == P.PCB_VIA_T and t.GetNetname() == "VTT":
+            p = t.GetStart()
+            vias.append((p.x / 1e6 - OX, p.y / 1e6 - OY))
+    il, ls, tl = R["island"], R["left_strip"], R["top_left"]
+    cor0 = R["corridor"]
+    cx0 = (cor0[0] + cor0[2]) / 2
+    tl_y = (tl[1] + tl[3]) / 2
+    sq_up = (math.hypot(cx0 - lx, il[1] - ly) / ((il[2] - il[0]) * 0.67)
+             + (il[1] - tl_y) / (cor0[2] - cor0[0]))
+    left = {}
+    for vx, vy in vias:
+        if _in_rect(vx, vy, ls):
+            left[(vx, vy)] = (sq_up + (cx0 - vx) / (tl[3] - tl[1])
+                              + (vy - tl_y) / (ls[2] - ls[0]))
+    cor, tr, rsr = R["corridor"], R["top_right"], R["right_strip"]
+    cx = (cor[0] + cor[2]) / 2
+    tr_y = (tr[1] + tr[3]) / 2
+    sq_isl = math.hypot(cx - lx, il[1] - ly) / (il[3] - il[1] + 0.0 or 1.0)
+    right = {}
+    for vx, vy in vias:
+        if _in_rect(vx, vy, rsr):
+            sq = (math.hypot(cx - lx, il[1] - ly) / ((il[2] - il[0]) * 0.67)
+                  + (il[1] - tr_y) / (cor[2] - cor[0])
+                  + (vx - cx) / (tr[3] - tr[1])
+                  + (vy - tr_y) / (rsr[2] - rsr[0]))
+            right[(vx, vy)] = sq
+    out = {}
+    for name, d in (("left", left), ("right", right)):
+        if d:
+            far = max(d, key=d.get)
+            out[name] = (d[far] * rs * 1e3, far, d[far])
+    print("VTT R left/right = %s / %s mOhm (target <= 50 each; squares %s)" % (
+        ("%.1f" % out["left"][0]) if "left" in out else "n/a",
+        ("%.1f" % out["right"][0]) if "right" in out else "n/a",
+        {k: round(v[2], 1) for k, v in out.items()}))
+    return out
+
+
+def vpp_bridges(bd):
+    """Two B.Cu VPP bridges across the VTT corridor, 0.5 mm wide, a via at each end."""
+    for y, x0, x1 in VPP_BRIDGES:
+        bd.track((x0, y), (x1, y), P.B_Cu, 0.5, "VPP")
+        bd.via((x0, y), "VPP", VIA_D2, VIA_DRILL2)
+        bd.via((x1, y), "VPP", VIA_D2, VIA_DRILL2)
+    print("VPP bridges: %d tracks, %d vias" % (len(VPP_BRIDGES), 2 * len(VPP_BRIDGES)))
+
+
+
+
 def place(bd):
     """Place every part footprint: the single register in the central bay on
     the front, the two DRAM ranks in their byte-lane columns (front rank on
@@ -701,48 +1564,155 @@ def place(bd):
     # decoupling row along the lower spine (design.py CAP_XY): the band below
     # the DRAM fan-out carries no signal copper, so the pads block no corridor
     for p in D.PARTS:
-        if p.ref.startswith("C"):
+        if p.ref.startswith("C") and int(p.ref[1:]) <= len(D.CAP_XY):
             bd.footprint(p, *D.CAP_XY[int(p.ref[1:]) - 1], rot=0)
 
 
 def power_stitching(bd):
-    """GND/VDD stitching along the lower power spine: GND through vias tie the
-    outer pours to the In1/In7 planes, buried In4-In10 vias tie the two VDD
-    planes together. They sit in the empty band below the fan-out (y = 0.9 mm,
-    4.5 mm apart, clear of the 0.25 mm edge and 0.25 mm hole-to-hole rules) so
-    neither the stitching nor the decoupling row blocks a routing corridor."""
+    """GND stitching along the lower power spine: GND through vias tie the
+    outer pours to the In1/In7 planes. They sit in the empty band below the
+    fan-out (y = 0.9 mm, 9 mm apart, clear of the 0.25 mm edge and 0.25 mm
+    hole-to-hole rules) so neither the stitching nor the decoupling row blocks
+    a routing corridor. VDD lives on In4 only, so no buried VDD vias."""
     n = 0
     for k in range(15):
         bd.via((3.0 + 9.0 * k, 0.9), "GND")
         n += 1
-    for k in range(14):
-        v = P.PCB_VIA(bd.b)
-        v.SetPosition(pt(7.5 + 9.0 * k, 0.9))
-        v.SetLayerPair(P.In4_Cu, P.In10_Cu)
-        v.SetWidth(mm(VIA_D))
-        v.SetDrill(mm(VIA_DRILL))
-        v.SetNet(bd.net("VDD"))
-        bd.b.Add(v)
-        n += 1
-    print("power stitching: %d vias along the lower spine" % n)
+    print("power stitching: %d GND vias along the lower spine" % n)
+
+def edge_fence(bd, pitch=3.0, finger_clear=1.0):
+    """GND via fence just inside the card outline, outside the finger band:
+    one 0.4/0.2 GND through via every `pitch` mm of outline (check 8c allows
+    5 mm), at least 0.9 mm inside the edge and clear of existing copper and
+    holes. A candidate is searched on a small ring around the ideal spot."""
+    edges = []
+    for d in bd.b.GetDrawings():
+        if d.GetLayer() == P.Edge_Cuts:
+            a, c = d.GetStart(), d.GetEnd()
+            edges.append((a.x / 1e6 - OX, a.y / 1e6 - OY, c.x / 1e6 - OX, c.y / 1e6 - OY))
+    pts_f = [(pad.GetPosition().x / 1e6 - OX, pad.GetPosition().y / 1e6 - OY)
+             for fp in bd.b.GetFootprints() if fp.GetReference() == "J1" for pad in fp.Pads()]
+    fy = min(y for _, y in pts_f) - finger_clear
+    fxs = [x for x, _ in pts_f]
+    fx0, fx1 = min(fxs) - 1.5, max(fxs) + 1.5
+
+    def seg_d(px, py, e):
+        x0, y0, x1, y1 = e
+        dx, dy = x1 - x0, y1 - y0
+        L2 = dx * dx + dy * dy
+        t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / L2))
+        return math.hypot(px - x0 - t * dx, py - y0 - t * dy)
+
+    def edge_d(px, py):
+        return min(seg_d(px, py, e) for e in edges)
+
+    def inside(px, py):
+        n = 0
+        for x0, y0, x1, y1 in edges:
+            if (y0 > py) != (y1 > py) and px < x0 + (py - y0) / (y1 - y0) * (x1 - x0):
+                n += 1
+        return n % 2 == 1
+    pads, trks, vias, gnd_v = [], [], [], []
+    for fp in bd.b.GetFootprints():
+        for pad in fp.Pads():
+            bb = pad.GetBoundingBox()
+            pads.append((bb.GetLeft() / 1e6 - OX, bb.GetTop() / 1e6 - OY,
+                         bb.GetRight() / 1e6 - OX, bb.GetBottom() / 1e6 - OY))
+    for t in bd.b.GetTracks():
+        a, c = t.GetStart(), t.GetEnd()
+        if t.GetClass() == "PCB_VIA":
+            vias.append((a.x / 1e6 - OX, a.y / 1e6 - OY, t.GetWidth(P.F_Cu) / 2e6))
+            if t.GetNetname() == "GND":
+                gnd_v.append((a.x / 1e6 - OX, a.y / 1e6 - OY))
+        else:
+            trks.append((a.x / 1e6 - OX, a.y / 1e6 - OY, c.x / 1e6 - OX, c.y / 1e6 - OY, t.GetWidth() / 2e6))
+
+    via_ymax = D.CONTACT_TOP_Y - 0.25 - 0.45      # clear of the contact band rule area
+
+    def free(px, py):
+        if edge_d(px, py) < 0.9 or not inside(px, py) or py > via_ymax:
+            return False
+        r = 0.2
+        for x0, y0, x1, y1 in pads:
+            dx = max(x0 - px, 0, px - x1)
+            dy = max(y0 - py, 0, py - y1)
+            if math.hypot(dx, dy) < r + 0.25:
+                return False
+        for x0, y0, x1, y1, hw in trks:
+            if seg_d(px, py, (x0, y0, x1, y1)) < r + hw + 0.25:
+                return False
+        for vx, vy, vr in vias:
+            if math.hypot(px - vx, py - vy) < r + vr + 0.25:
+                return False
+        return True
+    loop = []
+    for x0, y0, x1, y1 in edges:
+        L = math.hypot(x1 - x0, y1 - y0)
+        n = max(1, int(L / 0.25))
+        for k in range(n):
+            loop.append((x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n))
+    placed = []
+    ring = [(r * math.cos(a * math.pi / 12), r * math.sin(a * math.pi / 12))
+            for r in (0.9, 1.2, 1.6, 2.0, 2.5) for a in range(24)]
+    existing = list(gnd_v)
+    n = 0
+    for fac, lim in ((0.9, pitch), (0.5, 4.2)):
+        for (px, py) in loop:
+            if py >= fy and fx0 <= px <= fx1:
+                continue
+            if any(math.hypot(px - qx, py - qy) < lim * fac for qx, qy in placed + existing):
+                continue
+            best = None
+            for dx, dy in ring:
+                cx, cy = px + dx, py + dy
+                if free(cx, cy):
+                    d = math.hypot(dx, dy)
+                    if best is None or d < best[0]:
+                        best = (d, cx, cy)
+            if best:
+                bd.via((best[1], best[2]), "GND", VIA_D2, VIA_DRILL2)
+                vias.append((best[1], best[2], VIA_D2 / 2))
+                placed.append((best[1], best[2]))
+                n += 1
+    print("edge fence: %d GND vias (pitch %.1f mm)" % (n, pitch))
 
 
 def zones(bd):
     """Power planes on the inner layers and ground pours on the outer copper,
-    with a pour/via keep-out over the contact band. No VTT island: this board
-    carries no VTT net (the RCD02 and x4 ballouts have no VTT balls)."""
+    with a pour/via keep-out over the contact band. In1/In7 are GND, In4 is VDD
+    and In10 is VPP over the whole card (priority 0) with the VTT rectangles of
+    VTT_REGIONS cut out of it (priority 1)."""
     bd.zone(P.In1_Cu, "GND", 0, 0, W, H, 0, "GND plane")
     bd.zone(P.In4_Cu, "VDD", 0, 0, W, H, 0, "VDD plane")
     bd.zone(P.In7_Cu, "GND", 0, 0, W, H, 2, "GND plane 2")
-    bd.zone(P.In10_Cu, "VDD", 0, 0, W, H, 2, "VDD plane 2")
+    bd.zone(P.In10_Cu, "VPP", 0, 0, W, H, 0, "VPP plane")
+    # the touching rectangles are one VTT zone (separate zones of one net that
+    # touch or overlap raise zones_intersect): the outlines are unioned
+    zv = bd.zone(P.In10_Cu, "VTT", *VTT_REGIONS["left_strip"], 1, "VTT rail")
+    ol = zv.Outline()
+    for name, (x0, y0, x1, y1) in VTT_REGIONS.items():
+        if name == "left_strip":
+            continue
+        ol.NewOutline()
+        idx = ol.OutlineCount() - 1
+        for (x, y) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            ol.Append(mm(OX + x), mm(OY + y), idx)
+    ol.Simplify()
     bd.zone(P.F_Cu, "GND", 0, 0, W, H, 0, "GND top")
     bd.zone(P.B_Cu, "GND", 0, 0, W, H, 0, "GND bottom")
-    bd.keepout_pour([P.F_Cu, P.B_Cu], 0, D.CONTACT_TOP_Y - 0.25, W, H + 1,
+    # the contact band rule area spans the J1 pads (plus 0.5 mm), not the
+    # full width: the two bottom corners beside the fingers stay open for the
+    # edge GND fence (si_audit check 8c, 5 mm largest gap)
+    jx = [x for fp in bd.b.GetFootprints() if fp.GetReference() == "J1" for pad in fp.Pads()
+          for x in (pad.GetBoundingBox().GetLeft() / 1e6 - OX,
+                    pad.GetBoundingBox().GetRight() / 1e6 - OX)]
+    kx0, kx1 = (min(jx) - 0.5, max(jx) + 0.5) if jx else (0, W)
+    bd.keepout_pour([P.F_Cu, P.B_Cu], kx0, D.CONTACT_TOP_Y - 0.25, kx1, H + 1,
                     "contacts: no pour, no vias")
 
 
 # 12 copper layers, 1.40 mm board: eight signal layers (F, In2, In3, In5, In6,
-# In8, In9, B) carry the routing; In1/In7 GND and In4/In10 VDD are the planes,
+# In8, In9, B) carry the routing; In1/In7 GND, In4 VDD and In10 VPP/VTT are the planes,
 # so every signal layer has a plane reference on one side. KiCad 10.0.8 cannot
 # reload an odd copper layer count, hence 12 and not the 11 of the plan.
 # Dielectric sum 1.178 mm + copper 0.222 mm = 1.400 mm.
@@ -799,7 +1769,7 @@ def patch_stackup(path):
                      ('In7.Cu" signal', 'In7.Cu" power "GND2"'),
                      ('In8.Cu" signal', 'In8.Cu" signal "SIG8"'),
                      ('In9.Cu" signal', 'In9.Cu" signal "SIG9"'),
-                     ('In10.Cu" signal', 'In10.Cu" power "VDD2"')):
+                     ('In10.Cu" signal', 'In10.Cu" power "VPP"')):
         s = s.replace(old, new, 1)
     open(path, "w").write(s)
 
@@ -815,6 +1785,24 @@ def dump_fanout():
     print("fan-out sites written to", path)
 
 
+def strip_component_silk(bd):
+    """No component silkscreen: every footprint field (reference, value, ...)
+    is hidden and the footprint graphics and texts on F.SilkS/B.SilkS (outlines,
+    pin 1 marks, contact numbers) are removed. The board title is not a
+    footprint item and stays."""
+    silk = (P.F_SilkS, P.B_SilkS)
+    n_items = 0
+    for fp in bd.b.Footprints():
+        for f in fp.GetFields():
+            f.SetVisible(False)
+        for item in list(fp.GraphicalItems()):
+            if item.GetLayer() in silk:
+                fp.Remove(item)
+                n_items += 1
+    print("component silkscreen removed: %d footprint silk items, all fields hidden"
+          % n_items)
+
+
 def main():
     """Build the board end to end: project files, netlist check, outline,
     placement, fan-out, planes, silkscreen, save, and stackup patch."""
@@ -828,11 +1816,19 @@ def main():
     rcd_fanout(bd)
     corridor_fix(bd)         # re-place sites blocking the CA crossing lanes
     emit_fanout(bd)
-    dump_fanout()
-    zones(bd)
     power_stitching(bd)
+    fix_vtt_regions(bd, "after fan-out")
+    zones(bd)
+    vpp_bridges(bd)
+    place_passives(bd)
+    dump_fanout()          # after place_passives: also the termination pad 1 vias
+    fix_vtt_regions(bd, "final")
+    edge_fence(bd)
+    vtt_resistance(bd)
+    print("fan-out vias: %d sites" % len(set(FANOUT.values())))
+    strip_component_silk(bd)
     t = P.PCB_TEXT(bd.b)
-    t.SetText(f"DDR4 RDIMM 128GB 2Rx8 (36x x4)  rev {D.REVISION}  CERN-OHL-S-2.0")
+    t.SetText(f"{D.TITLE}  rev {D.REVISION}  CERN-OHL-S-2.0")
     t.SetLayer(P.B_SilkS)
     t.SetPosition(pt(66.0, 3.0))
     t.SetTextSize(P.VECTOR2I(mm(1.0), mm(1.0)))

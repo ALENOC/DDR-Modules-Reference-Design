@@ -1,18 +1,25 @@
-"""Power distribution network (PDN) AC impedance analysis for the VDD rail.
+"""Power distribution network (PDN) AC impedance and DC checks for VDD, VTT and VPP.
 
-Builds a lumped+distributed RLC impedance model (10 kHz to 1 GHz) directly from
-the capacitor BOM in design.py and the 12-layer stackup in gen_pcb.py, including
-MLCC voltage derating, ESR, ESL, mounting pad+via loop inductance, plane
-cavity capacitance (In1 GND - In4 VDD and In7 GND - In10 VDD), and host
-socket/VRM feed
-inductance.
+Builds a lumped+distributed RLC impedance model (10 kHz to 1 GHz) from the
+capacitors actually on the board (C1..C48 on VDD/GND, counted from the pads), the
+12-layer stackup of gen_pcb.STACKUP and the plane areas. VDD is on In4 only, so
+there are two cavities: In1 GND to In4 VDD and In4 VDD to In7 GND2; their
+capacitance uses the series permittivity of the dielectrics between the planes.
+In10 carries VPP with VTT regions. The VTT DC resistance is gen_pcb.vtt_resistance
+evaluated on the VTT regions found on the board.
 
-Outputs docs/si-pdn.md and docs/images/si-pdn.svg.
+usage: si_pdn.py [--board PCB] [--out DIR]
+Outputs si-pdn.md, si-pdn.json and images/si-pdn.svg in DIR (default docs/).
 """
 
+import argparse
+import io
+import json
 import math
 import os
+import re
 import sys
+from contextlib import redirect_stdout
 
 import numpy as np
 
@@ -21,6 +28,8 @@ sys.path.insert(0, HERE)
 
 import design as D  # noqa: E402
 import gen_pcb as G  # noqa: E402
+import si_flyby as S  # noqa: E402
+import pcbnew as P  # noqa: E402
 
 DOCS = os.path.join(os.path.dirname(D.HERE), "docs")
 IMG_DIR = os.path.join(DOCS, "images")
@@ -56,16 +65,84 @@ def cap_key(p):
     return p.value, fp
 
 
-def count_rail_caps(rail):
-    counts = {}
+def cap_key(value, footprint):
+    fp = "C_0603" if "0603" in footprint else "C_0402"
+    return value, fp
+
+
+def board_caps(board):
+    """Capacitors on the board by rail: {rail: {(value, footprint): count}, ...} and
+    the reference lists, from the pad nets of every Cn footprint."""
+    counts, refs = {}, {}
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        if not re.fullmatch(r"C\d+", ref):
+            continue
+        nets = {p.GetNetname() for p in fp.Pads()}
+        rail = (nets - {"GND"})
+        if len(rail) != 1 or "GND" not in nets:
+            continue
+        rail = rail.pop()
+        k = cap_key(fp.GetValue(), str(fp.GetFPID().GetLibItemName()))
+        counts.setdefault(rail, {})
+        counts[rail][k] = counts[rail].get(k, 0) + 1
+        refs.setdefault(rail, []).append(ref)
+    return counts, refs
+
+
+def design_caps():
+    """The same inventory from design.PARTS (used when no board is given)."""
+    counts, refs = {}, {}
     for p in D.PARTS:
         if not p.ref.startswith("C"):
             continue
-        pins = set(p.pins.values())
-        if pins == {rail, "GND"}:
-            k = cap_key(p)
-            counts[k] = counts.get(k, 0) + 1
-    return counts
+        nets = set(p.pins.values())
+        rail = nets - {"GND"}
+        if len(rail) != 1 or "GND" not in nets:
+            continue
+        rail = rail.pop()
+        k = cap_key(p.value, p.footprint)
+        counts.setdefault(rail, {})
+        counts[rail][k] = counts[rail].get(k, 0) + 1
+        refs.setdefault(rail, []).append(p.ref)
+    return counts, refs
+
+
+def stackup_between(a, b):
+    """Dielectric thickness (mm) and series permittivity between two planes: the
+    sum of d_i over the sum of d_i / er_i of the dielectric layers in between
+    (copper layers of the signal planes in between are left out of the sum)."""
+    rows = [r for r in S.stackup_layers()]
+    names = [r["name"] for r in rows]
+    seg = [r for r in rows[names.index(a) + 1:names.index(b)] if r["er"]]
+    d = sum(r["t"] for r in seg)
+    er = d / sum(r["t"] / r["er"] for r in seg)
+    return d, er
+
+
+def plane_cavities(area_m2):
+    """[(name, d mm, er, C F)] for In1-In4 and In4-In7. The VDD plane is only on
+    In4, so there is no In7-In10 VDD cavity."""
+    e0 = 8.854e-12
+    out = []
+    for name, a, b in (("In1 GND - In4 VDD", "In1.Cu", "In4.Cu"), ("In4 VDD - In7 GND2", "In4.Cu", "In7.Cu")):
+        d, er = stackup_between(a, b)
+        out.append((name, d, er, e0 * er * area_m2 / (d * 1e-3)))
+    return out
+
+
+def zone_area_m2(board, net, layer_name):
+    """Filled copper area of the zones of a net on a layer (m2), or None if unfilled."""
+    lid = board.GetLayerID(layer_name)
+    tot = 0.0
+    filled = False
+    for z in board.Zones():
+        if z.GetNetname() == net and z.IsOnLayer(lid):
+            ps = z.GetFilledPolysList(lid)
+            if ps.OutlineCount():
+                filled = True
+                tot += ps.Area() / 1e12     # nm2 to mm2
+    return tot * 1e-6 if filled else None
 
 
 def cap_admittance(w, c_eff, esr, esl_tot, count):
@@ -87,23 +164,19 @@ def plane_cavity_c():
     return e0 * er * area_m2 * (1.0 / d_top + 1.0 / d_bot)
 
 
-def simulate_rail(f, rail, vrm_r, vrm_l):
+def simulate_rail(f, counts, vrm_r, vrm_l, cavity_c=0.0):
     w = 2 * np.pi * f
-    counts = count_rail_caps(rail)
     y = 1.0 / (vrm_r + 1j * w * vrm_l)
     for k, n in counts.items():
         sp = MLCC_SPECS[k]
         y = y + cap_admittance(w, sp["c_eff"], sp["esr"], sp["esl"] + sp["loop"], n)
-    if rail == "VDD":
-        cp = plane_cavity_c()
+    if cavity_c:
         l_spr = 12e-12
-        y = y + 1.0 / (0.015 + 1j * (w * l_spr - 1.0 / (w * cp)))
-    else:
-        cp = 0.0
-    return 1.0 / y, counts, cp
+        y = y + 1.0 / (0.015 + 1j * (w * l_spr - 1.0 / (w * cavity_c)))
+    return 1.0 / y
 
 
-def save_svg(f, z_vdd, zt_vdd, n_caps, path):
+def save_svg(f, z_vdd, zt_vdd, n_caps, path, step_a=3.62):
     w, h = 760, 440
     x0, y0, x1, y1 = 78, 42, 735, 390
     xr = (4.0, 9.0)
@@ -148,8 +221,8 @@ def save_svg(f, z_vdd, zt_vdd, n_caps, path):
 
     lx, ly = 96, 62
     items = [
-        ("#1f77b4", None, f"VDD PCB PDN |Z| ({n_caps} MLCCs + In1/In4/In7/In10 planes)"),
-        ("#1f77b4", "6 4", f"VDD Z_target ({zt_vdd * 1000:.0f} mOhm, +/-5% at 1.2 A step)"),
+        ("#1f77b4", None, f"VDD PCB PDN |Z| ({n_caps} MLCCs + In1/In4/In7 planes)"),
+        ("#1f77b4", "6 4", f"VDD Z_target ({zt_vdd * 1000:.1f} mOhm, 5% at {step_a:.2f} A step)"),
     ]
     out.append(f'<rect x="{lx - 8}" y="{ly - 14}" width="355" height="{18 * len(items) + 8}" fill="#fff" fill-opacity="0.9" stroke="#ccc"/>')
     for i, (col, dsh, lab) in enumerate(items):
@@ -163,14 +236,96 @@ def save_svg(f, z_vdd, zt_vdd, n_caps, path):
         fp.write("\n".join(out) + "\n")
 
 
-def main():
-    f = np.logspace(4, 9, 500)
-    zt_vdd = 0.050
-    z_vdd, c_vdd, cp_vdd = simulate_rail(f, "VDD", 0.004, 0.35e-9)
-    n_caps = sum(c_vdd.values())
+# Z target derivation (assumptions, not datasheet limits): the VDD window is 1.2 V +/- 5 %
+# (JESD79-4), all of it given to the module PDN (60 mV); the transient is one package
+# rank (18 x4 3DS stacks) stepping from precharge standby to burst write. Currents are
+# the 4-high x4 limits at DDR4-3200, Micron 3DS datasheet Table 40 (m3ds.txt line 3553:
+# IDD4W 270 mA, line 3545: IDD2N 69 mA).
+VDD_NOM, VDD_TOL = 1.2, 0.05
+IDD4W_MA, IDD2N_MA, PKG_PER_RANK = 270.0, 69.0, 18
+# VTT: 64 terminations of 39 ohm to VTT 0.6 V behind the register driver (34 ohm assumed)
+R_TERM, R_DRV, VTT_NOM = 39.0, 34.0, 0.6
 
-    os.makedirs(DOCS, exist_ok=True)
-    save_svg(f, z_vdd, zt_vdd, n_caps, os.path.join(IMG_DIR, "si-pdn.svg"))
+
+def board_vtt_regions(board, snap=0.6):
+    """The VTT rectangles as built: gen_pcb.VTT_REGIONS with every edge snapped to the
+    nearest vertex coordinate of the VTT zone outline on the board (within snap mm).
+    The regions in gen_pcb can move at build time (fix_vtt_regions); the board holds
+    the final outline, one polygon that is the union of the rectangles."""
+    xs, ys, nverts = set(), set(), 0
+    for z in board.Zones():
+        if z.GetNetname() == "VTT":
+            ol = z.Outline()
+            for i in range(ol.OutlineCount()):
+                for p in ol.COutline(i).CPoints():
+                    xs.add(round(p.x / 1e6 - G.OX, 3))
+                    ys.add(round(p.y / 1e6 - G.OY, 3))
+                    nverts += 1
+
+    def near(v, cands):
+        if not cands:
+            return v
+        c = min(cands, key=lambda c: abs(c - v))
+        return c if abs(c - v) <= snap else v
+    out = {n: (near(r[0], xs), near(r[1], ys), near(r[2], xs), near(r[3], ys))
+           for n, r in G.VTT_REGIONS.items()}
+    return out, nverts
+
+
+def vtt_dc(board):
+    """gen_pcb.vtt_resistance on the board's VTT vias and regions, and the drop at the
+    worst static current of the 64 terminations."""
+    class Shim:
+        b = board
+    saved = dict(G.VTT_REGIONS)
+    regions, nbox = board_vtt_regions(board)
+    G.VTT_REGIONS.update(regions)
+    buf = io.StringIO()
+    try:
+        with redirect_stdout(buf):
+            res = G.vtt_resistance(Shim)
+    finally:
+        G.VTT_REGIONS.clear()
+        G.VTT_REGIONS.update(saved)
+    i_term = max(VTT_NOM, 1.2 - VTT_NOM) / (R_DRV + R_TERM)      # 0.6 V across driver + 39 ohm
+    out = {"print": buf.getvalue().strip(), "i_per_term_mA": i_term * 1e3, "regions": regions,
+           "zone_outlines": nbox}
+    for side in ("left", "right"):
+        if side in res:
+            r_mohm, far, sq = res[side]
+            i_side = 32 * i_term
+            out[side] = {"r_mohm": r_mohm, "squares": sq, "far_via_mm": far, "i_side_A": i_side,
+                         "drop_worst_mV": i_side * r_mohm,     # all current at the far end
+                         "drop_uniform_mV": i_side * r_mohm / 2}
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description="PDN impedance and DC checks")
+    ap.add_argument("--board", default=G.PCB_PATH)
+    ap.add_argument("--out", default=DOCS)
+    args = ap.parse_args()
+    out_dir = args.out
+    board = P.LoadBoard(args.board)
+    counts, refs = board_caps(board)
+    f = np.logspace(4, 9, 500)
+
+    area = zone_area_m2(board, "VDD", "In4.Cu")
+    area_note = "filled VDD zone on In4"
+    if area is None:
+        bb = board.GetBoardEdgesBoundingBox()
+        area = bb.GetWidth() * 1e-6 * bb.GetHeight() * 1e-6 * 1e-6 * 0.82
+        area_note = "zone not filled: outline area x 0.82"
+    cavs = plane_cavities(area)
+    cp_vdd = sum(c[3] for c in cavs)
+    c_vdd = counts.get("VDD", {})
+    z_vdd = simulate_rail(f, c_vdd, 0.004, 0.35e-9, cp_vdd)
+    n_caps = sum(c_vdd.values())
+    d_i = PKG_PER_RANK * (IDD4W_MA - IDD2N_MA) * 1e-3
+    zt_vdd = VDD_NOM * VDD_TOL / d_i
+
+    os.makedirs(os.path.join(out_dir, "images"), exist_ok=True)
+    save_svg(f, z_vdd, zt_vdd, n_caps, os.path.join(out_dir, "images", "si-pdn.svg"), d_i)
 
     def band_max(z, f0, f1):
         m = (f >= f0) & (f <= f1)
@@ -179,36 +334,79 @@ def main():
 
     vdd_lo, vdd_lo_f = band_max(z_vdd, 1e5, 1e8)
     vdd_hi, vdd_hi_f = band_max(z_vdd, 1e8, 5e8)
+    dc = vtt_dc(board)
+    cnt = lambda rail: sum(counts.get(rail, {}).values())    # noqa: E731
+    vtt_c, vpp_c = cnt("VTT"), cnt("VPP")
+    vdd_pass = vdd_lo <= zt_vdd
+    res = {"vdd": {"caps": {f"{k[0]} {k[1]}": v for k, v in c_vdd.items()}, "n_caps": n_caps,
+                   "refs": sorted(refs.get("VDD", []), key=lambda r: int(r[1:])),
+                   "cavities": [{"name": n, "d_mm": d, "er": e, "c_nF": c * 1e9} for n, d, e, c in cavs],
+                   "plane_area_mm2": area * 1e6, "area_note": area_note,
+                   "z_target_mohm": zt_vdd * 1e3, "step_A": d_i,
+                   "peak_0.1_100MHz_mohm": vdd_lo * 1e3, "peak_f_MHz": vdd_lo_f / 1e6,
+                   "peak_100_500MHz_mohm": vdd_hi * 1e3, "pass": bool(vdd_pass)},
+           "vtt": {"caps": vtt_c, "refs": refs.get("VTT", [])}, "vpp": {"caps": vpp_c, "refs": refs.get("VPP", [])},
+           "vtt_dc": dc}
+    with open(os.path.join(out_dir, "si-pdn.json"), "w") as fp:
+        json.dump(res, fp, indent=1, default=float)
 
     lines = [
-        "# Power distribution network (PDN) impedance screening",
+        "# Power distribution network (PDN) screening",
         "",
-        "Generated by `scripts/si_pdn.py` from the decoupling BOM in `scripts/design.py` and the",
-        "12-layer stackup in `scripts/gen_pcb.py`. Uses typical X5R/X7R MLCC parasitics with DC-bias",
-        "capacitance derating (`80 nF` for 0402 `100n`, `650 nF` for 0402 `1u`, `5.5 uF` for 0603 `10u`)",
-        "and estimated pad/via loop inductance (0.45-0.65 nH per capacitor) in parallel with the",
-        "In1-In4 and In7-In10 plane cavity capacitance.",
+        "Generated by `scripts/si_pdn.py` from the capacitors on the board and the 12-layer stackup in",
+        "`scripts/gen_pcb.py`. Typical X5R/X7R MLCC parasitics with DC-bias derating (`80 nF` for 0402 `100n`,",
+        "`650 nF` for 0402 `1u`, `5.5 uF` for 0603 `10u`) and 0.45-0.65 nH pad/via loop inductance, in parallel",
+        "with the VDD plane cavities. VDD is on In4 only: the cavities are In1 GND to In4 VDD and In4 VDD to",
+        "In7 GND2. No VRM or on-die capacitance is modelled (screening).",
         "",
-        "> Pre-production lumped+cavity model (without motherboard VRM impedance or DRAM on-die `C_die`);",
-        "> on-die capacitance further damps `> 200 MHz` PCB/package resonance on the real DRAM.",
+        "## Decoupling inventory (counted from the board)",
         "",
-        "## Decoupling inventory",
+        "| Rail | 0402 100nF | 0402 1uF | 0603 10uF | total |",
+        "| --- | ---: | ---: | ---: | ---: |",
+        f"| VDD (C1..C48) | {c_vdd.get(('100n', 'C_0402'), 0)} | {c_vdd.get(('1u', 'C_0402'), 0)} | {c_vdd.get(('10u', 'C_0603'), 0)} | {n_caps} |",
+        f"| VTT | {counts.get('VTT', {}).get(('100n', 'C_0402'), 0)} | {counts.get('VTT', {}).get(('1u', 'C_0402'), 0)} | 0 | {vtt_c} |",
+        f"| VPP | {counts.get('VPP', {}).get(('100n', 'C_0402'), 0)} | {counts.get('VPP', {}).get(('1u', 'C_0402'), 0)} | 0 | {vpp_c} |",
         "",
-        "| Rail | 0402 100nF | 0402 1uF | 0603 10uF | Inter-plane C | Target Z (`<= 100 MHz`) |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
-        f"| VDD (1.2 V) | {c_vdd.get(('100n', 'C_0402'), 0)} | {c_vdd.get(('1u', 'C_0402'), 0)} | {c_vdd.get(('10u', 'C_0603'), 0)} | {cp_vdd * 1e9:.2f} nF | {zt_vdd * 1000:.0f} mOhm |",
-        "",
-        "## Impedance summary",
-        "",
-        "| Rail | Z_target | Peak |Z| (100 kHz - 100 MHz) | Peak |Z| (100 MHz - 500 MHz) | 100 kHz - 100 MHz |",
-        "| --- | ---: | ---: | ---: | --- |",
-        f"| VDD | {zt_vdd * 1000:.0f} mOhm | {vdd_lo * 1000:.1f} mOhm @ {vdd_lo_f / 1e6:.1f} MHz | {vdd_hi * 1000:.1f} mOhm @ {vdd_hi_f / 1e6:.0f} MHz | {'pass' if vdd_lo <= zt_vdd else 'WARN'} |",
-        "",
-        "![PDN impedance profile](images/si-pdn.svg)",
-    ]
-    with open(os.path.join(DOCS, "si-pdn.md"), "w") as fp:
+        "## VDD plane cavities", "",
+        f"Plane area {area * 1e6:.0f} mm2 ({area_note}).", "",
+        "| Cavity | dielectric (mm) | series er | C |", "| --- | ---: | ---: | ---: |"]
+    for n, d, e, c in cavs:
+        lines.append(f"| {n} | {d:.3f} | {e:.2f} | {c * 1e9:.2f} nF |")
+    lines += ["", f"Total inter-plane C {cp_vdd * 1e9:.2f} nF.", "",
+              "## Z target", "",
+              f"VDD 1.2 V +/- {VDD_TOL * 100:.0f} % = {VDD_NOM * VDD_TOL * 1e3:.0f} mV (JESD79-4), all of it given to the module PDN. "
+              f"Transient: one package rank of {PKG_PER_RANK} x4 4H stacks stepping from precharge standby to burst write, "
+              f"{IDD4W_MA:.0f} mA - {IDD2N_MA:.0f} mA each at DDR4-3200 (Micron 3DS datasheet Table 40, m3ds.txt lines "
+              f"3553 and 3545) = {d_i:.2f} A. Z_target = {zt_vdd * 1e3:.1f} mOhm, judged from 100 kHz to 100 MHz "
+              "(above that the package and die capacitance carry the current).", "",
+              "## Impedance summary", "",
+              "| Rail | Z_target | Peak |Z| (100 kHz - 100 MHz) | Peak |Z| (100 MHz - 500 MHz) | verdict |",
+              "| --- | ---: | ---: | ---: | --- |",
+              f"| VDD | {zt_vdd * 1000:.1f} mOhm | {vdd_lo * 1000:.1f} mOhm @ {vdd_lo_f / 1e6:.1f} MHz | "
+              f"{vdd_hi * 1000:.1f} mOhm @ {vdd_hi_f / 1e6:.0f} MHz | {'pass' if vdd_pass else 'FAIL'} |", "",
+              "![PDN impedance profile](images/si-pdn.svg)", "",
+              "## VTT DC", "",
+              f"`gen_pcb.vtt_resistance` on the board: {dc['print']}", ""]
+    lines += ["| Side | R (mOhm) | squares | terminations | I per termination | worst drop (all at far end) | uniform drop |",
+              "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for side in ("left", "right"):
+        if side in dc:
+            d = dc[side]
+            lines.append(f"| {side} | {d['r_mohm']:.1f} | {d['squares']:.1f} | 32 | {dc['i_per_term_mA']:.1f} mA | "
+                         f"{d['drop_worst_mV']:.2f} mV | {d['drop_uniform_mV']:.2f} mV |")
+    lines += ["", f"Current: 0.6 V across the 39 ohm termination and an assumed 34 ohm driver, {dc['i_per_term_mA']:.1f} mA per "
+              "termination, all 64 in the same direction (static worst case); a side carries 32 of them. "
+              f"VTT caps {vtt_c}, VPP caps {vpp_c}."]
+    with open(os.path.join(out_dir, "si-pdn.md"), "w") as fp:
         fp.write("\n".join(lines) + "\n")
-    print(f"VDD peak 0.1-100 MHz: {vdd_lo * 1000:.1f} mOhm @ {vdd_lo_f / 1e6:.1f} MHz (target {zt_vdd * 1000:.0f} mOhm)")
+    print(f"VDD caps {n_caps}; cavities {cp_vdd * 1e9:.2f} nF; peak 0.1-100 MHz: {vdd_lo * 1000:.1f} mOhm @ "
+          f"{vdd_lo_f / 1e6:.1f} MHz (target {zt_vdd * 1000:.1f} mOhm) {'pass' if vdd_pass else 'FAIL'}")
+    print(dc["print"])
+    for side in ("left", "right"):
+        if side in dc:
+            print(f"VTT {side}: {dc[side]['r_mohm']:.1f} mOhm, drop {dc[side]['drop_worst_mV']:.2f} mV worst, "
+                  f"{dc[side]['drop_uniform_mV']:.2f} mV uniform")
+    print(f"VTT caps {vtt_c}, VPP caps {vpp_c}")
 
 
 if __name__ == "__main__":

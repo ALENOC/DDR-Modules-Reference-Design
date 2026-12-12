@@ -35,6 +35,8 @@ PAPER = {"A1": (841, 594), "A2": (594, 420), "A3": (420, 297), "A4": (297, 210)}
 G = 2.54
 INTERSHEET_REFS = "${INTERSHEET_REFS}"
 PWR_IDX = {n: i + 1 for i, n in enumerate(D.POWER_NETS)}
+# QVREFCA is driven by a register output: a power flag there would be a second driver
+FLAG_NETS = [n for n in D.POWER_NETS if n != "QVREFCA"]
 
 def snap(v):
     return round(v / 1.27) * 1.27
@@ -188,7 +190,7 @@ class Sheet:
             f'(property "Footprint" "" (at {num(x)} {num(y)} 0) (effects (font (size 1.27 1.27)) (hide yes))) '
             f'(property "Datasheet" "" (at {num(x)} {num(y)} 0) (effects (font (size 1.27 1.27)) (hide yes))) '
             f'(pin "1" (uuid {q(uid(u, "p1"))})) '
-            f'(instances (project {q(D.PROJECT)} (path {q(self.path)} (reference {q(ref)}) (unit 1))))')
+            f'(instances (project {q(D.PROJECT)} (path {q(self.path)} (reference {q(ref)}) (unit 1)))))')
         self.wire(x, y, x, y + G)
         self.label(net, x, y + G, "D")
 
@@ -206,6 +208,14 @@ class Sheet:
         with open(os.path.join(HW, f"{self.key}.kicad_sch"), "w") as f:
             f.write(body)
         return f"{page}.kicad_sch"
+
+
+def n_units(lib_id):
+    """Number of units of a library symbol."""
+    node = lib_symbol(lib_id)[1]
+    name = node[1].split(":")[-1]
+    return len({int(s[1].rsplit("_", 2)[1]) for s in node
+                if isinstance(s, list) and s[0] == "symbol" and s[1].startswith(name + "_")} - {0})
 
 
 def parts_on(sheet):
@@ -227,28 +237,36 @@ def build():
         sheets["connector"].place(j1, x, 200, unit=unit)
     sheets["connector"].text(
         "288-pin RDIMM edge, 0.85 mm pitch, hard gold. Front pins 1-144 on F.Cu, "
-        "back pins 145-288 on B.Cu, pin 145 behind pin 1. Controller side: RA/BA "
-        "bank bits to the register, DQ lane bits straight to the DRAMs. CB0-7 and "
-        "BG0/BG1 not wired on this reference board.", 40, 520, 2.0)
+        "back pins 145-288 on B.Cu, pin 145 behind pin 1. Host command bus "
+        "(D* nets) to the register inputs, DQ and DQS lanes straight to the DRAMs. "
+        "CK1 and EVENT_n not wired on this reference board.", 40, 520, 2.0)
 
     for i, p in enumerate(parts_on("rcd")):
-        sheets["rcd"].stack(p, 70 + 150 * i, 120, 6)
+        if p.ref != "U1":
+            continue
+        sheets["rcd"].stack(p, 70 + 150 * i, 120, n_units(p.lib_id))
         sheets["rcd"].text(p.note, 70 + 150 * i, 120 - 26.67, 1.27)
+    # register passives: CA 39R terminations, clock 82R, ZQ, ALERT_n pull-up
+    rcd_r = [p for p in parts_on("rcd") if p.ref.startswith("R")]
+    for i, p in enumerate(rcd_r):
+        sheets["rcd"].place(p, 260 + 24 * (i % 12), 60 + 30 * (i // 12))
     for key in ("dram_0_17", "dram_18_35"):
-        for i, p in enumerate(parts_on(key)):
-            sheets[key].stack(p, 30 + 44 * i, 150, 3)
+        zq = {p.pins["1"]: p for p in parts_on(key) if p.ref.startswith("R")}
+        for i, p in enumerate([q for q in parts_on(key) if q.ref.startswith("U")]):
+            bottom = sheets[key].stack(p, 30 + 44 * i, 150, n_units(p.lib_id))
             sheets[key].text(p.note, 30 + 44 * i, 150 - 26.67, 1.27)
+            sheets[key].place(zq[f"ZQ_{p.ref}"], 30 + 44 * i, bottom + 15)
     spd = D.BY_REF["U15"]
     sheets["spd_power"].place(spd, 80, 90)
-    # decoupling row: two rows of 24 caps above the power flags
+    # decoupling: rows of 24 caps below the power flags
     caps = [p for p in parts_on("spd_power") if p.ref.startswith("C")]
     for i, p in enumerate(caps):
         sheets["spd_power"].place(p, 20 + 16 * (i % 24), 170 + 24 * (i // 24))
-    for i, net in enumerate(D.POWER_NETS):
+    for i, net in enumerate(FLAG_NETS):
         sheets["spd_power"].pwr_flag(net, 120 + 35 * i, 90)
     for key, title, paper in SHEETS:
         sheets[key].text(title, 20, 20, 2.0)
-        sheets[key].text("36x x4 chips: 2 package ranks x 2 logic ranks, 64 data + 8 parity bits",
+        sheets[key].text("36x x4 4H 3DS chips: 2 package ranks x 4 logic ranks, 64 data + 8 parity bits",
                          20, 20 + 8, 2.0)
     for page, (key, _, _) in enumerate(SHEETS, start=2):
         sheets[key].write(page)
@@ -269,9 +287,9 @@ def write_root(sheets):
             f'(property "Sheetfile" {q(k + ".kicad_sch")} (at {num(x)} {num(y + 20.6)} 0) (effects (font (size 1.27 1.27)) (justify left top))) '
             f'(instances (project {q(D.PROJECT)} (path {q("/" + ROOT_UUID)} (page {q(str(page))})))))')
     notes = [
-        "DDR4 RDIMM, 128 GB, 2 package ranks x 2 logic ranks, x4, ECC (72 bits).",
-        "36x 32Gb x4 MT40A8G4 3DS chips (U16-U51), single RCD02 register (U1), 34AA04 SPD (U15).",
-        "Fly-by command/address per rank, ZQ calibration, VREFCA = VDD/2.",
+        "DDR4 RDIMM, 128 GB, 2 package ranks x 4 logic ranks, x4, ECC (72 bits).",
+        "36x 32Gb x4 MT40A8G4 4H 3DS chips (U16-U51), single RCD02 register (U1), 34AA04 SPD (U15).",
+        "Register drives side A and side B fly-by command/address chains, 39R far-end VTT terminations, ZQ calibration, VREFCA = VDD/2.",
         "Card: 133.35 x 31.25 mm RDIMM outline, 12 layers, impedance controlled.",
         "All sheets are generated from scripts/design.py. Edit the script, never the schematic.",
     ]
