@@ -64,7 +64,8 @@ def encode_rcd02_spd(die_gbit: int, width: int, package_ranks: int,
                      module_date: datetime.date | None = None,
                      module_serial: int = 1,
                      module_part: str = "MTA72ASS16G72PSZ-3S2B1",
-                     module_rev: int = 0) -> bytes:
+                     module_rev: int = 0,
+                     rank1_mirrored: bool = False) -> bytes:
     """Encode SPD bytes for a DDR4 RDIMM with a DDR4RCD02 register and x4 3DS
     packages. die_gbit is the density of one die (8 for a 32 Gb 4H stack)."""
     s = bytearray(512)
@@ -98,7 +99,8 @@ def encode_rcd02_spd(die_gbit: int, width: int, package_ranks: int,
     s[132] = 0x00
     s[133], s[134] = REGISTER_MFR
     s[135] = 0x00   # register revision, not assigned by this design
-    s[136] = 0x00   # standard address mapping: no rank mirroring
+    # byte 136 bit 0: address mapping from register to DRAM, rank 1 mirrored
+    s[136] = 0x01 if rank1_mirrored else 0x00
 
     # Manufacturing information (bytes 320-383, not CRC protected)
     d = module_date or datetime.date.today()
@@ -130,8 +132,10 @@ EXPECTED_RCD02 = {
     2: 0x0C, 3: 0x01, 4: 0x85, 5: 0x29, 6: 0xB2, 12: 0x08, 13: 0x0B,
     128: HEIGHT_31_32_MM, 129: THICKNESS_1_2_MM, 130: RAW_CARD_NONE,
     131: REGISTER_RCD02, 132: 0x00, 133: REGISTER_MFR[0], 134: REGISTER_MFR[1],
-    136: 0x00,
 }
+# byte 136 bit 0: address mapping from register to DRAM, rank 1 mirrored
+# (0x00 standard, 0x01 mirrored); the other bits are reserved zero
+BYTE136_OK = (0x00, 0x01)
 
 
 def check_rcd02(img: bytes):
@@ -149,11 +153,12 @@ def check_rcd02(img: bytes):
              12: "2 package ranks, x4", 13: "64-bit bus + 8-bit ECC",
              128: "height 31 < h <= 32 mm", 129: "thickness 1-2 mm front and back",
              130: "no JEDEC raw card", 131: "DDR4RCD02, 2 rows, 1 register",
-             132: "reserved 0", 133: "register JEP106 low", 134: "register JEP106 bank 1",
-             136: "standard address mapping"}
+             132: "reserved 0", 133: "register JEP106 low", 134: "register JEP106 bank 1"}
     for b, v in EXPECTED_RCD02.items():
         if img[b] != v:
             errs.append(f"byte {b} is 0x{img[b]:02X}, expected 0x{v:02X} ({names[b]})")
+    if img[136] not in BYTE136_OK:
+        errs.append(f"byte 136 is 0x{img[136]:02X}, expected 0x00 or 0x01 (address mapping)")
     return errs
 
 
@@ -181,10 +186,11 @@ def describe_rcd02(img: bytes) -> str:
     rows_dram = {0: 1, 1: 2, 2: 4}.get((img[131] >> 4) & 3, "?")
     n_reg = {0: 1, 1: 2}.get((img[131] >> 6) & 3, "?")
     part = img[329:349].decode("ascii", "replace").strip()
+    mir = "rank 1 mirrored" if img[136] & 1 else "standard address mapping"
     return (f"{mtype}, {pranks} package ranks x{width}, {dens} Gb dies, "
             f"{dies}H 3DS ({dens * dies} Gb per package, {load}), {lranks} logical ranks, "
             f"{bgroups} bank groups x {banks} banks, "
             f"{rows} row / {cols} column bits, {bus + parity}-bit module "
             f"({bus} data + {parity} ECC), {cap_gb:g} GB data capacity, "
             f"height {14 + hgt} < h <= {15 + hgt} mm, {n_reg} x {reg} with "
-            f"{rows_dram} rows of DRAMs, part '{part}'")
+            f"{rows_dram} rows of DRAMs, {mir}, part '{part}'")

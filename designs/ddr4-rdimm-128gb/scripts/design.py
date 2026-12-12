@@ -184,6 +184,7 @@ def chip_center(ref):
     # no x shift between the ranks: the back rank mirrors the front one about
     # the card centre lines, and front/back balls of one net at the same spot
     # share a single fan-out via (ddrgen.viasites groups them as one demand)
+    # (the back rank is mirrored in x, so the shared spot is the mirrored ball)
     return (round(lane_x(lane, row), 4), round(lane_y(rank_of(ref), row), 4))
 
 
@@ -271,6 +272,15 @@ CLOCK_OF = {("L", 0): 1, ("L", 1): 3, ("R", 0): 0, ("R", 1): 2}
 _DRAM_CA = {"WE_n/A14": "A14", "CAS_n/A15": "A15", "RAS_n/A16": "A16",
             "A10/AP": "A10", "A12/BC_n": "A12"}
 
+# JEDEC DDR4 address mirroring of the back package rank (rank 1): the back
+# DRAMs are flipped left to right, so the ball names below swap with their
+# partner. The x mirror maps ballout column c to 10 - c, which is exactly the
+# pairing below (A3 at K7 sits under A4 at K3), and the DQ2/DQ3 swap is the
+# bit swap inside the nibble. Every other pin keeps its own name.
+MIRROR_RANK1 = {"A3": "A4", "A5": "A6", "A7": "A8", "A11": "A13",
+                "BA0": "BA1", "BG0": "BG1", "DQ2": "DQ3"}
+MIRROR_RANK1.update({v: k for k, v in list(MIRROR_RANK1.items())})
+
 
 def clock_of(ref):
     """Register clock output index k (Y{k}) that drives a chip."""
@@ -280,8 +290,12 @@ def clock_of(ref):
 def dram_pin_net(ref, ball):
     """Net for an MT40A8G4 x4 3DS ball (78-ball JEDEC map). Data is lane based
     (row 0 carries DQ0..3, row 1 DQ4..7 of its byte lane); command, address
-    and clock nets are the register outputs of the chip's side."""
+    and clock nets are the register outputs of the chip's side. On the back
+    package rank (rank 1) the ball name is replaced by its mirror partner
+    before the net is computed (JEDEC address mirroring)."""
     name, _ = X4.BALLS[ball]
+    if rank_of(ref) == 1:
+        name = MIRROR_RANK1.get(name, name)
     side = SIDE_PREFIX[branch_of(ref)]
     r = rank_of(ref)
     lane = lane_of(ref)
@@ -326,13 +340,13 @@ def dram_pin_net(ref, ball):
 
 
 def dram_center(ref):
-    """Chip centre on the board; back rank mirrors the ball offsets in y."""
+    """Chip centre on the board; back rank mirrors the ball offsets in x."""
     return chip_center(ref)
 
 
 # The back rank sits back to back on the front rank at the same footprint
-# positions (no x shift); its ball offsets are flipped in y (ball_xy), since the
-# x4 ballout is not y-symmetric and the part is seen through the board.
+# positions (no y shift); its ball offsets are flipped in x (ball_xy), since the
+# x4 ballout is not x-symmetric and the part is seen through the board.
 
 
 def ball_xy(ref, ball):
@@ -341,7 +355,7 @@ def ball_xy(ref, ball):
     cx, cy = chip_center(ref)
     dx, dy = X4.ball_offset(ball)
     if rank_of(ref) == 1:
-        dy = -dy   # back rank flipped: seen through the board
+        dx = -dx   # back rank flipped left to right: seen through the board
     return (round(cx + dx, 4), round(cy + dy, 4))
 
 
@@ -484,9 +498,9 @@ CA_FLYBY = ca_flyby_nets()
 
 def _site_proxy(rp):
     """Board y the fan-out via of the chip's ball lands at: the ball row escapes
-    toward the near board edge on the front rank and toward the mirrored edge on
-    the back rank, so the site sits below the chip centre on rank 0 and above it
-    on rank 1. Used only to order a chain."""
+    toward the near board edge on both ranks (the back rank is mirrored in x,
+    not in y), so the site sits at the ball's own y offset from the chip centre.
+    Used only to order a chain."""
     ref, ball = rp
     cx, cy = chip_center(ref)
     dy = X4.ball_offset(ball)[1]

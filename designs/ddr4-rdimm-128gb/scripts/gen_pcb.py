@@ -60,7 +60,7 @@ def ball_xy(ref, ball):
     place() compares the footprint pad position against the same numbers the
     netlist check uses. The register is the single U1 in the central bay;
     the DRAM chips U16..U51 sit on the 0.8 mm x4 grid, front rank on F.Cu and
-    back rank flipped onto B.Cu with the ball offsets mirrored in y."""
+    back rank flipped onto B.Cu with the ball offsets mirrored in x."""
     if ref == "U1":
         return D.rcd_ball_xy(ball)
     return D.ball_xy(ref, ball)
@@ -201,7 +201,7 @@ class Builder:
 
     # ------------------------------------------------------------------ footprints
 
-    def footprint(self, part, x, y, rot=0, back=False):
+    def footprint(self, part, x, y, rot=0, back=False, flip_lr=False):
         """Load a footprint from the library, place it, and tie every pad to
         a net. The ddr_modules library lives in the repo, the rest comes from
         the KiCad stock footprint directory."""
@@ -217,8 +217,11 @@ class Builder:
         fp.SetPosition(pt(x, y))
         fp.SetOrientationDegrees(rot)
         if back:
-            # the back rank is seen through the board: flipped top to bottom
-            fp.Flip(fp.GetPosition(), P.FLIP_DIRECTION_TOP_BOTTOM)
+            # the back rank is seen through the board: flipped left to right
+            # (the DRAMs carry the JEDEC address mirroring), everything else
+            # top to bottom
+            fp.Flip(fp.GetPosition(),
+                    P.FLIP_DIRECTION_LEFT_RIGHT if flip_lr else P.FLIP_DIRECTION_TOP_BOTTOM)
         sheet = part.sheet
         sheet_uuid = uid(D.PROJECT, "sheet", sheet)
         sym_uuid = uid(sheet, "sym", part.ref, 1)
@@ -379,7 +382,9 @@ def _fallback_site(b, balls, site_net):
 # positions. The back-rank ground balls therefore ride the B.Cu ground pour on
 # thermal relief (stitched to the In1/In7 GND planes by the front-rank ground
 # through vias) instead of demanding a via of their own. Every other ball,
-# front and back, gets a fan-out via.
+# front and back, gets a fan-out via. The back rank is mirrored in x, so the
+# mirrored CA balls of a front/back pair land on the same spot and share one
+# fan-out via (ddrgen.viasites groups them as one demand).
 BACK_FANOUT_EXCLUDE = set()
 
 # Nets whose balls may share a fan-out site and take the wider dog-bone.
@@ -1295,8 +1300,16 @@ def place_passives(bd):
             bx, by = ball_xy(chip, "B9")
             back = chip in BACK
         res = None
+        # a back face ZQ resistor beside the register (the x mirrored rank puts
+        # the ZQ ball of the chip next to U1 there) goes on the far side of the
+        # ball from U1: between the ball and the register fan-out its pad has
+        # no escape
+        rx, ry = D.rcd_center()
+        near_u1 = back and math.hypot(bx - rx, by - ry) < 10.0
         for rmax in (5.0, 5.5, 6.0):
             cands = _disc_points(bx, by, 0.0, rmax)
+            if near_u1:
+                cands = [c for c in cands if abs(c[0] - rx) >= abs(bx - rx) + 0.4]
             res = pl.search(part, back, cands, (90, 270, 0, 180), vias={"2": "GND"}, dirs="any",
                             dists=(0.65, 0.8, 0.95, 0.6))
             if res:
@@ -1373,6 +1386,14 @@ def place_passives(bd):
             (abs(y - ty) + 0.35 * ci, c, y) for ci, c in enumerate(cols)
             for y in [round(box[1] + 0.35 + 0.1 * j, 3) for j in range(int((box[3] - box[1]) / 0.1))])]
         res = pl.search(part, back, cands, _facing_rots(pl, part, back, toward), box=box)
+        if res is None:
+            # the x mirrored back rank moves its fan-out vias: retry on a
+            # denser column set across the strip
+            xs = [round(box[0] + 0.8 + 0.25 * j, 3) for j in range(int((box[2] - box[0] - 1.6) / 0.25) + 1)]
+            cands = [(c, y) for _, c, y in sorted(
+                (abs(y - ty) + 0.05 * abs(c - cols[0]), c, y) for c in xs
+                for y in [round(box[1] + 0.35 + 0.1 * j, 3) for j in range(int((box[3] - box[1]) / 0.1))])]
+            res = pl.search(part, back, cands, _facing_rots(pl, part, back, toward), box=box)
         put(part, res, f"Y{k}")
 
     # ---- c) VTT capacitors, 4 x 100n + 1 x 1u per end, F.Cu, VTT via at pad 1, GND via at pad 2
@@ -1553,7 +1574,14 @@ def place(bd):
     bd.footprint(D.BY_REF["U1"], *D.rcd_center(), rot=0)
     for ref in [f"U{i}" for i in range(16, 52)]:
         bd.footprint(D.BY_REF[ref], *D.chip_center(ref), rot=0,
-                     back=(ref in BACK))
+                     back=(ref in BACK), flip_lr=(ref in BACK))
+        # the back DRAMs are flipped left to right (JEDEC address mirroring):
+        # every pad must sit at the mirrored ball position of design.py
+        for pad in next(f for f in bd.b.Footprints() if f.GetReference() == ref).Pads():
+            bx, by = ball_xy(ref, pad.GetNumber())
+            q = pad.GetPosition()
+            assert abs(q.x / 1e6 - OX - bx) < 0.005 and abs(q.y / 1e6 - OY - by) < 0.005, \
+                (ref, pad.GetNumber(), q.x / 1e6 - OX, q.y / 1e6 - OY, bx, by)
     # rotated 90 deg: the 5.7 mm pad span then runs vertically, so the pads
     # stay clear of the right-edge latch notch and the courtyard clears the
     # lane 7 column (see design.py SPD_XY)

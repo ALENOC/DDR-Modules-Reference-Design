@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import design as D  # noqa: E402
 
-REPO = "/home/ale/Projects/DDR-Modules-Reference-Designs"
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 DESIGN = os.path.join(REPO, "designs", "ddr4-rdimm-128gb")
 
 HW = os.path.join(DESIGN, "hardware")

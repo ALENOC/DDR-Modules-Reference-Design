@@ -38,7 +38,8 @@ def main():
                            row_bits=row_bits, col_bits=col_bits, bus_width=bus_width,
                            ecc=True, module_date=date, module_serial=1,
                            module_part=D.VENDORS[D.VENDOR]["module"],
-                           module_rev=int(D.REVISION.replace(".", "")) & 0xFF)
+                           module_rev=int(D.REVISION.replace(".", "")) & 0xFF,
+                           rank1_mirrored=True)
     errs = check_rcd02(img)
     if errs:
         raise SystemExit(errs)

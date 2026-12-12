@@ -86,6 +86,8 @@ NEG_NEIGH_FAC = 3        # neighbour candidates per conflicting hop
 VOID_MASKS = None        # per layer reference plane voids, set in main
 DETOUR_REL, DETOUR_ABS = 1.3, 3.0     # soft detour: beyond max(1.3 x, + 3 mm) of the static shortest path
 DETOUR_COST = 0.4        # extra cost per cell outside that ellipse
+if os.environ.get("RDIMM_DETOUR"):   # "rel,abs,cost": variant runs (run3fp.sh)
+    DETOUR_REL, DETOUR_ABS, DETOUR_COST = (float(v) for v in os.environ["RDIMM_DETOUR"].split(","))
 PREF_COST = 0.5          # DQ lane pair: extra cost per cell off the preferred layers
 # SI and EMI rules (task 3e): costs in cell-step units (one cell = 0.05 mm)
 W_VOID = 2.0             # per cell of a track over a void of its reference plane
@@ -2525,7 +2527,7 @@ def sliver_guard(board, router, orig_routes, rounds=3):
     sliver gets its grid (unstraightened) runs back on that layer."""
     import tempfile
     b = board.b
-    tmp = os.path.join(tempfile.gettempdir(), "rdimm_sliver_guard.kicad_pcb")
+    tmp = os.path.join(tempfile.gettempdir(), "rdimm_sliver_guard_%d.kicad_pcb" % os.getpid())
     changed = [k for k in range(len(router.routes)) if router.routes[k] is not orig_routes[k]]
     for rnd in range(rounds):
         P.SaveBoard(tmp, b)
@@ -2716,6 +2718,50 @@ def stitch_pass(board, router):
 
 
 ALL_SIG = list(range(len(LAYERS)))
+
+
+def drop_single_layer_vias(b):
+    """Remove signal vias whose tracks all sit on one copper layer (KiCad
+    via_dangling): a track end that relied on the via pad (off centre) is
+    first extended to the via centre on that layer, then the via goes."""
+    sup = {"GND", "VDD", "VPP", "VTT"}   # plane nets: their vias stitch the planes
+    pads = set()
+    for fp in b.Footprints():
+        for pad in fp.Pads():
+            q = pad.GetPosition()
+            pads.add((pad.GetNetname(), round(q.x / 1e6, 2), round(q.y / 1e6, 2)))
+    ends = {}
+    for t in b.GetTracks():
+        if t.Type() == P.PCB_VIA_T:
+            continue
+        for e in (t.GetStart(), t.GetEnd()):
+            ends.setdefault(t.GetNetname(), []).append((t.GetLayer(), e.x, e.y))
+    n = 0
+    for v in [t for t in b.GetTracks() if t.Type() == P.PCB_VIA_T]:
+        net = v.GetNetname()
+        if not net or net in sup:
+            continue
+        c = v.GetPosition()
+        if (net, round(c.x / 1e6, 2), round(c.y / 1e6, 2)) in pads:
+            continue
+        r_ = v.GetWidth(P.F_Cu) / 2 if hasattr(v, "GetWidth") else VIA_D / 2 * 1e6
+        near = [(l, x, y) for (l, x, y) in ends.get(net, ()) if math.hypot(x - c.x, y - c.y) <= r_]
+        lays = {l for l, _x, _y in near}
+        if len(lays) != 1 or len(near) < 2:
+            continue
+        lay = lays.pop()
+        for l, x, y in near:
+            if (x, y) != (c.x, c.y):
+                t = P.PCB_TRACK(b)
+                t.SetStart(P.VECTOR2I(x, y))
+                t.SetEnd(P.VECTOR2I(c.x, c.y))
+                t.SetLayer(lay)
+                t.SetWidth(int(round(TW * 1e6)))
+                t.SetNet(v.GetNet())
+                b.Add(t)
+        b.Delete(v)
+        n += 1
+    return n
 
 
 def prune_dangling(b):
@@ -3839,6 +3885,7 @@ def main():
             tot_ = sum(v for n_, v in T.added.items() if re_.match(pat_, n_))
             print("  meander %s: %.1f mm" % (fam_, tot_), flush=True)
         print("tune shortfalls: %s" % [(n_, round(v, 2)) for n_, v in T.fail[:20]], flush=True)
+    print("single layer vias dropped: %d" % drop_single_layer_vias(board.b), flush=True)
     board.b.Save(path)
     open_set = set(open_idx)
     chain_segs = {}
