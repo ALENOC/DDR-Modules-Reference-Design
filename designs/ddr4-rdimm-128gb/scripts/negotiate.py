@@ -188,7 +188,7 @@ class Neg:
         return m
 
     def route_hop(self, hop, seg, pf, pad_x, pad_y, layers=None, max_expand=4_000_000,
-                  soft_cap=None, pair_path=None, pair_hop=None, si=True, pref=None,
+                  soft_cap=None, soft_cost=None, pair_path=None, pair_hop=None, si=True, pref=None,
                   pair_hard=False):
         """Cheapest path of one hop under the current costs, or None when no
         path exists even with overlap allowed. Returns [(layer, y, x), ...]."""
@@ -256,7 +256,7 @@ class Neg:
             if soft_cap is not None:
                 yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
                 far = (np.hypot(xx - ax, yy - ay) + np.hypot(xx - bx, yy - by)) * R.GRID > soft_cap
-                sic += (R.DETOUR_COST * far)[None].astype(np.float32)
+                sic += ((R.DETOUR_COST if soft_cost is None else soft_cost) * far)[None].astype(np.float32)
         finally:
             if pr is not None:
                 self._apply_si(pr, 1)

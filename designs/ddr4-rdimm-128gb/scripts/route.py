@@ -29,6 +29,7 @@ routing pass; length matching is tuned by hand afterwards.
 import heapq
 import math
 import os
+import re
 import sys
 import time
 
@@ -88,6 +89,12 @@ DETOUR_REL, DETOUR_ABS = 1.3, 3.0     # soft detour: beyond max(1.3 x, + 3 mm) o
 DETOUR_COST = 0.4        # extra cost per cell outside that ellipse
 if os.environ.get("RDIMM_DETOUR"):   # "rel,abs,cost": variant runs (run3fp.sh)
     DETOUR_REL, DETOUR_ABS, DETOUR_COST = (float(v) for v in os.environ["RDIMM_DETOUR"].split(","))
+# CA nets (register to DRAM chains, si_audit check 3) can take a tighter cap:
+# (rel, abs, cost), None keeps the global values
+DETOUR_CA = None
+if os.environ.get("RDIMM_DETOUR_CA"):
+    DETOUR_CA = tuple(float(v) for v in os.environ["RDIMM_DETOUR_CA"].split(","))
+CA_NET = re.compile(r"Q[AB]_|QRST|QPAR")
 PREF_COST = 0.5          # DQ lane pair: extra cost per cell off the preferred layers
 # SI and EMI rules (task 3e): costs in cell-step units (one cell = 0.05 mm)
 W_VOID = 2.0             # per cell of a track over a void of its reference plane
@@ -2264,6 +2271,129 @@ class BroadsideGuard:
             self._drop(li, a, b, net)
 
 
+CS_LATE = 8.0         # mm over the median CA branch length: a late branch (si_audit check 3)
+CS_GAIN = 1.5         # mm, least length a rerouted hop must save to be kept
+CS_DETOUR = 2.0       # mm, least detour (routed - straight) of a hop worth a try
+CS_BUDGET_S = 900     # seconds, time budget of ca_shorten
+CS_PAD = (6.0, 4.0)   # mm, search box margin around a hop
+CS_EXPAND = 1500000   # A* node budget per hop
+CS_ZERO = 2           # stop after this many batches in a row with no hop moved
+
+
+def ca_shorten(router, rebuild, segs, open_idx, budget=CS_BUDGET_S):
+    """si_audit check 3: the CA branches (one CA net on one side of the
+    register) that are much longer than the median arrive late at their
+    DRAMs, past the clock. Their hops with the largest detour over the
+    straight line are routed again on a rebuilt router without them (the
+    negotiation congestion that pushed them out is gone by now); a new path
+    is kept only when it is CS_GAIN mm shorter, stays clear of the other nets,
+    adds no uncovered GND-GND layer change and no broadside overlap over
+    BS_KEEP mm, and commits, else the old path goes back. Batches of
+    spatially separate hops as in broadside_repair. Returns the router."""
+    t0 = time.time()
+    fixed = _fixed_ends(router.board)
+    rad = VIA_D / 2 + 0.06
+    u1 = next(f for f in router.board.b.Footprints() if f.GetReference() == "U1")
+    xc = u1.GetPosition().x / 1e6
+    ca = re.compile(r"Q[AB]_|QPAR")
+
+    def hlen(path):
+        return sum(math.hypot(b[1] - a[1], b[2] - a[2]) * GRID for a, b in zip(path, path[1:]))
+    path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+    br_len, hop_br = {}, {}
+    for k, bp in path_of.items():
+        s = segs[k]
+        if k in open_idx or not ca.match(s[0]):
+            continue
+        side = "L" if (s[1][0] + s[2][0]) / 2 < xc else "R"
+        hop_br[k] = (s[0], side)
+        br_len[(s[0], side)] = br_len.get((s[0], side), 0.0) + hlen(bp)
+    if not br_len:
+        print("ca shorten: no CA hops", flush=True)
+        return router
+    ls = sorted(br_len.values())
+    med = ls[len(ls) // 2]
+    late = {b for b, L in br_len.items() if L > med + CS_LATE}
+    cand = []
+    for k, b in hop_br.items():
+        if b not in late:
+            continue
+        s = segs[k]
+        det = hlen(path_of[k]) - math.hypot(s[2][0] - s[1][0], s[2][1] - s[1][1])
+        if det >= CS_DETOUR:
+            cand.append((det, k))
+    hops = [k for _d, k in sorted(cand, reverse=True)]
+    print("ca shorten: median branch %.1f mm, %d late branches, %d hops to try"
+          % (med, len(late), len(hops)), flush=True)
+
+    def bbox(k):
+        s = segs[k]
+        return (min(s[1][0], s[2][0]), min(s[1][1], s[2][1]), max(s[1][0], s[2][0]), max(s[1][1], s[2][1]))
+    todo = list(hops)
+    n_ok, saved, why, zero_run = 0, 0.0, {}, 0
+    while todo and time.time() - t0 < budget:
+        batch, boxes, rest = [], [], []
+        for k in todo:
+            b_ = bbox(k)
+            if len(batch) < BS_BATCH and all(b_[0] > o[2] + RP_SEP or o[0] > b_[2] + RP_SEP or
+                                             b_[1] > o[3] + RP_SEP or o[1] > b_[3] + RP_SEP for o in boxes):
+                batch.append(k)
+                boxes.append(b_)
+            else:
+                rest.append(k)
+        todo = rest
+        rt = rebuild(router, set(batch))
+        gv = _gnd_vias(rt)
+        got, gain, broken = 0, 0.0, False
+        for k in batch:
+            s = segs[k]
+            old = hlen(path_of[k])
+            p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                                 layers=ALL_SIG, relax=True, pad_x=CS_PAD[0], pad_y=CS_PAD[1],
+                                 max_expand=CS_EXPAND, start_layer=s[3], end_layer=s[4],
+                                 radius_a=s[5], radius_b=s[6])
+            ok, w = p is not None, "no path"
+            if ok and hlen(p) > old - CS_GAIN:
+                ok, w = False, "not shorter"
+            if ok and not path_near_ok(rt, s[0], p):
+                ok, w = False, "near"
+            if ok:
+                new_routes = _bs_runs(rt, s[0], p)
+                for (l2, pts, n2) in rt.routes:
+                    if n2 != s[0] and any(L > BS_KEEP for L in broadside_pairs(new_routes + [(l2, pts, n2)]).values()):
+                        ok, w = False, "overlap"
+                        break
+            if ok:
+                for x, y, ls_ in _path_points(p):
+                    ls2 = ls_ | _layers_at(rt, fixed, s[0], x, y, rad)
+                    if ls2 & GG_A and ls2 & GG_B and not (
+                            len(gv) and float(np.hypot(gv[:, 0] - x, gv[:, 1] - y).min()) <= 1.0):
+                        ok, w = False, "new gg"
+                        break
+            if ok and rt.commit_checked(s[0], p, k)[0]:
+                got += 1
+                gain += old - hlen(p)
+                continue
+            why[w if not ok else "commit"] = why.get(w if not ok else "commit", 0) + 1
+            if not rt.commit_checked(s[0], path_of[k], k)[0]:
+                broken = True
+                break
+        if broken:
+            print("ca shorten: batch of %d dropped (old path blocked)" % len(batch), flush=True)
+            continue
+        router = rt
+        path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
+        n_ok += got
+        saved += gain
+        zero_run = zero_run + 1 if got == 0 else 0
+        print("ca shorten: batch %d hops, %d moved, %.0fs" % (len(batch), got, time.time() - t0), flush=True)
+        if zero_run >= CS_ZERO:
+            break
+    print("ca shorten: %d of %d hops moved, %.1f mm saved, %.0fs, kept: %s"
+          % (n_ok, len(hops), saved, time.time() - t0, why), flush=True)
+    return router
+
+
 def broadside_repair(router, rebuild, segs, open_idx, budget=BS_BUDGET_S):
     """si_audit check 6: tracks of different nets on the adjacent layer pairs
     In2/In3, In5/In6, In8/In9 that run parallel on top of each other couple
@@ -2521,6 +2651,17 @@ def _sliver_probe(path, layer=None, net=None):
 
 
 def sliver_guard(board, router, orig_routes, rounds=3):
+    """_sliver_guard with its temporary board file removed afterwards."""
+    import tempfile
+    try:
+        return _sliver_guard(board, router, orig_routes, rounds)
+    finally:
+        tmp = os.path.join(tempfile.gettempdir(), "rdimm_sliver_guard_%d.kicad_pcb" % os.getpid())
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _sliver_guard(board, router, orig_routes, rounds=3):
     """KiCad copper_sliver check of the emitted board before tuning. The
     straightened clock runs are the usual source: for every flagged layer each
     straightened net is dropped in turn, and a net whose removal clears the
@@ -3048,9 +3189,12 @@ def run_negotiation(router, segs, ids, partner, stats, t0, fam=None):
             pair_path, pair_hop = pr.tracks, partner[i]
         si_on, pref = fam.get(i, (True, None))
         sl_ = static_len.get(i)
-        soft = None if sl_ is None else max(DETOUR_REL * sl_, sl_ + DETOUR_ABS)
+        dr_, da_, dc_ = DETOUR_REL, DETOUR_ABS, None
+        if DETOUR_CA is not None and CA_NET.match(seg[0]):
+            dr_, da_, dc_ = DETOUR_CA
+        soft = None if sl_ is None else max(dr_ * sl_, sl_ + da_)
         neg.remove(i)
-        kw = dict(soft_cap=soft, pair_path=pair_path, pair_hop=pair_hop, si=si_on, pref=pref)
+        kw = dict(soft_cap=soft, soft_cost=dc_, pair_path=pair_path, pair_hop=pair_hop, si=si_on, pref=pref)
         path = None
         if pair_path is not None:
             # P is already routed: first attempt confined to the hard pair corridor
@@ -3842,6 +3986,13 @@ def main():
         return rt
 
     router = pair_leg_reroute(router, rebuild, segs, partner, open_idx)
+    if os.environ.get("RDIMM_NO_CA_SHORTEN") is None:
+        try:
+            router = ca_shorten(router, rebuild, segs, open_idx)
+        except Exception as ex:   # an optional pass must not lose the routed board
+            import traceback
+            traceback.print_exc()
+            print("ca shorten: skipped after error %r" % (ex,), flush=True)
     router = return_path_reroute(router, rebuild, segs, open_idx)
     router = plane_repair(router, rebuild, segs, open_idx, hw_path)
     router = broadside_repair(router, rebuild, segs, open_idx)
@@ -3872,6 +4023,21 @@ def main():
                 flat[k_] = [tuple(x) for x in nodes]
         t_t = time.time()
         T = tune.Tuner(board.b, flat)
+        try:
+            import shutil
+            import tempfile
+            import si_audit as SA_
+            d_ = tempfile.mkdtemp()
+            tmp_ = os.path.join(d_, "tune_planes.kicad_pcb")
+            P.SaveBoard(tmp_, board.b)
+            for e_ in (".kicad_pro", ".kicad_dru"):
+                src_ = os.path.splitext(path)[0] + e_
+                if os.path.exists(src_):
+                    shutil.copy(src_, os.path.splitext(tmp_)[0] + e_)
+            T.set_planes(SA_.Board(tmp_, fill=True))
+            shutil.rmtree(d_, ignore_errors=True)
+        except Exception as ex_:
+            print("tune: plane void guard off (%r)" % (ex_,), flush=True)
         print("tune pair mismatch raw: %s" % (tune.pair_mismatch(T),), flush=True)
         print("tune dq: %s" % tune.tune_dq(T), flush=True)
         print("tune arrival: %s" % tune.tune_arrival(T), flush=True)
@@ -3887,6 +4053,15 @@ def main():
         print("tune shortfalls: %s" % [(n_, round(v, 2)) for n_, v in T.fail[:20]], flush=True)
     print("single layer vias dropped: %d" % drop_single_layer_vias(board.b), flush=True)
     board.b.Save(path)
+    if os.environ.get("RDIMM_NO_EDGE_NUDGE") is None:
+        # si_audit check 8a: inner tracks too close to the plane fill edge
+        import subprocess
+        out_ = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                            "edge_nudge.py"), path],
+                              capture_output=True, text=True).stdout
+        for l_ in out_.splitlines():
+            if l_.startswith("edge nudge"):
+                print(l_, flush=True)
     open_set = set(open_idx)
     chain_segs = {}
     for i, (net, cn_) in enumerate(seg_chain):

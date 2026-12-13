@@ -17,6 +17,7 @@ import math
 import os
 import sys
 
+import numpy as np
 import pcbnew as P
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +33,8 @@ BUMP_PITCH = 0.80      # mm between bumps along the track
 LEAD = 0.30            # mm kept straight at both ends of an edge
 MIN_EDGE = 1.2         # mm, shortest edge that gets a bump
 H_TRY = (3.0, 2.0, 1.5, 1.0, 0.7, 0.5, 0.35, 0.2)
+VOID_MAX = 0.6         # mm, longest stretch of a bump over a plane void
+LAYER_STD = {getattr(P, "In%d_Cu" % i): "In%d.Cu" % i for i in range(1, 11)}
 CLOCK_ARRIVAL_BUMPS = False   # clock delay bumps in tune_arrival: off, they break the
                               # P/N match (one leg often has no room) and fix no CA arrival
 
@@ -106,6 +109,33 @@ class Tuner:
                    t.GetNetname())
                   for t in b.GetTracks() if t.GetLayer() in R.LAYERS]
         self.bs = R.BroadsideGuard(routes)
+        self.planes = None              # si_audit Board with filled planes (set_planes)
+
+    def set_planes(self, sb):
+        """Filled plane copper of the board (si_audit.Board, fill=True): a bump
+        may not run more than VOID_MAX mm over a void of its reference plane
+        (si_audit check 1)."""
+        self.planes = sb
+
+    def _over_void(self, lay, poly):
+        if self.planes is None:
+            return False
+        import si_audit as A
+        name = LAYER_STD.get(lay)
+        if name is None or name not in A.REF:
+            return False
+        run = 0.0
+        for (x0, y0), (x1, y1) in zip(poly, poly[1:]):
+            L = math.hypot(x1 - x0, y1 - y0)
+            n = max(1, int(math.ceil(L / 0.05)))
+            ts = np.arange(n) / n
+            X = x0 + (x1 - x0) * ts - A.OX
+            Y = y0 + (y1 - y0) * ts - A.OY
+            for c in self.planes.lookup(A.REF[name], X, Y):
+                run = run + L / n if c <= 0 else 0.0
+                if run > VOID_MAX:
+                    return True
+        return False
 
     def graph(self, net):
         g = self._graphs.get(net)
@@ -194,6 +224,8 @@ class Tuner:
                     m, _it = self.cu.verify(li, mid, code, width)
                     if m >= -R.CHECK_EPS and self._edge_ok(mid):
                         if self.bs.overlap(li, poly, net) - orig_ov > 0.3:
+                            continue
+                        if self._over_void(lay, poly):
                             continue
                         pts_all.append((LEAD + k * BUMP_PITCH, hh))
                         done += 2 * hh
