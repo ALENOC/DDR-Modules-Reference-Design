@@ -263,6 +263,20 @@ class Neg:
             for r in own:
                 self._apply(r, 1)
         cost = hist + (1.0 + hist) * pf * occ + sic
+        if own and R.W_OWN > 0:
+            # another hop of the same net close by: no out-and-back pair of
+            # tracks side by side in one corridor (copper folded onto its net)
+            om = np.zeros((NL, h, w), bool)
+            for r in own:
+                for l, idx in r.cp.items():
+                    yy, xx = idx // R.NX - y0, idx % R.NX - x0
+                    ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
+                    om[l, yy[ok], xx[ok]] = True
+            jr = int(math.ceil(R.OWN_JOIN / R.GRID))
+            yy, xx = np.mgrid[0:h, 0:w]
+            for (ex, ey) in ((ax - x0, ay - y0), (bx - x0, by - y0)):
+                om[:, (yy - ey) ** 2 + (xx - ex) ** 2 <= jr * jr] = False
+            cost += R.W_OWN * om
         if pair_path is not None:
             cor = np.zeros((NL, h, w), bool)
             rr = int(R.PAIR_REACH / R.GRID)

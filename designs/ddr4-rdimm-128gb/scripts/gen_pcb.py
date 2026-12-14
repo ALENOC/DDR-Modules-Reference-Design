@@ -752,7 +752,10 @@ def _rect_seg_disjoint(px, py, hx, hy, a, c):
 # top right band and the right strip. VTT_REGIONS is mutable on purpose:
 # fix_vtt_regions() moves an edge when a DRAM VPP fan-out via would sit inside.
 VTT_REGIONS = {
-    "left_strip": (0.30, 0.30, 8.40, 28.55),
+    # down to the card edge like the island, so the B.Cu/In9 finger exits of
+    # DQ0_5, DQ0_1 and DQS9_P start under VTT and never cross its edge; the
+    # right side sits midway between the DQS9_P and DQS9_N fingers
+    "left_strip": (0.30, 0.30, 8.875, 30.95),
     "top_left": (0.30, 0.30, 71.50, 3.00),
     # the island runs down to the card edge so the B.Cu finger exits under it
     # (DPAR, DBA1) never cross its In9/B keep-out band; its sides sit midway
@@ -781,9 +784,16 @@ def _in_rect(x, y, r, m=0.0):
     return r[0] - m <= x <= r[2] + m and r[1] - m <= y <= r[3] + m
 
 
+_TERM_VIA = None      # (net, rect) while a strip termination is placed
+
+
 def _via_region_ok(net, x, y):
     """A VTT via must sit inside a VTT rectangle shrunk by 0.35, a VPP via
-    outside every rectangle grown by 0.35; other nets go anywhere."""
+    outside every rectangle grown by 0.35; the signal via of a termination in
+    an end strip stays inside that strip (its B.Cu dog-bone may not cross the
+    VTT/VPP split); other nets go anywhere."""
+    if _TERM_VIA is not None and net == _TERM_VIA[0]:
+        return _in_rect(x, y, _TERM_VIA[1], -0.35)
     if net == "VTT":
         return any(_in_rect(x, y, r, -0.35) for r in VTT_REGIONS.values())
     if net == "VPP":
@@ -1350,6 +1360,8 @@ def place_passives(bd):
                 fine.sort(key=lambda p: abs(p[1] - ty) + 0.05 * abs(p[0] - cols[0]))
                 # first pass: a dog-bone via on pad 1 as well, so the fly-by
                 # chain can end on a via reachable on any layer
+                global _TERM_VIA
+                _TERM_VIA = (net, VTT_REGIONS["right_strip" if side == "R" else "left_strip"])
                 res = pl.search(part, back, _slots(side, back, ty), rots[:1],
                                 vias={"1": net, "2": "VTT"}, box=box, dirs="any")
                 if res is None:
@@ -1360,15 +1372,25 @@ def place_passives(bd):
                     res = pl.search(part, back, fine, rots,
                                     vias={"1": net, "2": "VTT"}, box=box, dirs="any")
                 if res is None:
-                    # no room for the pad 1 via: fall back to the VTT via only
-                    res = pl.search(part, back, _slots(side, back, ty), rots[:1],
+                    # no room for the pad 1 via: fall back to the VTT via only,
+                    # with the part 1.5 mm off the inner strip edge, so the
+                    # signal pad escape changes layer under VTT instead of
+                    # crossing the VTT/VPP split on B.Cu (si_audit check 1)
+                    inner = box[0] if side == "R" else box[2]
+
+                    def deep(pts):
+                        return [q for q in pts if abs(q[0] - inner) >= 1.5]
+                    res = pl.search(part, back, deep(_slots(side, back, ty)), rots[:1],
                                     vias={"2": "VTT"}, box=box)
                     if res is None:
-                        res = pl.search(part, back, _slots(side, back, ty), rots,
+                        res = pl.search(part, back, deep(_slots(side, back, ty)), rots,
                                         vias={"2": "VTT"}, box=box,
                                         dists=(0.8, 0.7, 0.9, 0.6, 1.0))
                     if res is None:
+                        res = pl.search(part, back, deep(fine), rots, vias={"2": "VTT"}, box=box)
+                    if res is None:
                         res = pl.search(part, back, fine, rots, vias={"2": "VTT"}, box=box)
+                _TERM_VIA = None
                 if put(part, res, net):
                     term_table.append((ref, net, res["x"], res["y"], side, "B" if back else "F"))
                     for vx, vy, vnet in res["vias"]:

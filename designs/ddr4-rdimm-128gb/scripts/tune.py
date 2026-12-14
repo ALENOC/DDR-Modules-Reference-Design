@@ -30,6 +30,69 @@ LNAME = {v: k for k, v in FS.LAYERS.items()}          # "In2.Cu" -> pcbnew layer
 LIDX = {n: R.LAYERS.index(l) for l, n in FS.LAYERS.items()}
 LEG_PITCH = 0.40       # mm between the two legs of a bump (>= 3 x track width)
 BUMP_PITCH = 0.80      # mm between bumps along the track
+CHAMFER = 0.10         # mm, 45 degree chamfer of every bump corner (no 90 degree corners)
+
+
+def bump_pts(s0, h):
+    """(along, offset) points of one bump of height h whose first leg sits at
+    s0: a U with its four corners chamfered at 45 degrees."""
+    c = CHAMFER
+    return ((s0 - c, 0.0), (s0, c), (s0, h - c), (s0 + c, h),
+            (s0 + LEG_PITCH - c, h), (s0 + LEG_PITCH, h - c), (s0 + LEG_PITCH, c),
+            (s0 + LEG_PITCH + c, 0.0))
+
+
+def chamfer_poly(pts, c):
+    """Cut every interior corner of a polyline by a 45 degree chamfer of c mm
+    (only where both joined pieces are at least 2c long)."""
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        a, p_, b = pts[i - 1], pts[i], pts[i + 1]
+        la = math.hypot(p_[0] - a[0], p_[1] - a[1])
+        lb = math.hypot(b[0] - p_[0], b[1] - p_[1])
+        if la < 1e-9 or lb < 1e-9:
+            continue
+        u = ((a[0] - p_[0]) / la, (a[1] - p_[1]) / la)
+        v = ((b[0] - p_[0]) / lb, (b[1] - p_[1]) / lb)
+        if abs(u[0] * v[0] + u[1] * v[1]) > 0.999 or la < 2 * c or lb < 2 * c:
+            out.append(p_)
+            continue
+        out.append((p_[0] + u[0] * c, p_[1] + u[1] * c))
+        out.append((p_[0] + v[0] * c, p_[1] + v[1] * c))
+    out.append(pts[-1])
+    return out
+
+
+def poly_len(pts):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
+
+
+def accordion(A, B, s0, k, h, pitch=None, c=None):
+    """Classic trombone meander on the straight track A-B: k runs of `pitch`
+    mm starting s0 mm from A, the legs swinging +h / -h alternately about the
+    track axis, every corner chamfered. Returns the full polyline A..B."""
+    pitch = LEG_PITCH if pitch is None else pitch
+    c = CHAMFER if c is None else c
+    L = math.hypot(B[0] - A[0], B[1] - A[1])
+    ux, uy = (B[0] - A[0]) / L, (B[1] - A[1]) / L
+    nx, ny = -uy, ux
+
+    def at(a, o):
+        return (A[0] + ux * a + nx * o, A[1] + uy * a + ny * o)
+    raw = [A, at(s0, 0.0)]
+    side = 1
+    for j in range(k):
+        raw.append(at(s0 + j * pitch, side * h))
+        raw.append(at(s0 + (j + 1) * pitch, side * h))
+        side = -side
+    raw.append(at(s0 + k * pitch, 0.0))
+    raw.append(B)
+    return chamfer_poly(raw, c)
+
+
+def bump_gain(h):
+    """Length one chamfered bump of height h adds over the straight track."""
+    return 2 * h + 4 * CHAMFER * math.sqrt(2) - 8 * CHAMFER
 LEAD = 0.30            # mm kept straight at both ends of an edge
 MIN_EDGE = 1.2         # mm, shortest edge that gets a bump
 H_TRY = (3.0, 2.0, 1.5, 1.0, 0.7, 0.5, 0.35, 0.2)
@@ -110,6 +173,38 @@ class Tuner:
                   for t in b.GetTracks() if t.GetLayer() in R.LAYERS]
         self.bs = R.BroadsideGuard(routes)
         self.planes = None              # si_audit Board with filled planes (set_planes)
+        # same-net copper per (net, layer name): a meander may not fold onto
+        # another piece of its own net (that copper would short the added length)
+        self.own = {}
+        for t in b.GetTracks():
+            if t.GetClass() != "PCB_VIA":
+                self._own_add(t.GetNetname(), t.GetLayer(),
+                              (t.GetStart().x / 1e6, t.GetStart().y / 1e6),
+                              (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6), t.GetWidth() / 2e6)
+
+    def _own_add(self, net, lid, a, c, hw):
+        self.own.setdefault((net, lid), []).append((a, c, hw))
+
+    def _own_ok(self, net, lid, A, B, mid, width):
+        """The meander body `mid` keeps 0.1 mm from every other piece of its
+        net on the layer (the edge A-B itself excepted)."""
+        import track_cleanup as TC
+        if not os.environ.get("RDIMM_TUNE_OWN"):
+            return True
+        hw = width / 2
+        xs = [p[0] for p in mid]
+        ys = [p[1] for p in mid]
+        x0, x1, y0, y1 = min(xs) - 0.5, max(xs) + 0.5, min(ys) - 0.5, max(ys) + 0.5
+        for a, c, h2 in self.own.get((net, lid), ()):
+            if {(round(a[0], 4), round(a[1], 4)), (round(c[0], 4), round(c[1], 4))} == \
+                    {(round(A[0], 4), round(A[1], 4)), (round(B[0], 4), round(B[1], 4))}:
+                continue
+            if max(a[0], c[0]) < x0 or min(a[0], c[0]) > x1 or max(a[1], c[1]) < y0 or min(a[1], c[1]) > y1:
+                continue
+            for q0, q1 in zip(mid, mid[1:]):
+                if TC.seg_seg(q0, q1, a, c) < hw + h2 + 0.1 - 1e-6:
+                    return False
+        return True
 
     def set_planes(self, sb):
         """Filled plane copper of the board (si_audit.Board, fill=True): a bump
@@ -176,7 +271,7 @@ class Tuner:
         pts = [A]
         for k in range(n):
             s0 = ofs + k * BUMP_PITCH
-            for (a, o) in ((s0, 0.0), (s0, h), (s0 + LEG_PITCH, h), (s0 + LEG_PITCH, 0.0)):
+            for (a, o) in bump_pts(s0, h):
                 pts.append((A[0] + ux * a + nx * o, A[1] + uy * a + ny * o))
         pts.append(B)
         return pts
@@ -199,13 +294,17 @@ class Tuner:
         width = t.GetWidth() / 1e6
         code = t.GetNetCode()
         li = LIDX[lay]
-        span = L - 2 * LEAD - LEG_PITCH
+        span = L - 2 * LEAD - LEG_PITCH - 2 * CHAMFER
         nmax = int(span // BUMP_PITCH) + 1 if span >= 0 else 0
         if nmax < 1:
             return 0.0
         # broadside overlap of the original edge against the other nets on the
         # partner layer; a bump may not grow it by more than 0.3 mm
         orig_ov = self.bs.overlap(li, [A, B], net)
+        acc = self._accordion_fit(A, B, L, extra, li, lay, net, code, width, orig_ov)
+        if acc is not None:
+            pts, done = acc
+            return self._commit_poly(t, net, lay, li, code, width, A, B, pts, done)
         best = None
         for side in (1, -1):
             # greedy: bumps from the start, each as tall as the space allows
@@ -213,22 +312,23 @@ class Tuner:
             for k in range(nmax):
                 if done >= extra - 1e-6:
                     break
-                need = (extra - done) / 2.0
+                need = (extra - done - bump_gain(0.0)) / 2.0
                 placed = False
                 for h in H_TRY:
                     hh = min(h, need)
-                    if hh < 0.05:
+                    if hh < 2 * CHAMFER + 0.05:
                         continue
                     poly = self._bump_poly(A, B, LEAD + k * BUMP_PITCH, 1, hh, side)
                     mid = poly[1:-1]
                     m, _it = self.cu.verify(li, mid, code, width)
-                    if m >= -R.CHECK_EPS and self._edge_ok(mid):
+                    if m >= -R.CHECK_EPS and self._edge_ok(mid) and \
+                            self._own_ok(net, LNAME[lay], A, B, mid, width):
                         if self.bs.overlap(li, poly, net) - orig_ov > 0.3:
                             continue
                         if self._over_void(lay, poly):
                             continue
                         pts_all.append((LEAD + k * BUMP_PITCH, hh))
-                        done += 2 * hh
+                        done += bump_gain(hh)
                         placed = True
                         break
                 if not placed:
@@ -246,13 +346,64 @@ class Tuner:
         nx, ny = -uy * side, ux * side
         pts = [A]
         for s0, h in bumps:
-            for (aa, o) in ((s0, 0.0), (s0, h), (s0 + LEG_PITCH, h), (s0 + LEG_PITCH, 0.0)):
+            for (aa, o) in bump_pts(s0, h):
                 pts.append((A[0] + ux * aa + nx * o, A[1] + uy * aa + ny * o))
         pts.append(B)
         # whole polyline must pass as well (bumps of one edge never touch each other)
         m, _it = self.cu.verify(li, pts[1:-1], code, width)
         if m < -R.CHECK_EPS:
             return 0.0
+        return self._commit_poly(t, net, lay, li, code, width, A, B, pts, done)
+
+    def _accordion_fit(self, A, B, L, extra, li, lay, net, code, width, orig_ov):
+        """Smallest-footprint trombone meander adding `extra` mm to A-B that
+        clears every check, as (polyline, mm added), or None."""
+        span = L - 2 * LEAD - 2 * CHAMFER
+        kmax = int(span // LEG_PITCH)
+        if kmax < 1:
+            return None
+        for h in sorted(H_TRY):
+            if h < 2 * CHAMFER + 0.05:
+                continue
+            # runs needed at this amplitude (each run adds about 2h)
+            k = max(1, int(math.ceil(extra / (2 * h - 0.3 * CHAMFER))))
+            if k > kmax:
+                continue
+            # exact amplitude for `extra`: added length is linear in h
+            p1 = accordion(A, B, LEAD, k, h)
+            p2 = accordion(A, B, LEAD, k, h * 0.5)
+            g1, g2 = poly_len(p1) - L, poly_len(p2) - L
+            if g1 - g2 < 1e-6:
+                continue
+            hh = h * 0.5 + (extra - g2) / (g1 - g2) * (h * 0.5)
+            hh = min(h, max(2 * CHAMFER + 0.05, hh))
+            room = span - k * LEG_PITCH
+            for frac in (0.5, 0.0, 1.0, 0.25, 0.75):
+                s0 = LEAD + CHAMFER + room * frac
+                poly = accordion(A, B, s0, k, hh)
+                mid = poly[1:-1]
+                m, _it = self.cu.verify(li, mid, code, width)
+                if m < -R.CHECK_EPS or not self._edge_ok(mid):
+                    continue
+                if not self._own_ok(net, LNAME[lay], A, B, mid, width):
+                    continue
+                if self.bs.overlap(li, poly, net) - orig_ov > 0.3:
+                    continue
+                if self._over_void(lay, poly):
+                    continue
+                g = poly_len(poly) - L
+                if g > extra + 0.05:
+                    break           # the smallest meander overshoots: bumps instead
+                return poly, g
+        return None
+
+    def _commit_poly(self, t, net, lay, li, code, width, A, B, pts, done):
+        # drop repeated points: no zero length segments
+        clean = [pts[0]]
+        for q in pts[1:]:
+            if math.hypot(q[0] - clean[-1][0], q[1] - clean[-1][1]) > 1e-4:
+                clean.append(q)
+        pts = clean
         self.b.Remove(t)
         for q0, q1 in zip(pts, pts[1:]):
             nt = P.PCB_TRACK(self.b)
@@ -263,6 +414,12 @@ class Tuner:
             nt.SetNetCode(code)
             self.b.Add(nt)
         self.cu.add_run(li, pts, code, width)
+        lid = LNAME[lay]
+        ka = {(round(A[0], 4), round(A[1], 4)), (round(B[0], 4), round(B[1], 4))}
+        self.own[(net, lid)] = [s for s in self.own.get((net, lid), [])
+                                if {(round(s[0][0], 4), round(s[0][1], 4)), (round(s[1][0], 4), round(s[1][1], 4))} != ka]
+        for q0, q1 in zip(pts, pts[1:]):
+            self._own_add(net, lid, q0, q1, width / 2)
         self.bs.remove(li, [A, B], net)
         self.bs.add(li, pts, net)
         self._graphs.pop(net, None)

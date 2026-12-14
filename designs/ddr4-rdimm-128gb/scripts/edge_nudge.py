@@ -23,7 +23,7 @@ import pcbnew as P
 HERE = os.path.dirname(os.path.abspath(__file__))
 OX = OY = 50.0
 CLEAR = 0.1
-OFFSETS = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
+OFFSETS = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50)
 SUPPLY = {"GND", "VDD", "VPP", "VTT"}
 NM = 1e6
 
@@ -119,7 +119,9 @@ def obstacles(b, lid, net):
         if t.GetNetname() == net:
             continue
         if t.Type() == P.PCB_VIA_T:
-            discs.append((mm(t.GetPosition()), t.GetWidth(lid) / NM / 2))
+            # hole clearance 0.2 mm: the drill edge counts as copper + 0.1
+            discs.append((mm(t.GetPosition()), max(t.GetWidth(lid) / NM / 2,
+                                                   t.GetDrillValue() / NM / 2 + 0.1)))
         elif t.Type() == P.PCB_TRACE_T and t.GetLayer() == lid:
             segs.append((mm(t.GetStart()), mm(t.GetEnd()), t.GetWidth() / NM / 2))
     for fp in b.Footprints():
@@ -144,7 +146,15 @@ def clear_ok(new, w, obs):
 
 
 def fixed_end(b, net, lid, p):
-    """True when p sits on a via or a pad of the net (an end that cannot move)."""
+    """True when p sits on a via or a pad of the net, or another same-net
+    track end lies close by without sharing the point (a join made by copper
+    overlap): an end that cannot move."""
+    for t in b.GetTracks():
+        if t.Type() == P.PCB_TRACE_T and t.GetNetname() == net and t.GetLayer() == lid:
+            for q in (mm(t.GetStart()), mm(t.GetEnd())):
+                d = math.hypot(q[0] - p[0], q[1] - p[1])
+                if 1e-4 < d < 0.11:
+                    return True
     for t in b.GetTracks():
         if t.Type() == P.PCB_VIA_T and t.GetNetname() == net and same(mm(t.GetPosition()), p, 1e-3):
             return True
@@ -167,6 +177,33 @@ def neighbours(b, net, lid, run, moved):
             if same(p, o) or same(q, o):
                 res.append((t, p, q, o, n))
     return res
+
+
+def free_ends(b, net, lid):
+    """Track ends of the net on the layer that touch no other copper of the
+    net (no other track, via or pad within its copper): a dangling end."""
+    segs, discs = [], []
+    for t in b.GetTracks():
+        if t.GetNetname() != net:
+            continue
+        if t.Type() == P.PCB_VIA_T:
+            discs.append((mm(t.GetPosition()), t.GetWidth(lid) / NM / 2))
+        elif t.Type() == P.PCB_TRACE_T and t.GetLayer() == lid:
+            segs.append((t, mm(t.GetStart()), mm(t.GetEnd()), t.GetWidth() / NM / 2))
+    for fp in b.Footprints():
+        for pad in fp.Pads():
+            if pad.GetNetname() == net and pad.IsOnLayer(lid):
+                s = pad.GetSize(lid) if hasattr(pad, "GetSize") else pad.GetSize()
+                discs.append((mm(pad.GetPosition()), min(s.x, s.y) / NM / 2))
+    n = 0
+    for t, a, c, _hw in segs:
+        for e in (a, c):
+            if any(math.hypot(e[0] - p[0], e[1] - p[1]) <= r + 1e-4 for p, r in discs):
+                continue
+            if any(o is not t and seg_pt(e[0], e[1], *p, *q) <= hw + 1e-4 for o, p, q, hw in segs):
+                continue
+            n += 1
+    return n
 
 
 def save_copy(b, path, tmpdir):
@@ -195,6 +232,7 @@ def main(path):
         run, A, B, u, w, netinfo = found
         Lrun = math.hypot(B[0] - A[0], B[1] - A[1])
         obs = obstacles(b, lid, net)
+        ends0 = free_ends(b, net, lid)
         nrm = (-u[1], u[0])
         done = False
         for d in OFFSETS:
@@ -232,7 +270,7 @@ def main(path):
                     else:
                         t.SetEnd(P.VECTOR2I(int(round(q2[0] * NM)), int(round(q2[1] * NM))))
                 for t in run:
-                    b.Remove(t)
+                    b.Delete(t)
                 added = []
                 for p, q in new:
                     t = P.PCB_TRACK(b)
@@ -243,7 +281,8 @@ def main(path):
                     t.SetNet(netinfo)
                     b.Add(t)
                     added.append(t)
-                after = audit8(save_copy(b, path, tmpdir))
+                # no new dangling end (a branch joined inside the run)
+                after = audit8(save_copy(b, path, tmpdir)) if free_ends(b, net, lid) <= ends0 else {(kind, lay, net): None}
                 if (kind, lay, net) not in after and set(after) <= set(viol):
                     print("edge nudge %s %s: run of %.2f mm offset %.2f mm" % (net, lay, Lrun, d * s), flush=True)
                     fixed += 1
@@ -251,7 +290,7 @@ def main(path):
                     run = added
                     break
                 for t in added:
-                    b.Remove(t)
+                    b.Delete(t)
                 for t, p, q, o, q2 in nb:
                     t.SetStart(P.VECTOR2I(int(round(p[0] * NM)), int(round(p[1] * NM))))
                     t.SetEnd(P.VECTOR2I(int(round(q[0] * NM)), int(round(q[1] * NM))))

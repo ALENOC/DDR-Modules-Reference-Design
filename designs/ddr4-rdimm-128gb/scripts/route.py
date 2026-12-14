@@ -99,6 +99,8 @@ PREF_COST = 0.5          # DQ lane pair: extra cost per cell off the preferred l
 # SI and EMI rules (task 3e): costs in cell-step units (one cell = 0.05 mm)
 W_VOID = 2.0             # per cell of a track over a void of its reference plane
 W_BROAD = 1.0            # per cell with another net's track within 0.1 mm on the adjacent layer of its pair
+W_OWN = float(os.environ.get("RDIMM_W_OWN", "0.0"))  # per cell within 0.3 mm of another hop of the same net (opt in)
+OWN_JOIN = 0.5           # mm, disc around each hop end where that cost is off (the hops join there)
 W_CP = 0.5               # per cell with another net's track within 0.3 mm centre spacing, same layer
 PAIR_PEN = 0.9           # per cell outside the corridor of the P hop (clock N hops)
 PAIR_REACH = 0.55        # mm, clock pair corridor half width (centre distance to P)
@@ -1922,6 +1924,10 @@ def _edge_bad(sb, ref, X, Y):
     return out
 
 
+PR_SPLIT = 0.3        # mm, band around a plane split kept clear in plane_repair
+PR_MAX_HOPS = 30      # hops plane_repair tries (one rebuild each)
+
+
 def _path_plane_viol(sb, path):
     """Violation points [(layer index, x, y)] of a cell path against the plane
     state: same layer stretches running more than PR_VOID mm over no copper of
@@ -1948,7 +1954,15 @@ def _path_plane_viol(sb, path):
                 xs.append(ax + (bx - ax) * k / n)
                 ys.append(ay + (by - ay) * k / n)
         X, Y = np.array(xs), np.array(ys)
-        void = sb.lookup(ref, X, Y) == 0
+        codes = sb.lookup(ref, X, Y)
+        void = codes == 0
+        # plane split crossing (check 1): the non-void plane code changes
+        nzk = np.nonzero(~void)[0]
+        if len(nzk) > 1:
+            ch = np.nonzero(codes[nzk[1:]] != codes[nzk[:-1]])[0]
+            for c_ in ch[:1]:
+                k_ = nzk[c_ + 1]
+                out.append((li, X[k_] + OX, Y[k_] + OY))
         run = 0.0
         for k in range(1, len(X)):
             if void[k] and void[k - 1]:
@@ -1962,6 +1976,70 @@ def _path_plane_viol(sb, path):
             for k in np.nonzero(_edge_bad(sb, ref, X, Y))[0][:1]:
                 out.append((li, X[k] + OX, Y[k] + OY))
     return out
+
+
+RS_CAND = 8         # nearest blocking hops tried one at a time
+RS_PAIR = 5         # of which the nearest are also tried in pairs
+
+
+def open_rescue(router, rebuild, segs, open_idx):
+    """Rip-up and reroute for hops the negotiation left open: the committed
+    hops of other nets nearest the open hop's straight line are taken out
+    (one, then two at a time), the open hop routes on the freed board, and the
+    removed hops route again around it. Kept only when every hop routes.
+    Returns the router to use from here on; open_idx is updated in place."""
+    t0 = time.time()
+    closed = 0
+    for i in list(open_idx):
+        s = segs[i]
+        a, c = s[1], s[2]
+        L = math.hypot(c[0] - a[0], c[1] - a[1])
+
+        def dist(bp):
+            best = 1e9
+            for (_l, y, x) in bp[::4]:
+                px, py = x * GRID + OX, y * GRID + OY
+                if math.hypot(px - a[0], py - a[1]) + math.hypot(px - c[0], py - c[1]) > L + 4.0:
+                    continue
+                best = min(best, _pt_seg(px, py, a, c))
+            return best
+        near = sorted((dist(bp), bi) for (bn, bp, bi) in router.commit_log
+                      if bi is not None and bn != s[0] and bn not in gen_pcb.SUPPLY_NETS)
+        near = [bi for d, bi in near if d < 2.0][:RS_CAND]
+        tries = [(k,) for k in near] + [(k1, k2) for n1, k1 in enumerate(near[:RS_PAIR])
+                                        for k2 in near[n1 + 1:RS_PAIR]]
+        done = False
+        for skip in tries:
+            rt = rebuild(router, set(skip))
+            ok = True
+            for k in (i,) + tuple(skip):
+                sk = segs[k]
+                p = rt.route_segment(sk[0], (sk[1][0], sk[1][1]), (sk[2][0], sk[2][1]),
+                                     layers=ALL_SIG, relax=True, pad_x=8.0, pad_y=6.0,
+                                     max_expand=600000, start_layer=sk[3], end_layer=sk[4],
+                                     radius_a=sk[5], radius_b=sk[6])
+                if p is None or not rt.commit_checked(sk[0], p, k)[0]:
+                    ok = False
+                    break
+            if ok:
+                router = rt
+                open_idx.remove(i)
+                closed += 1
+                done = True
+                print("open rescue %s hop %d: closed, rerouted %s" % (s[0], i,
+                      ", ".join(segs[k][0] for k in skip)), flush=True)
+                break
+        if not done:
+            print("open rescue %s hop %d: no rip-up set of %d tried" % (s[0], i, len(tries)), flush=True)
+    print("open rescue: %d closed, %d open, %.0fs" % (closed, len(open_idx), time.time() - t0), flush=True)
+    return router
+
+
+def _pt_seg(px, py, a, c):
+    dx, dy = c[0] - a[0], c[1] - a[1]
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / L2))
+    return math.hypot(a[0] + t * dx - px, a[1] + t * dy - py)
 
 
 def plane_repair(router, rebuild, segs, open_idx, hw_path):
@@ -1987,10 +2065,11 @@ def plane_repair(router, rebuild, segs, open_idx, hw_path):
     if not bad:
         return router
     path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
-    rt = rebuild(router, set(bad))
     R_ = int(round(PR_NEAR / GRID))
     got = 0
-    for k, viol in bad.items():
+    # one hop per rebuild: a new path can never block the old path of another
+    for k, viol in list(bad.items())[:PR_MAX_HOPS]:
+        rt = rebuild(router, {k})
         s = segs[k]
         allow = [np.ones((NY, NX), dtype=bool) for _ in LAYERS]
         for li, x, y in viol:
@@ -2006,7 +2085,13 @@ def plane_repair(router, rebuild, segs, open_idx, hw_path):
             edge = np.zeros_like(void)
             if 1 <= li <= len(LAYERS) - 2:
                 edge = _edge_bad(sb, ref, X.ravel(), Y.ravel()).reshape(X.shape)
-            bad_c = void | edge
+            # band of PR_SPLIT mm around a plane split: no crossing on this layer
+            cc = sb.lookup(ref, X.ravel(), Y.ravel()).reshape(X.shape)
+            split = np.zeros_like(void)
+            for dx_, dy_ in ((PR_SPLIT, 0), (-PR_SPLIT, 0), (0, PR_SPLIT), (0, -PR_SPLIT)):
+                c2 = sb.lookup(ref, (X + dx_).ravel(), (Y + dy_).ravel()).reshape(X.shape)
+                split |= (cc > 0) & (c2 > 0) & (c2 != cc)
+            bad_c = void | edge | split
             # the hop's own end discs stay open (its via antipads are voids)
             for e in (s[1], s[2]):
                 ex, ey = mm2c(e[0]), mm2c(e[1])
@@ -2020,15 +2105,13 @@ def plane_repair(router, rebuild, segs, open_idx, hw_path):
         ok = p is not None and not _path_plane_viol(sb, p) and path_near_ok(rt, s[0], p)
         if ok and rt.commit_checked(s[0], p, k)[0]:
             got += 1
+            router = rt
             print("plane repair %s hop %d: moved" % (s[0], k), flush=True)
             continue
         print("plane repair %s hop %d: kept (%s)" % (s[0], k, "no path" if p is None else "not clean"),
               flush=True)
-        if not rt.commit_checked(s[0], path_of[k], k)[0]:
-            print("plane repair: old path blocked, repair dropped", flush=True)
-            return router
     print("plane repair: %d of %d hops moved, %.0fs" % (got, len(bad), time.time() - t0), flush=True)
-    return rt
+    return router
 
 
 BS_PAIR = {1: 2, 2: 1, 3: 4, 4: 3, 5: 6, 6: 5}   # LAYERS index -> broadside partner index
@@ -3985,6 +4068,9 @@ def main():
                 rt.commit_unchecked(bnet, bpath, bidx)
         return rt
 
+    if open_idx and os.environ.get("RDIMM_NO_RESCUE") is None:
+        open_idx = list(open_idx)
+        router = open_rescue(router, rebuild, segs, open_idx)
     router = pair_leg_reroute(router, rebuild, segs, partner, open_idx)
     if os.environ.get("RDIMM_NO_CA_SHORTEN") is None:
         try:
@@ -4014,6 +4100,10 @@ def main():
     prune_stubs(board.b)
     prune_dangling(board.b)
     sliver_guard(board, router, orig_routes)
+    if os.environ.get("RDIMM_NO_CLEANUP") is None:
+        # no overlapping same-net copper, no U turns, 45 degree corners
+        import track_cleanup
+        track_cleanup.cleanup(board.b)
     if "--tune" in sys.argv:
         import tune
         flat = {}
@@ -4056,6 +4146,9 @@ def main():
     if os.environ.get("RDIMM_NO_EDGE_NUDGE") is None:
         # si_audit check 8a: inner tracks too close to the plane fill edge
         import subprocess
+        if os.environ.get("RDIMM_PRE_NUDGE"):
+            import shutil
+            shutil.copy(path, os.environ["RDIMM_PRE_NUDGE"])
         out_ = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                             "edge_nudge.py"), path],
                               capture_output=True, text=True).stdout
