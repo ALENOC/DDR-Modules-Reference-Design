@@ -1,0 +1,6 @@
+(version 1)
+(rule "copper to card edge"
+  (constraint edge_clearance (min 0.25)))
+(rule "gold fingers to card edge"
+  (constraint edge_clearance (min 0.20))
+  (condition "A.Parent.Reference == 'J1'"))

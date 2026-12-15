@@ -1,0 +1,29 @@
+First signal routing pass: 26 failed branches or segments
+CK0_B_N segment 1
+CA8_B segment 1
+CA5_A segment 1
+CA5_A segment 2
+CA5_A segment 3
+CA5_A segment 4
+CK1_A_P segment 1
+CK1_A_P segment 2
+CK1_A_N segment 1
+CK1_A_N segment 2
+CK1_A_N segment 4
+CK1_B_N segment 1
+CK1_B_N segment 2
+CA7_B segment 2
+CA7_B segment 3
+CA7_B segment 4
+CA5_B segment 2
+CA5_B segment 3
+CA5_B segment 4
+CS1_B_N segment 2
+CS1_B_N segment 3
+CS1_B_N segment 4
+ALERT_N terminal 8
+ALERT_N terminal 4
+HSDA terminal 1
+HSA terminal 1
+Repair pass (repair_routes.py): 41 unresolved endpoints; DRC 30 unconnected, 51 dangling vias, 0 dangling tracks
+Surgery pass (repair_routes.py): 36 endpoints left; DRC 30 unconnected, 51 dangling vias, 0 dangling tracks

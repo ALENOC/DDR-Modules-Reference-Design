@@ -1,0 +1,38 @@
+{
+  "kisi_config": 1,
+  "board": "ddr5_udimm_64gb_2rx8.kicad_pcb",
+  "net_classes": {
+    "DDR5_DATA": {
+      "nets": ["DQ?_?", "DQ??_?", "DM?_?_N"],
+      "profile": "ddr5_dq",
+      "target_ohm": 40,
+      "diff": false,
+      "source": {"kind": "application_note", "document": "AMD UG863 DDR5 board guidance"}
+    },
+    "DDR5_DQS": {
+      "nets": ["DQS?_?_P", "DQS?_?_N"],
+      "profile": "ddr5_clk",
+      "target_ohm": 75,
+      "diff": true,
+      "source": {"kind": "application_note", "document": "AMD UG863 DDR5 board guidance"}
+    },
+    "DDR5_CK": {
+      "nets": ["CK?_?_P", "CK?_?_N"],
+      "profile": "ddr5_clk",
+      "target_ohm": 75,
+      "diff": true,
+      "source": {"kind": "application_note", "document": "AMD UG863 DDR5 board guidance"}
+    },
+    "DDR5_CA": {
+      "nets": ["CA?_?", "CA??_?", "CS?_?_N"],
+      "profile": "ddr5_dq",
+      "target_ohm": 40,
+      "diff": false,
+      "source": {"kind": "application_note", "document": "AMD UG863 DDR5 board guidance"}
+    }
+  },
+  "notes": [
+    "Preliminary impedance targets for geometry screening. The built-in DDR5 profiles use 6400 MT/s and linear endpoints.",
+    "The CA profile is an impedance screen. Multi-load CA channel verification requires a dedicated fly-by model."
+  ]
+}
