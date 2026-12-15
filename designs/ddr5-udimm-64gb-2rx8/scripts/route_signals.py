@@ -210,7 +210,9 @@ def route(board, origin):
         for segment, (start, end) in enumerate(zip(chain, chain[1:]), 1):
             if not grid.connect(net, start, end):
                 failures.append(f"{net} segment {segment}")
-    for name in ("RESET_N", "ALERT_N", "PWR_EN", "PWR_GOOD", "HSCL", "HSDA", "HSA", "LSCL", "LSDA"):
+    # Hub I2C before the PMIC-side buses: HSA/HSDA approach the edge pins
+    # through corridors that HSCL and PWR_GOOD would otherwise claim first.
+    for name in ("HSA", "HSDA", "RESET_N", "ALERT_N", "PWR_EN", "PWR_GOOD", "HSCL", "LSCL", "LSDA"):
         pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in part.pins.items() if net == name]
         terminals = [grid.terminals[ref, pin] for ref, pin in pins_for_net
                      if not (ref.startswith("U") and int(ref[1:]) <= 16)]
