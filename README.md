@@ -8,7 +8,7 @@ KiCad projects for socketed DRAM modules, with reusable footprints, symbols, and
 | --- | --- |
 | [DDR4 UDIMM 16 GB 1Rx8](designs/ddr4-udimm-16gb-1rx8/) | Engineering draft with 11.2 mm DRAM pitch, support for 10.3 x 11 mm packages, zero DRC/ERC/via warnings, 8/8 green DQS and 72/72 green intra-byte matched DQ/DM lanes (`<= 1.70 mm` spread), passing fly-by, PDN and IBIS checks at 2666/3200 MT/s, simulated [overclocking headroom up to DDR4-4000+](designs/ddr4-udimm-16gb-1rx8/docs/overclocking.md), and exported [manufacturing Gerbers/BOM/CPL](designs/ddr4-udimm-16gb-1rx8/fab/) |
 | DDR4 RDIMM 128 GB | Planned, waiting for the DDR4RCD02 register clock driver ball map (JESD82-31 or a full vendor data sheet) |
-| [DDR5 UDIMM 64 GB 2Rx8](designs/ddr5-udimm-64gb-2rx8/) | Engineering draft, deterministic DRC-gated routing repair: 25 unconnected pads (was 99), zero dangling tracks/clearance/parity, ERC 0/0; remaining opens sealed by the escape rings, pair coupling and length matching pending |
+| [DDR5 UDIMM 64 GB 2Rx8](designs/ddr5-udimm-64gb-2rx8/) | Engineering draft, deterministic DRC-gated routing repair with stub-via relocation surgery: 18 unconnected pads (was 99), zero dangling tracks/clearance/parity, ERC 0/0; remaining opens sealed by the escape rings and the PMIC region, pair coupling and length matching pending |
 
 The planned modules require their own platform, component, and manufacturing reviews. Routing and signal integrity are checked per design.
 

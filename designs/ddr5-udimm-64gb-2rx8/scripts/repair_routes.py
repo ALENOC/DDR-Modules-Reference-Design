@@ -444,27 +444,27 @@ def edge_mask(grid):
 POWER_NETS = ("GND", "VDD", "VDDQ", "VPP", "VIO_1V0", "VIN_BULK", "VDDSPD")
 
 
-def soft_route(grid, code, starts, targets, edge, cost=None, blocked=()):
+def soft_route(grid, code, starts, targets, edge, cost=None, blocked=(), extra=None):
     """Cheapest-disruption route: foreign copper and its clearance band are
     passable at a price, so the result names the items worth ripping up.
     Via fields carry an extra price: vias are hard to re-place. `blocked`
     net codes are hard obstacles: power distribution copper and its halos
     are never ripped, because re-placing them in the dense central band
-    has no free via sites."""
+    has no free via sites. `extra` is a per-cell hard-block mask (cells that
+    no rip can ever clear, e.g. DNU pad copper)."""
     if cost is None:
         cost = FOREIGN_COST
     hard = np.broadcast_to(~edge, grid.owner.shape)
     if blocked:
-        # block the power copper and its clearance halo (halo cells carry
-        # owner -2, so dilate the copper mask by the via halo radius).
-        power = np.isin(grid.owner, list(blocked))
-        dil = power
-        for sh in range(1, 7):
-            dil |= np.roll(dil, sh, axis=1) | np.roll(dil, -sh, axis=1)
-            dil |= np.roll(dil, sh, axis=2) | np.roll(dil, -sh, axis=2)
-        # first astar argument is the passable mask, so remove the blocked
-        # power cells (and their halos) from it.
-        hard = hard & ~dil
+        # hard-block power copper cells only: the path may still cross a power
+        # item's clearance halo (owner -2) at the halo price, and the rip
+        # filter decides whether the touched item is removable. Power track
+        # copper stays blocked (rewiring long power tracks is unreliable);
+        # power stub vias become rip candidates when they are relocatable.
+        # first astar argument is the passable mask.
+        hard = hard & ~np.isin(grid.owner, list(blocked))
+    if extra is not None:
+        hard = hard & ~extra
     soft = np.zeros(grid.owner.shape, np.float32)
     o = grid.owner
     soft[(o != -1) & (o != code) & ~edge & (o > 0)] = cost
@@ -475,15 +475,29 @@ def soft_route(grid, code, starts, targets, edge, cost=None, blocked=()):
                  DCOST, starts, targets, 0, 0, max_expand=200_000_000)
 
 
-def path_foreign_cells(grid, path, code, edge):
+def path_foreign_cells(grid, path, code, edge, corners=True):
+    """Foreign cells a soft path depends on. Diagonal moves need both corner
+    cells passable in the final hard route (astar_grid.c line 106), so corner
+    cells count as path cells: a diagonal through a foreign corner is illegal
+    once the hard mask blocks that corner."""
     copper, halo = set(), set()
-    for l, i, j in path:
+
+    def note(l, i, j):
         if edge[j, i]:
-            continue
+            return
         o = int(grid.owner[l][j, i])
         if o == code or o == -1:
-            continue
+            return
         (copper if o > 0 else halo).add((l, i, j))
+
+    for l, i, j in path:
+        note(l, i, j)
+    if corners:
+        for k in range(1, len(path)):
+            (l0, i0, j0), (l1, i1, j1) = path[k - 1], path[k]
+            if l0 == l1 and abs(i1 - i0) == 1 and abs(j1 - j0) == 1:
+                note(l0, i1, j0)
+                note(l0, i0, j1)
     return copper, halo
 
 
@@ -615,6 +629,126 @@ def place_via(board, grid, net, x_nm, y_nm):
     return via
 
 
+def track_ends_at(board, code, x_nm, y_nm, reach_nm=1):
+    """Count same-net track ends coinciding with a point."""
+    n = 0
+    for item in board.GetTracks():
+        if item.GetClass() != "PCB_TRACK" or item.GetNetCode() != code:
+            continue
+        for end in (item.GetStart(), item.GetEnd()):
+            if (end.x - x_nm) ** 2 + (end.y - y_nm) ** 2 <= reach_nm * reach_nm:
+                n += 1
+    return n
+
+
+def nearest_free_site(grid, i, j, code, reach=100):
+    """Nearest legal via landing site around (i, j), vectorized: no drill
+    hole within 0.45 mm, no foreign via site, no foreign copper within
+    0.35 mm. Returns (i, j) or None."""
+    y0, y1 = max(0, j - reach), min(grid.ny, j + reach + 1)
+    x0, x1 = max(0, i - reach), min(grid.nx, i + reach + 1)
+    if y1 <= y0 or x1 <= x0:
+        return None
+
+    def dilate(mask, rad):
+        """Dilate a slice, padding with True so the wrap of np.roll cannot
+        import cells from the far side of the slice."""
+        pad = np.ones((mask.shape[0] + 2 * rad, mask.shape[1] + 2 * rad), bool)
+        pad[rad:-rad, rad:-rad] = mask
+        out = np.zeros_like(pad)
+        for sh in range(1, rad + 1):
+            out |= np.roll(pad, sh, axis=0) | np.roll(pad, -sh, axis=0)
+            out |= np.roll(pad, sh, axis=1) | np.roll(pad, -sh, axis=1)
+        return out[rad:-rad, rad:-rad]
+
+    holes = grid.holes[y0:y1, x0:x1]
+    blocked = dilate(holes, 9)
+    vo = grid.via_owner[y0:y1, x0:x1]
+    blocked |= (vo != -1) & (vo != code)
+    oview = grid.owner[:, y0:y1, x0:x1]
+    foreign = ((oview > 0) & (oview != code)).any(axis=0)
+    blocked |= dilate(foreign, 7)
+    free = ~blocked
+    cj, ci = j - y0, i - x0
+    if not (0 <= cj < free.shape[0] and 0 <= ci < free.shape[1]) or not free.any():
+        return None
+    free[cj, ci] = False
+    dj, di = np.nonzero(free)
+    d = (di - ci) ** 2 + (dj - cj) ** 2
+    k = int(np.argmin(d))
+    return (int(di[k]) + x0, int(dj[k]) + y0)
+
+
+def stub_relocatable(board, grid, item, origin):
+    """True when a via is a single-stub via that can be moved: exactly one
+    track end sits on it and a legal landing site exists within 5 mm."""
+    if item.GetClass() != "PCB_VIA":
+        return False
+    p = item.GetPosition()
+    if track_ends_at(board, item.GetNetCode(), p.x, p.y) != 1:
+        return False
+    i = int(round((p.x - origin.x) / STEP))
+    j = int(round((p.y - origin.y) / STEP))
+    return nearest_free_site(grid, i, j, item.GetNetCode()) is not None
+
+
+def local_link(board, grid, net, x_nm, y_nm, end):
+    """Place a via at (x_nm, y_nm) and reach a dangling track end with a
+    same-layer track found by local A*. Returns True on success."""
+    ex, ey, layer = end
+    code = net.GetNetCode()
+    allowed = (grid.owner == -1) | (grid.owner == code)
+    hard = np.zeros(grid.owner.shape, bool)
+    hard[layer] = allowed[layer]
+    si = int(round((x_nm - grid.origin.x) / STEP))
+    sj = int(round((y_nm - grid.origin.y) / STEP))
+    ei = int(round((ex - grid.origin.x) / STEP))
+    ej = int(round((ey - grid.origin.y) / STEP))
+    if not (0 <= si < grid.nx and 0 <= sj < grid.ny
+            and 0 <= ei < grid.nx and 0 <= ej < grid.ny):
+        return False
+    hard[layer, sj, si] = True
+    path = astar(hard, np.zeros(hard.shape, np.float32),
+                 np.zeros(grid.holes.shape, np.uint8),
+                 np.zeros(grid.holes.shape, np.float32),
+                 DCOST, [(layer, si, sj)], [(layer, ei, ej)], 0, 0)
+    if not path:
+        return False
+    place_via(board, grid, net, x_nm, y_nm)
+    pts = [(x_nm, y_nm)]
+    for _, i, j in path:
+        p = (grid.origin.x + i * STEP, grid.origin.y + j * STEP)
+        if abs(p[0] - pts[-1][0]) + abs(p[1] - pts[-1][1]) > 1:
+            pts.append(p)
+    pts.append((ex, ey))
+    for a, b in zip(pts, pts[1:]):
+        track = P.PCB_TRACK(board)
+        track.SetStart(P.VECTOR2I(*a))
+        track.SetEnd(P.VECTOR2I(*b))
+        track.SetWidth(TRACK)
+        track.SetLayer(LAYERS[layer])
+        track.SetNet(net)
+        board.Add(track)
+        grid.mark_track(track)
+    return True
+
+
+def relocate_stub_via(board, grid, net, x_nm, y_nm, origin):
+    """Move a ripped stub via to the nearest free landing site and re-link
+    its dangling stub end with a short same-layer track. The via keeps its
+    single-track (dangling) character, so connectivity is unchanged."""
+    end = dangling_end_near(board, net, x_nm, y_nm, P.FromMM(0.4))
+    if end is None:
+        return False
+    i = int(round((x_nm - origin.x) / STEP))
+    j = int(round((y_nm - origin.y) / STEP))
+    site = nearest_free_site(grid, i, j, net.GetNetCode())
+    if site is None:
+        return False
+    sx, sy = origin.x + site[0] * STEP, origin.y + site[1] * STEP
+    return local_link(board, grid, net, sx, sy, end)
+
+
 def dangling_end_near(board, net, x_nm, y_nm, reach_nm):
     """Exact end coordinate and layer of the nearest same-net track end."""
     best = None
@@ -726,25 +860,32 @@ def exact_end_near(board, net, cell, origin, reach=0.15):
     return best
 
 
-def rewire_net(board, grid, netname, ripped, origin):
-    """Reconnect everything the rip-up severed: surviving copper ends and
-    nearby pads around the rip sites, star-chained from the hub closest to
-    the rip centroid. New links snap to exact copper ends so KiCad counts
-    them as joints."""
-    code = board.FindNet(netname).GetNetCode()
+def rewire_net(board, grid, netname, info, origin):
+    """Reconnect everything the rip-up severed. `info` is a list of
+    (key, class, netname, ends, is_stub) captured before removal. Relocatable
+    stub vias are moved to a free landing site and re-linked with a short
+    same-layer track (connectivity unchanged); the remaining ripped copper
+    ends and nearby pads around the rip sites are star-chained from the hub
+    closest to the rip centroid. New links snap to exact copper ends so
+    KiCad counts them as joints."""
+    net = board.FindNet(netname)
+    code = net.GetNetCode()
     pts = []
-    for it in ripped:
-        if it.GetClass() == "PCB_VIA":
-            p = it.GetPosition()
-            pts.append((p.x, p.y))
-        else:
-            pts.append((it.GetStart().x, it.GetStart().y))
-            pts.append((it.GetEnd().x, it.GetEnd().y))
+    for key, cls, nname, ends, is_stub in info:
+        if is_stub:
+            continue  # relocation below keeps the stub fragment whole
+        pts.extend(ends)
+    for key, cls, nname, ends, is_stub in info:
+        if not is_stub:
+            continue
+        x, y = ends[0]
+        if not relocate_stub_via(board, grid, net, x, y, origin):
+            if DEBUG:
+                print(f"    rewire {netname}: stub via relocation failed")
+            return False
+        grid = FineGrid(board, origin)
     if not pts:
         return True
-    # ripped vias need no special re-placement: the track ends they served
-    # become dangling ends, which the anchor search below picks up and the
-    # star chain reconnects (astar may place a fresh via wherever legal).
     anchors = []
     seen_ends = set()
     for el, i, j in grid.ends.get(netname, ()):
@@ -783,10 +924,16 @@ def rewire_net(board, grid, netname, ripped, origin):
     anchors.sort(key=lambda a: (a[0][0] - cx) ** 2 + (a[0][1] - cy) ** 2)
     tree = [anchors[0]]
     for pos, cells in anchors[1:]:
-        if not grid.connect(netname, tree, cells, lead_end=pos):
+        # the blocked net's new copper may wall the fragment in at the usual
+        # margins: escalate to a near-full-card search before giving up
+        if not grid.connect(netname, tree, cells, lead_end=pos,
+                            margins=(P.FromMM(2.0), P.FromMM(8.0),
+                                     P.FromMM(20.0), P.FromMM(45.0))):
             if DEBUG:
+                own = [int(grid.owner[l][j, i]) for l, i, j in cells]
                 print(f"    rewire {netname}: link to ({P.ToMM(pos[0]):.2f},"
-                      f"{P.ToMM(pos[1]):.2f}) failed")
+                      f"{P.ToMM(pos[1]):.2f}) failed; target cells owners "
+                      f"{own[:12]} (code {code})")
             return False
         tree.append((pos, cells))
     return True
@@ -815,14 +962,19 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
     net_codes = {str(n.GetNetname()): n.GetNetCode()
                  for n in board.GetNetsByName().values()}
     power_codes = [net_codes[k] for k in POWER_NETS if k in net_codes]
+    # the net being repaired keeps its own copper passable: a power net's
+    # gap must be able to start and end on its existing rail
+    other_power = [c for c in power_codes if c != code]
     starts = [c for _, cells in tree for c in cells]
     ripped = []
     ripped_keys = set()
-    for attempt in range(3):
+    ripped_info = []  # (key, class, netname, ends, is_stub) captured pre-removal
+    extra = np.zeros(grid.owner.shape, bool)  # cells no rip can ever clear
+    for attempt in range(6):
         path = None
         for cost in COST_LADDER:
             path = soft_route(grid, code, starts, target_cells, edge, cost=cost,
-                              blocked=power_codes)
+                              blocked=other_power, extra=extra)
             if path and len(path) <= MAX_PATH:
                 break
             path = None
@@ -838,9 +990,45 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
         # in fresh Python proxies, so id() differs between calls.
         via_items = {item_key(it) for it in covering_items(board, copper | halo, code, origin)
                      if it.GetClass() == "PCB_VIA"}
-        items = [it for it in track_items
-                 if item_key(it) not in ripped_keys
-                 and (it.GetClass() != "PCB_VIA" or item_key(it) in via_items)]
+        items = []
+        stub_keys = set()
+        cover_codes = set()
+        for it in track_items:
+            k = item_key(it)
+            if k in ripped_keys:
+                continue
+            is_via = it.GetClass() == "PCB_VIA"
+            if is_via and k not in via_items:
+                continue
+            if it.GetNetCode() in power_codes:
+                # power tracks stay (rewiring long power rails is unreliable
+                # in the dense bands); power vias only when stub-relocatable
+                if not is_via or not stub_relocatable(board, grid, it, origin):
+                    continue
+                stub_keys.add(k)
+            elif is_via and not stub_relocatable(board, grid, it, origin):
+                # signal chain vias carry net topology: re-placing one after
+                # the blocked net took the corridor usually seals the fragment
+                continue
+            cover_codes.add(it.GetNetCode())
+            items.append(it)
+        # Foreign cells whose owner has no rip candidate (DNU pad copper, a
+        # non-relocatable power via band, ...) can never become free: block
+        # them and ask the soft router for a path that avoids them.
+        stuck = [(l, i, j) for l, i, j in copper | halo
+                 if int(grid.owner[l][j, i]) > 0
+                 and int(grid.owner[l][j, i]) not in cover_codes]
+        if not items and (copper | halo):
+            # no rip candidate touches the path: every touched cell is
+            # unrippable (filtered power items, DNU pads, bare halos)
+            stuck = list(copper | halo)
+        if stuck:
+            for l, i, j in stuck:
+                extra[l][j, i] = True
+            if DEBUG:
+                print(f"    surgery {net}: {len(stuck)} unrippable cells, "
+                      f"reroute (attempt {attempt})")
+            continue
         if not items:
             if DEBUG:
                 print(f"    surgery {net}: nothing new to rip (attempt {attempt})")
@@ -850,9 +1038,25 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
                 print(f"    surgery {net}: rip-up budget exceeded ({len(items)})")
             break
         for item in items:
+            # capture positions before removal: the Python proxy dangles once
+            # the C++ item is gone, and re-reading it corrupts the binding.
+            k = item_key(item)
+            cls = item.GetClass()
+            nname = str(item.GetNetname())
+            if cls == "PCB_VIA":
+                p = item.GetPosition()
+                ends = [(p.x, p.y)]
+            else:
+                s, e = item.GetStart(), item.GetEnd()
+                ends = [(s.x, s.y), (e.x, e.y)]
+            if DEBUG:
+                where = (P.ToMM(ends[0][0]), P.ToMM(ends[0][1]))
+                print(f"    surgery {net}: rip {cls} {nname} stub={k in stub_keys} "
+                      f"at ({where[0]:.2f},{where[1]:.2f})")
             board.Remove(item)
             ripped.append(item)
-            ripped_keys.add(item_key(item))
+            ripped_keys.add(k)
+            ripped_info.append((k, cls, nname, ends, k in stub_keys))
         grid = FineGrid(board, origin)
         if not grid.connect(net, tree, target_cells, lead_end=target_pos):
             if DEBUG:
@@ -861,13 +1065,30 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
             continue  # the free gap shifts the next soft route
         grid = FineGrid(board, origin)
         bynet = {}
-        for it in ripped:
-            bynet.setdefault(it.GetNetname(), []).append(it)
-        if not all(rewire_net(board, grid, n, items_, origin)
-                   for n, items_ in bynet.items()):
+        for entry in ripped_info:
+            bynet.setdefault(entry[2], []).append(entry)
+        if not all(rewire_net(board, grid, n, info, origin)
+                   for n, info in bynet.items()):
             if DEBUG:
-                print(f"    surgery {net}: rewire failed")
-            break
+                print(f"    surgery {net}: rewire failed, forbid ripped "
+                      f"footprints and retry")
+            # the blocked net took the corridor and the fragment cannot be
+            # re-linked: restore the checkpoint and hard-block the ripped
+            # footprints so the next soft route avoids them entirely.
+            board = P.LoadBoard(checkpoint)
+            for key, cls, nname, ends, is_stub in ripped_info:
+                for ex, ey in ends:
+                    i = int(round((ex - origin.x) / STEP))
+                    j = int(round((ey - origin.y) / STEP))
+                    rad = 13 if cls == "PCB_VIA" else 8
+                    y0, y1 = max(0, j - rad), min(grid.ny, j + rad + 1)
+                    x0, x1 = max(0, i - rad), min(grid.nx, i + rad + 1)
+                    extra[:, y0:y1, x0:x1] = True
+            ripped = []
+            ripped_keys = set()
+            ripped_info = []
+            grid = FineGrid(board, origin)
+            continue
         opens, dangling, clear = drc_counts(board, project_dir, stem)
         if DEBUG:
             print(f"    surgery {net}: attempt {attempt} -> opens {opens} "
