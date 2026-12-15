@@ -265,12 +265,20 @@ class FineGrid:
 import re
 
 ITEM = re.compile(r"@\(([\d.]+) mm, ([\d.]+) mm\): "
-                  r"(?:Track \[(\w+)\] on (\w+\.Cu)|Pad (\S+) \[(\w+)\] of (\S+) on (\w+\.Cu))")
+                  r"(?:Track \[(\w+)\] on (\w+\.Cu)"
+                  r"|Pad (\S+) \[(\w+)\] of (\S+) on (\w+\.Cu)"
+                  r"|Via \[(\w+)\] on (\w+\.Cu))")
 LAYER_NAME = {"F.Cu": 0, "In2.Cu": 1, "In7.Cu": 2, "B.Cu": 3}
 
 
-def parse_unconnected(report):
-    """Return {net: [(kind, x_mm, y_mm, ref, pin, layer)]} from a DRC report."""
+def parse_unconnected(report, include_vias=True, order="sorted"):
+    """Return {net: [(kind, x_mm, y_mm, ref, pin, layer)]} from a DRC report.
+    `include_vias=False` keeps the plain repair pass on track/pad endpoints
+    only: via endpoints shift the copper allocation enough to regress the
+    power-rail chains, while the surgery pass wants them. `order` picks the
+    endpoint ordering ("sorted", "reversed", or the raw report order): KiCad
+    emits items in a run-dependent order, and the endpoint order decides
+    which corridors the repair pass claims first."""
     text = open(report).read()
     blocks = re.findall(r"\[unconnected_items\].*?(?=\n\[|\Z)", text, re.S)
     nets = defaultdict(list)
@@ -278,15 +286,29 @@ def parse_unconnected(report):
     for block in blocks:
         net = None
         points = []
-        for x, y, track_net, track_layer, pad_no, pad_net, ref, pad_layer in ITEM.findall(block):
-            if track_net:
-                net = track_net
-                points.append(("track", float(x), float(y), None, None,
-                               LAYER_NAME.get(track_layer)))
+        for m in ITEM.finditer(block):
+            x, y = float(m.group(1)), float(m.group(2))
+            if m.group(3):
+                net = m.group(3)
+                points.append(("track", x, y, None, None,
+                               LAYER_NAME.get(m.group(4))))
+            elif m.group(6):
+                net = m.group(6)
+                points.append(("pad", x, y, m.group(7), m.group(5),
+                               LAYER_NAME.get(m.group(8))))
             else:
-                net = pad_net
-                points.append(("pad", float(x), float(y), ref, pad_no,
-                               LAYER_NAME.get(pad_layer)))
+                if not include_vias:
+                    net = m.group(9)
+                    continue
+                net = m.group(9)
+                points.append(("via", x, y, None, None,
+                               LAYER_NAME.get(m.group(10))))
+        if order == "sorted":
+            points.sort(key=lambda p: (p[0], p[1], p[2], p[3] or "", p[4] or "",
+                                       p[5] if p[5] is not None else -1))
+        elif order == "reversed":
+            points.sort(key=lambda p: (p[0], p[1], p[2], p[3] or "", p[4] or "",
+                                       p[5] if p[5] is not None else -1), reverse=True)
         for point in points:
             item = (net,) + point
             if item not in seen:
@@ -325,15 +347,19 @@ def endpoint_cells(grid, point, net):
             and abs(j * STEP - py) <= reach]
 
 
-def repair(board, origin, report, project_dir, stem, rounds=3):
-    """Connect every unconnected pair until the DRC report is clean.
-    Returns the endpoints left unresolved by the final round."""
+def _repair_once(board, origin, report, project_dir, stem, rounds, order, rank=None):
+    """One repair strategy: rounds of pair connections in a fixed order."""
     failures = []
     for round_index in range(rounds):
         grid = FineGrid(board, origin)
-        pending = parse_unconnected(report)
+        pending = parse_unconnected(report, include_vias=False, order=order)
         still = []
-        for net, points in sorted(pending.items()):
+        if rank is None:
+            items = sorted(pending.items())
+        else:
+            items = sorted(pending.items(),
+                           key=lambda kv: (rank(kv[0], len(kv[1])), kv[0]))
+        for net, points in items:
             if net is None:
                 continue
             tree = []
@@ -355,6 +381,37 @@ def repair(board, origin, report, project_dir, stem, rounds=3):
             break
         report = rerun_drc(board, project_dir, stem)
     return failures
+
+
+def repair(board, origin, report, project_dir, stem, rounds=3):
+    """Connect every unconnected pair until the DRC report is clean.
+
+    The endpoint order decides which corridors each net claims, and KiCad
+    emits DRC items in a run-dependent order, so the repair pass tries four
+    deterministic strategies (endpoint sort direction x net order) and keeps
+    the board with the best DRC score. Returns (board, failures)."""
+    import tempfile
+    tmpdir = tempfile.mkdtemp(prefix="ddr5-repair-")
+    base_path = f"{tmpdir}/base.kicad_pcb"
+    P.SaveBoard(base_path, board)
+    fewest_first = lambda name, count: (count, name)
+    strategies = [("sorted", None), ("reversed", None),
+                  ("sorted", fewest_first), ("reversed", fewest_first)]
+    best = None
+    for order, rank in strategies:
+        cand = P.LoadBoard(base_path)
+        fails = _repair_once(cand, origin, report, project_dir, stem, rounds, order, rank)
+        path = f"{tmpdir}/cand-{order}-{rank is not None}.kicad_pcb"
+        P.SaveBoard(path, cand)
+        rep = rerun_drc(cand, project_dir, stem)
+        text = open(rep).read()
+        clear = sum(1 for line in text.splitlines()
+                    if line.startswith("[") and ("clearance" in line.lower()
+                                                 or "short" in line.lower()))
+        score = (text.count("[unconnected_items]"), text.count("[track_dangling]"), clear)
+        if best is None or score < best[0]:
+            best = (score, path, fails)
+    return P.LoadBoard(best[1]), best[2]
 
 
 # ------------------------------------------------------------- surgery pass --
@@ -384,13 +441,30 @@ def edge_mask(grid):
                & (grid.y > P.FromMM(26.9))))
 
 
-def soft_route(grid, code, starts, targets, edge, cost=None):
+POWER_NETS = ("GND", "VDD", "VDDQ", "VPP", "VIO_1V0", "VIN_BULK", "VDDSPD")
+
+
+def soft_route(grid, code, starts, targets, edge, cost=None, blocked=()):
     """Cheapest-disruption route: foreign copper and its clearance band are
     passable at a price, so the result names the items worth ripping up.
-    Via fields carry an extra price: vias are hard to re-place."""
+    Via fields carry an extra price: vias are hard to re-place. `blocked`
+    net codes are hard obstacles: power distribution copper and its halos
+    are never ripped, because re-placing them in the dense central band
+    has no free via sites."""
     if cost is None:
         cost = FOREIGN_COST
     hard = np.broadcast_to(~edge, grid.owner.shape)
+    if blocked:
+        # block the power copper and its clearance halo (halo cells carry
+        # owner -2, so dilate the copper mask by the via halo radius).
+        power = np.isin(grid.owner, list(blocked))
+        dil = power
+        for sh in range(1, 7):
+            dil |= np.roll(dil, sh, axis=1) | np.roll(dil, -sh, axis=1)
+            dil |= np.roll(dil, sh, axis=2) | np.roll(dil, -sh, axis=2)
+        # first astar argument is the passable mask, so remove the blocked
+        # power cells (and their halos) from it.
+        hard = hard & ~dil
     soft = np.zeros(grid.owner.shape, np.float32)
     o = grid.owner
     soft[(o != -1) & (o != code) & ~edge & (o > 0)] = cost
@@ -513,7 +587,7 @@ def via_site_free(grid, i, j, code):
     return True
 
 
-def find_free_site(grid, i, j, code, reach=16):
+def find_free_site(grid, i, j, code, reach=40):
     best = None
     for dj in range(-reach, reach + 1):
         for di in range(-reach, reach + 1):
@@ -659,22 +733,18 @@ def rewire_net(board, grid, netname, ripped, origin):
     them as joints."""
     code = board.FindNet(netname).GetNetCode()
     pts = []
-    vias = []
     for it in ripped:
         if it.GetClass() == "PCB_VIA":
             p = it.GetPosition()
             pts.append((p.x, p.y))
-            vias.append(it)
         else:
             pts.append((it.GetStart().x, it.GetStart().y))
             pts.append((it.GetEnd().x, it.GetEnd().y))
     if not pts:
         return True
-    for v in vias:
-        if not reconnect(board, grid, v, origin):
-            if DEBUG:
-                print(f"    rewire {netname}: via reconnect failed")
-            return False
+    # ripped vias need no special re-placement: the track ends they served
+    # become dangling ends, which the anchor search below picks up and the
+    # star chain reconnects (astar may place a fresh via wherever legal).
     anchors = []
     seen_ends = set()
     for el, i, j in grid.ends.get(netname, ()):
@@ -742,13 +812,17 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
     grid = FineGrid(board, origin)
     code = board.FindNet(net).GetNetCode()
     edge = edge_mask(grid)
+    net_codes = {str(n.GetNetname()): n.GetNetCode()
+                 for n in board.GetNetsByName().values()}
+    power_codes = [net_codes[k] for k in POWER_NETS if k in net_codes]
     starts = [c for _, cells in tree for c in cells]
     ripped = []
     ripped_keys = set()
     for attempt in range(3):
         path = None
         for cost in COST_LADDER:
-            path = soft_route(grid, code, starts, target_cells, edge, cost=cost)
+            path = soft_route(grid, code, starts, target_cells, edge, cost=cost,
+                              blocked=power_codes)
             if path and len(path) <= MAX_PATH:
                 break
             path = None
@@ -758,11 +832,15 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
             break
         copper, halo = path_foreign_cells(grid, path, code, edge)
         track_items = covering_items(board, copper | halo, code, origin)
-        via_items = {id(it) for it in covering_items(board, copper, code, origin)
+        # vias count as rip candidates when the path touches their copper or
+        # their clearance halo: halo-only contact still blocks the hard route.
+        # item_key, not id(): each covering_items call re-wraps the C++ objects
+        # in fresh Python proxies, so id() differs between calls.
+        via_items = {item_key(it) for it in covering_items(board, copper | halo, code, origin)
                      if it.GetClass() == "PCB_VIA"}
         items = [it for it in track_items
                  if item_key(it) not in ripped_keys
-                 and (it.GetClass() != "PCB_VIA" or id(it) in via_items)]
+                 and (it.GetClass() != "PCB_VIA" or item_key(it) in via_items)]
         if not items:
             if DEBUG:
                 print(f"    surgery {net}: nothing new to rip (attempt {attempt})")
@@ -871,7 +949,7 @@ def main():
     if not os.path.exists(report):
         report = rerun_drc(board, project_dir, stem)
     origin = P.VECTOR2I(P.FromMM(ORIGIN[0]), P.FromMM(ORIGIN[1]))
-    failures = repair(board, origin, report, project_dir, stem)
+    board, failures = repair(board, origin, report, project_dir, stem)
     out = args.output or args.board
     P.SaveBoard(out, board)
     board = P.LoadBoard(out)

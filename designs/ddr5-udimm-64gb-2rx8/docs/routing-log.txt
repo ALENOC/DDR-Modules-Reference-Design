@@ -23,5 +23,5 @@ CS1_B_N segment 3
 CS1_B_N segment 4
 ALERT_N terminal 8
 ALERT_N terminal 4
-Repair pass (repair_routes.py): 39 unresolved endpoints; DRC 26 unconnected, 52 dangling vias, 0 dangling tracks
-Surgery pass (repair_routes.py): 29 endpoints left; DRC 26 unconnected, 52 dangling vias, 0 dangling tracks
+Repair pass (repair_routes.py): 24 unresolved endpoints; DRC 25 unconnected, 52 dangling vias, 0 dangling tracks
+Surgery pass (repair_routes.py): 32 endpoints left; DRC 25 unconnected, 52 dangling vias, 0 dangling tracks
