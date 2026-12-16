@@ -1,26 +1,80 @@
 ** Drc report for ddr5_udimm_64gb_2rx8.kicad_pcb **
-** Created on 2026-12-16T14:41:51 **
+** Created on 2026-12-16T18:48:52 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 31 DRC violations **
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(90.8000 mm, 70.2000 mm): Via [ZQ_A3_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(90.8000 mm, 69.4000 mm): Via [DQ27_A] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(93.2000 mm, 68.6000 mm): Via [DM3_A_N] on F.Cu - B.Cu
+** Found 50 DRC violations **
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(136.8000 mm, 70.2000 mm): Via [ZQ_B0_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(147.8000 mm, 70.2000 mm): Via [ZQ_B1_R0] on F.Cu - B.Cu
+    @(136.8000 mm, 67.8000 mm): Via [DM0_B_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(79.8000 mm, 70.2000 mm): Via [ZQ_A2_R0] on F.Cu - B.Cu
+    @(78.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(89.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(157.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(146.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(67.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(168.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(135.2000 mm, 63.8000 mm): Via [ALERT_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(156.4000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(61.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(140.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(88.4000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(94.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(77.4000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(151.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(83.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(145.4000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(66.4000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(162.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(72.8000 mm, 60.6000 mm): Via [RESET_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(158.8000 mm, 70.2000 mm): Via [ZQ_B2_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(68.8000 mm, 70.2000 mm): Via [ZQ_A1_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(147.8000 mm, 70.2000 mm): Via [ZQ_B1_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(147.8000 mm, 69.4000 mm): Via [DQ11_B] on F.Cu - B.Cu
@@ -32,10 +86,25 @@
     @(169.8000 mm, 70.2000 mm): Via [ZQ_B3_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(158.8000 mm, 70.2000 mm): Via [ZQ_B2_R0] on F.Cu - B.Cu
+    @(90.8000 mm, 70.2000 mm): Via [ZQ_A3_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(79.8000 mm, 67.8000 mm): Via [DM2_A_N] on F.Cu - B.Cu
+    @(90.8000 mm, 69.4000 mm): Via [DQ27_A] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(93.2000 mm, 68.6000 mm): Via [DM3_A_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(57.8000 mm, 70.2000 mm): Via [ZQ_A0_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(57.8000 mm, 67.8000 mm): Via [DM0_A_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(68.8000 mm, 69.4000 mm): Via [DQ11_A] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(71.2000 mm, 68.6000 mm): Via [DM1_A_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(158.8000 mm, 67.8000 mm): Via [DM2_B_N] on F.Cu - B.Cu
@@ -47,46 +116,31 @@
     @(172.2000 mm, 68.6000 mm): Via [DM3_B_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(136.8000 mm, 67.8000 mm): Via [DM0_B_N] on F.Cu - B.Cu
+    @(79.8000 mm, 70.2000 mm): Via [ZQ_A2_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(57.8000 mm, 70.2000 mm): Via [ZQ_A0_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(57.8000 mm, 67.8000 mm): Via [DM0_A_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(68.8000 mm, 70.2000 mm): Via [ZQ_A1_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(68.8000 mm, 69.4000 mm): Via [DQ11_A] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(71.2000 mm, 68.6000 mm): Via [DM1_A_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(68.0000 mm, 64.6000 mm): Via [CS1_A_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(79.0000 mm, 64.6000 mm): Via [CS1_A_N] on F.Cu - B.Cu
+    @(79.8000 mm, 67.8000 mm): Via [DM2_A_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(90.0000 mm, 64.6000 mm): Via [CS1_A_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(147.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
+    @(79.0000 mm, 64.6000 mm): Via [CS1_A_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(136.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(158.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
+    @(68.0000 mm, 64.6000 mm): Via [CS1_A_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(169.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(139.2000 mm, 70.2000 mm): Via [ZQ_B0_R1] on F.Cu - B.Cu
+    @(158.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(136.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(147.0000 mm, 64.6000 mm): Via [CS1_B_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(82.2000 mm, 70.2000 mm): Via [ZQ_A2_R1] on F.Cu - B.Cu
@@ -96,6 +150,9 @@
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(161.2000 mm, 70.2000 mm): Via [ZQ_B2_R1] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(139.2000 mm, 70.2000 mm): Via [ZQ_B0_R1] on F.Cu - B.Cu
 
 ** Found 0 unconnected pads **
 

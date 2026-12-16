@@ -15,7 +15,8 @@ from ddrgen.astar_grid import astar
 LAYERS = (P.F_Cu, P.In2_Cu, P.In7_Cu, P.B_Cu)
 STEP = P.FromMM(0.10)
 TRACK = P.FromMM(0.10)
-OUTER_SE_TRACK = P.FromMM(0.115)
+OUTER_SE_TRACK = P.FromMM(0.120)
+CA_INNER_TRACK = P.FromMM(0.105)
 DIFF_TRACK = P.FromMM(0.115)
 DIFF_OUTER_TRACK = P.FromMM(0.125)
 DIFF_GAP_MM = 0.135
@@ -717,14 +718,184 @@ def _route_diff_ck(grid, failures):
             for tap_xy_v in taps_p:
                 grid.add_polyline_mm(net_p, inner_lay, [tap_xy_v[0], tap_xy_v[2]], DIFF_TRACK)
 
+    # Dedicated GND return-path stitching vias beside each CK layer-transition via pair
+    # (0.80..1.00 mm from signal vias, >= 0.33 mm clearance to all CK tracks).
+    gnd_net = grid.board.FindNet("GND")
+    if gnd_net is not None:
+        ck_gnd_stitches = (
+            (61.20, 22.80), (61.20, 25.20),  # CK0_A
+            (62.80, 23.80), (65.35, 24.80),  # CK1_A
+            (75.90, 22.20), (76.75, 21.60),  # CK0_B
+            (73.90, 23.80), (74.75, 23.00),  # CK1_B
+        )
+        for gx, gy in ck_gnd_stitches:
+            ci, cj = round(gx / 0.10), round(gy / 0.10)
+            if (0 <= ci < grid.via_owner.shape[1] and 0 <= cj < grid.via_owner.shape[0]
+                    and not grid.holes[cj, ci]
+                    and grid.via_owner[cj, ci] in (-1, gnd_net.GetNetCode())):
+                grid.add_via_mm(gnd_net, gx, gy)
 
-def _route_flyby_inter_dram(grid, pins, failures):
+
+
+# Strictly in-BGA fly-by specs for CA/CS nets (zero interference with C1..C80 decoupling caps):
+#   Direct 0.40 mm vertical taps (0 added vias inside BGA, 0.80 mm track pitch across In2/In7):
+IN_BGA_DIRECT_CA = (
+    ("CA10", 1, 10.20, -2.80, 10.60),
+    ("CA11", 2, 10.20, +2.00, 10.60),
+    ("CA12", 1, 11.00, -2.00, 11.40),
+    ("CA6",  1, 11.80, -2.80, 12.20),
+    ("CA7",  2, 11.80, +2.00, 12.20),
+    ("CA4",  1, 12.60, -2.80, 13.00),
+    ("CA5",  2, 12.60, +2.00, 13.00),
+    ("CA0",  1, 13.40, -2.00, 13.80),
+    ("CA1",  2, 13.40, +1.20, 13.80),
+)
+# Center-gap short-stub nets (<= 2.4 mm stub vs 11-15.8 mm; CS1 uses F.Cu opposite its B.Cu
+# escape stub so all 8 CS1 escape vias carry copper on 2 layers -> 0 CS1 via_dangling!):
+IN_BGA_CENTER_CA = (
+    # (prefix, inner_lay, y_hw, exp_dx, exp_vy, stub_lay, via_dx, via_y)
+    ("CA9", 2, 11.00, +1.20, 12.20, 0, +0.40, 11.40),
+    ("CS1", 2, 15.80, +1.20, 14.60, 0, +0.40, 16.20),
+)
+
+
+def _route_in_bga_ca_cs(grid, pins, failures):
+    """Route 22 of 30 CA/CS nets (CA0,1,4,5,6,7,9,10,11,12 and CS1_N on Ch A & B)
+    directly inside the DRAM BGA on In2.Cu / In7.Cu at 0.80 mm track pitch
+    (W=0.105 mm -> ~40.3 ohm nominal) with 0.40 mm direct vertical taps on 18 nets
+    and 2.0-2.4 mm center-gap taps on CA9 and CS1_N. Every runtime escape via
+    coordinate and grid clearance is verified before committing; any net that
+    does not match falls back cleanly to `_route_flyby_inter_dram`."""
+    pin_by_net = {net: pin for pin, net in pins if net}
+    vmap = _via_pos_lookup(grid)
+    handled = set()
+    deferred_feeds = []
+    first_spine_taps = {}
+    first_col_cells = {}
+    all_net_cells = {}
+
+    def _row_clear(lay, y_mm, x_a, x_b, code):
+        j = round(y_mm / 0.10)
+        i_lo = max(0, round(min(x_a, x_b) / 0.10))
+        i_hi = min(grid.owner.shape[2], round(max(x_a, x_b) / 0.10) + 1)
+        row = grid.owner[lay, j, i_lo:i_hi]
+        return bool(((row == -1) | (row == code)).all())
+
+    for ch in ("A", "B"):
+        cols = sorted(D.LANE_X[ch], reverse=(ch == "A"))  # fly-by order: col 0 nearest J1
+        # Stagger highway entry X by layer (In2 vs In7) so J1 transition vias never collide.
+        def entry_x(lay, y_hw):
+            if ch == "A":
+                return 46.50 if lay == 1 else (46.50 if y_hw > 15.0 else 47.50)
+            return 83.50 if lay == 1 else (83.50 if y_hw > 15.0 else 82.50)
+
+        # 1. 9 direct 0.40 mm tap CA nets per channel (0 added vias inside BGA).
+        #    Accept any runtime escape via in that DRAM column lying exactly 0.40 mm
+        #    above or below `y_hw` (handles lane-3 CA_ODT via-shift on CA0 cleanly).
+        for pfx, lay, y_hw, exp_dx, exp_vy in IN_BGA_DIRECT_CA:
+            netname = f"{pfx}_{ch}"
+            if netname not in pin_by_net:
+                continue
+            net = grid.board.FindNet(netname)
+            if net is None:
+                continue
+            code = net.GetNetCode()
+            vlist = vmap.get(netname, ())
+            matched = []
+            for col_x in cols:
+                hit = next(
+                    (v for v in vlist
+                     if abs(v[0] - col_x) <= 3.80
+                     and abs(abs(v[1] - y_hw) - 0.40) <= 0.06),
+                    None,
+                )
+                if hit is None:
+                    matched = None
+                    break
+                matched.append(hit)
+            if not matched:
+                continue
+            x_ent = entry_x(lay, y_hw)
+            x_end = matched[-1][0]
+            if not _row_clear(lay, y_hw, x_ent, x_end, code):
+                continue
+
+            # Split horizontal highway at every tap X for exact vertex coincidence.
+            hw_pts = [(x_ent, y_hw)] + [(vx, y_hw) for vx, _, _ in matched]
+            grid.add_polyline_mm(net, lay, hw_pts, CA_INNER_TRACK)
+            for vx, _, vpos in matched:
+                grid.add_polyline_mm(net, lay, [(vx, y_hw), vpos], CA_INNER_TRACK)
+
+            ent_cell = (lay, round(x_ent / 0.10), round(y_hw / 0.10))
+            col0_cell = (lay, round(matched[0][0] / 0.10), round(y_hw / 0.10))
+            first_spine_taps[netname] = [ent_cell]
+            first_col_cells[netname] = [ent_cell, col0_cell]
+            all_net_cells[netname] = [ent_cell] + [
+                (lay, round(vx / 0.10), round(y_hw / 0.10)) for vx, _, _ in matched
+            ]
+            deferred_feeds.append((ch, pin_by_net[netname], netname, round(y_hw / 0.10)))
+            handled.add(netname)
+
+        # 2. CA9 and CS1_N center-gap short-stub nets (<= 2.4 mm stub, 0 CS1 via_dangling).
+        for pfx, lay, y_hw, exp_dx, exp_vy, stub_lay, via_dx, via_y in IN_BGA_CENTER_CA:
+            netname = f"{pfx}_{ch}_N" if pfx == "CS1" else f"{pfx}_{ch}"
+            if netname not in pin_by_net:
+                continue
+            net = grid.board.FindNet(netname)
+            if net is None:
+                continue
+            code = net.GetNetCode()
+            vlist = vmap.get(netname, ())
+            matched = []
+            for col_x in cols:
+                hit = next(
+                    (v for v in vlist
+                     if abs(v[0] - (col_x + exp_dx)) <= 0.06 and abs(v[1] - exp_vy) <= 0.06),
+                    None,
+                )
+                vi, vj = round((col_x + via_dx) / 0.10), round(via_y / 0.10)
+                via_free = (
+                    0 <= vi < grid.via_owner.shape[1] and 0 <= vj < grid.via_owner.shape[0]
+                    and not grid.holes[vj, vi] and grid.via_owner[vj, vi] in (-1, code)
+                )
+                if hit is None or not via_free:
+                    matched = None
+                    break
+                matched.append((col_x, hit))
+            if not matched:
+                continue
+            x_ent = entry_x(lay, y_hw)
+            tap_xs = [col_x + via_dx for col_x, _ in matched]
+            if not _row_clear(lay, y_hw, x_ent, tap_xs[-1], code):
+                continue
+
+            hw_pts = [(x_ent, y_hw)] + [(tx, y_hw) for tx in tap_xs]
+            grid.add_polyline_mm(net, lay, hw_pts, CA_INNER_TRACK)
+            for (col_x, (vx, vy, vpos)), tx in zip(matched, tap_xs):
+                cg_via = grid.add_via_mm(net, tx, via_y).GetPosition()
+                grid.add_polyline_mm(net, stub_lay, [vpos, (tx, vy), cg_via], OUTER_SE_TRACK)
+                grid.add_polyline_mm(net, lay, [(tx, y_hw), cg_via], CA_INNER_TRACK)
+
+            ent_cell = (lay, round(x_ent / 0.10), round(y_hw / 0.10))
+            col0_cell = (lay, round(tap_xs[0] / 0.10), round(y_hw / 0.10))
+            first_spine_taps[netname] = [ent_cell]
+            first_col_cells[netname] = [ent_cell, col0_cell]
+            all_net_cells[netname] = [ent_cell] + [
+                (lay, round(tx / 0.10), round(y_hw / 0.10)) for tx in tap_xs
+            ]
+            deferred_feeds.append((ch, pin_by_net[netname], netname, round(y_hw / 0.10)))
+            handled.add(netname)
+
+    return handled, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells
+
+def _route_flyby_inter_dram(grid, pins, failures, skip_nets=()):
     """Route CA/CK/CS inter-DRAM chains per channel with column-paired risers
     (halving vertical In7.Cu congestion on CA0..CA12) and reserved In2.Cu lanes.
     Returns deferred J1 feed records for Pass 3."""
     by_ch = {"A": [], "B": []}
+    skip_set = set(skip_nets)
     for pin, net in pins:
-        if not net or not net.startswith(("CA", "CS")):
+        if not net or not net.startswith(("CA", "CS")) or net in skip_set:
             continue
         ch = "A" if "_A" in net else "B"
         by_ch[ch].append((pin, net))
@@ -740,6 +911,8 @@ def _route_flyby_inter_dram(grid, pins, failures):
         i0 = max(26, round((min(ch_xs) - 5.0) / 0.10))
         i1 = min(nx - 26, round((max(ch_xs) + 5.0) / 0.10))
         lanes = _free_bus_lanes(grid, i0, i1)
+        if len(lanes) >= 2 * max(1, len(by_ch[ch])):
+            lanes = lanes[::2]  # 0.80 mm pitch (0.70 mm gap) for low crosstalk on remaining 4 nets
         reverse = (ch == "A")
 
         ch_items = by_ch[ch]
@@ -1435,7 +1608,7 @@ def _build_j1_exit_keepout(grid, pending_j1, skip_net):
     return block_mask, via_block
 
 
-def _route_j1_feeds(grid, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells, failures):
+def _route_j1_feeds(grid, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells, failures, in_bga_nets=()):
     """Pass 3: route all J1 -> first DRAM feeds.
     - Protects vertical breakout strips above still-unrouted J1 pins so
       non-VSS-separated pairs (CA0/2_B, CA1/3_B, CA5/7_B) cannot wall each other.
@@ -1498,7 +1671,7 @@ def _route_j1_feeds(grid, deferred_feeds, first_spine_taps, first_col_cells, all
         feed_cost[:, pmic_y0:pmic_y1, pmic_x0:pmic_x1] += 6.0
 
         j1_block, j1_vblock = _build_j1_exit_keepout(grid, pending_j1, net)
-        use_spine = (ch == "A") or (net in ch_b_spine_nets)
+        use_spine = (ch == "A") or (net in ch_b_spine_nets) or (net in in_bga_nets)
         v_cost = 8.0 if use_spine else 12.0
         spine_target = first_spine_taps.get(net, []) if use_spine else []
         path = None
@@ -1655,6 +1828,116 @@ def _route_pmic_and_sideband(grid, stitched, anchored_by_fp_net, failures):
     _stitch_external_plane_pads(grid, stitched, anchored_by_fp_net)
 
 
+
+def _add_gnd_stitching_vias(grid, max_dist_mm=2.3, min_via_dist_mm=0.65):
+    """Add legal GND return-path stitching vias near every high-speed signal via
+    (DQ/DM/DQS/CK/CA/CS) that lacks a GND via within `max_dist_mm` (KiSI flags
+    cavity warnings beyond 3.0 mm). Validates exact clearance against all tracks
+    (accounting for 0.120 mm outer SE widening), pads, and vias before placement."""
+    gnd_net = grid.board.FindNet("GND")
+    if gnd_net is None:
+        return 0
+    gnd_code = gnd_net.GetNetCode()
+    sig_prefixes = ("DQ", "DM", "DQS", "CK", "CA", "CS")
+
+    gnd_vias = []
+    sig_vias = []
+    all_vias = []
+    tracks_by_layer = [[] for _ in range(len(LAYERS))]
+    for item in grid.board.GetTracks():
+        if item.GetClass() == "PCB_VIA":
+            p = item.GetPosition()
+            x_mm = P.ToMM(p.x - grid.origin.x)
+            y_mm = P.ToMM(p.y - grid.origin.y)
+            name = str(item.GetNetname())
+            all_vias.append((x_mm, y_mm))
+            if name == "GND":
+                gnd_vias.append((x_mm, y_mm))
+            elif name.startswith(sig_prefixes):
+                sig_vias.append((x_mm, y_mm, name))
+        elif item.GetLayer() in LAYERS:
+            lay = LAYERS.index(item.GetLayer())
+            s, e = item.GetStart(), item.GetEnd()
+            ax, ay = P.ToMM(s.x - grid.origin.x), P.ToMM(s.y - grid.origin.y)
+            bx, by = P.ToMM(e.x - grid.origin.x), P.ToMM(e.y - grid.origin.y)
+            w_mm = P.ToMM(item.GetWidth())
+            if lay in (0, 3) and str(item.GetNetname()).startswith(("DQ", "DM", "CA", "CS")):
+                w_mm = max(w_mm, P.ToMM(OUTER_SE_TRACK))
+            tracks_by_layer[lay].append((ax, ay, bx, by, w_mm))
+
+    pads_mm = []
+    for fp in grid.board.GetFootprints():
+        for pad in fp.Pads():
+            box = pad.GetBoundingBox()
+            x0 = P.ToMM(box.GetOrigin().x - grid.origin.x)
+            y0 = P.ToMM(box.GetOrigin().y - grid.origin.y)
+            x1 = P.ToMM(box.GetEnd().x - grid.origin.x)
+            y1 = P.ToMM(box.GetEnd().y - grid.origin.y)
+            pads_mm.append((x0, y0, x1, y1, pad.GetNetCode() == gnd_code))
+
+    def _pt_seg_d(px, py, ax, ay, bx, by):
+        dx, dy = bx - ax, by - ay
+        sp = dx * dx + dy * dy
+        t = 0.0 if sp == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / sp))
+        return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+    def _site_clear(cx, cy):
+        ci, cj = round(cx / 0.10), round(cy / 0.10)
+        ny, nx = grid.via_owner.shape
+        if not (28 <= ci < nx - 28 and 14 <= cj < 270):
+            return False
+        if grid.holes[cj, ci] or grid.via_owner[cj, ci] not in (-1, gnd_code):
+            return False
+        for vx, vy in all_vias:
+            if abs(cx - vx) < min_via_dist_mm and abs(cy - vy) < min_via_dist_mm:
+                if math.hypot(cx - vx, cy - vy) < min_via_dist_mm:
+                    return False
+        for x0, y0, x1, y1, is_gnd in pads_mm:
+            if is_gnd:
+                continue
+            if x0 - 0.40 <= cx <= x1 + 0.40 and y0 - 0.40 <= cy <= y1 + 0.40:
+                dx = max(x0 - cx, cx - x1, 0.0)
+                dy = max(y0 - cy, cy - y1, 0.0)
+                if math.hypot(dx, dy) < 0.36:  # 0.20 via_r + 0.125 clr + 0.035 margin
+                    return False
+        for lay_trks in tracks_by_layer:
+            for ax, ay, bx, by, w_mm in lay_trks:
+                req = 0.200 + 0.125 + w_mm / 2.0 + 0.025  # +0.025 mm safety buffer
+                if (min(ax, bx) - req <= cx <= max(ax, bx) + req
+                        and min(ay, by) - req <= cy <= max(ay, by) + req):
+                    if _pt_seg_d(cx, cy, ax, ay, bx, by) < req:
+                        return False
+        return True
+
+    # Deterministic order by (x, y)
+    sig_vias.sort()
+    added = 0
+    for sx, sy, _ in sig_vias:
+        if any((sx - gx) ** 2 + (sy - gy) ** 2 <= max_dist_mm ** 2 for gx, gy in gnd_vias):
+            continue
+        best = None
+        for r_cells in range(7, int(round(max_dist_mm / 0.10)) + 1):
+            r_mm = r_cells * 0.10
+            # Sample 16 angular offsets around the signal via on exact 0.10 mm grid
+            for k in range(16):
+                ang = k * (math.pi / 8.0)
+                cx = round((sx + r_mm * math.cos(ang)) * 10.0) / 10.0
+                cy = round((sy + r_mm * math.sin(ang)) * 10.0) / 10.0
+                d = math.hypot(cx - sx, cy - sy)
+                if d < min_via_dist_mm or d > max_dist_mm:
+                    continue
+                if _site_clear(cx, cy):
+                    best = (cx, cy)
+                    break
+            if best is not None:
+                break
+        if best is not None:
+            grid.add_via_mm(gnd_net, best[0], best[1])
+            gnd_vias.append(best)
+            all_vias.append(best)
+            added += 1
+    return added
+
 def _track_key(item):
     s, e = item.GetStart(), item.GetEnd()
     return (item.GetNetCode(), item.GetLayer(),
@@ -1688,14 +1971,17 @@ def route(board, origin):
     }
     grid = CopperGrid(board, origin)
     failures = []
+    pins = sorted(D.BY_REF["J1"].pins.items(), key=lambda p: int(p[0]))
     dqs_via_block = _route_diff_dqs(grid, failures)
     _route_diff_ck(grid, failures)
+    in_bga_nets, bga_feeds, bga_taps, bga_first, bga_all = _route_in_bga_ca_cs(
+        grid, pins, failures
+    )
     zq_parts = [part for part in D.PARTS if part.ref.startswith("R") and part.pins["1"].startswith("ZQ_")]
     for part in zq_parts:
         net = part.pins["1"]
         if not grid.connect(net, grid.terminals[part.ref, "1"], grid.vias[net][0]):
             failures.append(net)
-    pins = sorted(D.BY_REF["J1"].pins.items(), key=lambda p: int(p[0]))
     for pin, net in pins:
         if not net or not net.startswith(("DQ", "DM")) or net.startswith("DQS"):
             continue
@@ -1708,12 +1994,20 @@ def route(board, origin):
                 tree += terminal
             else:
                 failures.append(f"{net} branch {branch}")
-    deferred_feeds, first_spine_taps, first_col_cells, all_net_cells = _route_flyby_inter_dram(
-        grid, pins, failures
+    rem_feeds, rem_taps, rem_first, rem_all = _route_flyby_inter_dram(
+        grid, pins, failures, skip_nets=in_bga_nets
     )
+    deferred_feeds = bga_feeds + rem_feeds
+    first_spine_taps = {**rem_taps, **bga_taps}
+    first_col_cells = {**rem_first, **bga_first}
+    all_net_cells = {**rem_all, **bga_all}
     stitched, anchored_by_fp_net = _stitch_thermal_and_inward_plane_pads(grid)
     _route_global_dram_nets(grid, failures)
-    _route_j1_feeds(grid, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells, failures)
+    _route_j1_feeds(
+        grid, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells,
+        failures, in_bga_nets=in_bga_nets,
+    )
     _route_pmic_and_sideband(grid, stitched, anchored_by_fp_net, failures)
+    _add_gnd_stitching_vias(grid)
     _widen_outer_se_tracks(board, pre_existing)
     return failures

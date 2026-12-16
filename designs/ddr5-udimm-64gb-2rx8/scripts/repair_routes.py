@@ -1923,6 +1923,330 @@ def trim_dangling_tracks(board, report, project_dir, stem, tmpdir):
     return board
 
 
+PRUNE_TOL_NM = 1000  # 1 um coordinate quantization for deterministic nodes
+PRUNE_INCLUDE = ("RESET_N", "ALERT_N", "ZQ", "DM", "DQ")
+PRUNE_EXCLUDE = ("CK", "DQS", "CA", "CS")
+
+
+def _prune_net_selected(name):
+    """v10-A orphan-net selection: RESET_N/ALERT_N/ZQ*/DM*/DQ* only; CK/DQS/CA/CS
+    are always excluded so the validated fly-by tails and SI never move."""
+    if name.startswith(PRUNE_EXCLUDE):
+        return False
+    return any(name.startswith(p) for p in PRUNE_INCLUDE)
+
+
+def _prune_q(pos):
+    return (pos.x // PRUNE_TOL_NM, pos.y // PRUNE_TOL_NM)
+
+
+def _prune_traces(board, code):
+    return sorted((t for t in board.GetTracks()
+                   if t.GetClass() == "PCB_TRACK" and t.GetNetCode() == code),
+                  key=item_key)
+
+
+def _prune_pad_boxes(board, netname):
+    """Deterministically sorted list of (pad position, half-extents + tol) boxes
+    for every pad of the net. Track endpoints land on pad centers (small SMD) or
+    on pad edges (long J1 contact pads), so landing is tested against the pad
+    bounding box expanded by PRUNE_TOL_NM, not against the exact center."""
+    out = []
+    for fp in sorted(board.GetFootprints(), key=lambda f: f.GetReference()):
+        for p in sorted(fp.Pads(), key=lambda q: q.GetPadName()):
+            if p.GetNetname() != netname:
+                continue
+            pos = p.GetPosition()
+            hx = p.GetSizeX() // 2 + PRUNE_TOL_NM
+            hy = p.GetSizeY() // 2 + PRUNE_TOL_NM
+            out.append((pos, hx, hy))
+    return out
+
+
+def _prune_landed_nodes(pad_boxes, nodes):
+    """For each pad box, the sorted list of graph nodes inside it."""
+    landed = []
+    for pos, hx, hy in pad_boxes:
+        hits = sorted(n for n in nodes
+                      if abs(n[0] * PRUNE_TOL_NM - pos.x) <= hx
+                      and abs(n[1] * PRUNE_TOL_NM - pos.y) <= hy)
+        landed.append(hits)
+    return landed
+
+
+def _prune_pt_seg_dist_nm(pt, a, b):
+    """Distance (nm, integer math) from point pt to segment a-b."""
+    abx, aby = b.x - a.x, b.y - a.y
+    apx, apy = pt.x - a.x, pt.y - a.y
+    ll = abx * abx + aby * aby
+    if ll == 0:
+        return (apx * apx + apy * apy) ** 0.5
+    t = max(0, min(1, (apx * abx + apy * aby) / ll))
+    dx, dy = apx - t * abx, apy - t * aby
+    return (dx * dx + dy * dy) ** 0.5
+
+
+def _prune_touch(sa, ea, sb, eb, tol_nm):
+    """True if trace a-b touches trace c-d: shared endpoint or endpoint lying
+    on the other segment (pass-through T junctions)."""
+    for p, (s, e) in ((sa, (sb, eb)), (ea, (sb, eb)), (sb, (sa, ea)), (eb, (sa, ea))):
+        if _prune_pt_seg_dist_nm(p, s, e) <= tol_nm:
+            return True
+    return False
+
+
+def _prune_pads_connected(board, code, pad_boxes):
+    """Connectivity guard: union-find over the net's PCB_TRACE_T items using
+    shared endpoints and endpoint-on-segment contact (1 um tolerance), then BFS
+    over the union-find components (PCB_VIA_T are point nodes on trace ends and
+    never bridge distinct positions). Every pad must remain in the single
+    connected component; a pad landing in no component counts as disconnected
+    (conservative -> caller rolls back)."""
+    traces = _prune_traces(board, code)
+    n = len(traces)
+    ends = [(t.GetStart(), t.GetEnd()) for t in traces]
+    adj = defaultdict(set)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if _prune_touch(ends[i][0], ends[i][1], ends[j][0], ends[j][1],
+                            PRUNE_TOL_NM):
+                adj[i].add(j)
+                adj[j].add(i)
+    # map pads to traces via endpoints inside the pad box (deterministic order)
+    pad_starts = []
+    for pos, hx, hy in pad_boxes:
+        hit = None
+        for idx in range(n):
+            for p in ends[idx]:
+                if abs(p.x - pos.x) <= hx and abs(p.y - pos.y) <= hy:
+                    hit = idx
+                    break
+            if hit is not None:
+                break
+        if hit is None:
+            return False
+        pad_starts.append(hit)
+    # BFS from the first pad's trace: every other pad trace must be reachable
+    seen = {pad_starts[0]}
+    stack = [pad_starts[0]]
+    while stack:
+        cur = stack.pop()
+        for nxt in sorted(adj[cur]):
+            if nxt not in seen:
+                seen.add(nxt)
+                stack.append(nxt)
+    return all(s in seen for s in pad_starts)
+
+
+def prune_safe_dead_ends(board, target_nets=None, log=print, tmpdir=None):
+    """Deterministic pruning of zero-length tracks, dead-end tracks (free end off
+    pad, no via, degree 1, no segment contact) and orphan vias (off pad, <= 1
+    touching track) on the target nets only.
+
+    Architecture keeps SWIG handle churn at two board loads: (1) all geometry of
+    the target nets is extracted into plain tuples, (2) candidate removal is
+    simulated on a touch graph (shared endpoints or endpoint-on-segment within
+    PRUNE_TOL_NM) with a BFS that must keep every pad of the net in the single
+    connected component, (3) the approved items are removed from the board in one
+    pass without re-iterating, (4) the board is saved, reloaded once and every
+    net is re-verified; on any verification failure the pre-prune checkpoint is
+    restored. Coordinates are quantized to PRUNE_TOL_NM and all keys/lists are
+    sorted, so the pass is fully deterministic. Checkpoint files live in the
+    caller's tmpdir; no new /tmp directories are created."""
+    nets = sorted(n.GetNetname() for n in board.GetNetsByNetcode().values())
+    if target_nets is None:
+        targets = [n for n in nets if _prune_net_selected(n)]
+    else:
+        targets = sorted(n for n in nets
+                         if n in target_nets and not n.startswith(PRUNE_EXCLUDE))
+    before = {d for d in os.listdir("/tmp") if d.startswith("ddr5-")}
+    cp_pre = f"{tmpdir}/prune-pre.kicad_pcb" if tmpdir else None
+    cp_post = f"{tmpdir}/prune-post.kicad_pcb" if tmpdir else None
+
+    # Phase 1: extract geometry as plain tuples (no SWIG handles retained)
+    info = {}
+    for netname in targets:
+        net = board.FindNet(netname)
+        if net is None:
+            continue
+        code = net.GetNetCode()
+        traces = []
+        vias = []
+        for item in board.GetTracks():
+            if item.GetNetCode() != code:
+                continue
+            if item.GetClass() == "PCB_TRACK":
+                s, e = item.GetStart(), item.GetEnd()
+                traces.append((item_key(item), item.GetLayer(),
+                               (s.x, s.y), (e.x, e.y)))
+            elif item.GetClass() == "PCB_VIA":
+                p = item.GetPosition()
+                vias.append((item_key(item), (p.x, p.y)))
+        traces.sort(key=lambda r: r[0])
+        vias.sort(key=lambda r: r[0])
+        pad_boxes = _prune_pad_boxes(board, netname)
+        pad_boxes = sorted(((ref, nm, (p.x, p.y), hx, hy)
+                            for ref, nm, p, hx, hy in
+                            [(fp.GetReference(), q.GetPadName(), q.GetPosition(),
+                              q.GetSizeX() // 2 + PRUNE_TOL_NM,
+                              q.GetSizeY() // 2 + PRUNE_TOL_NM)
+                             for fp in board.GetFootprints() for q in fp.Pads()
+                             if q.GetNetname() == netname]))
+        if traces and pad_boxes:
+            info[netname] = {"code": code, "traces": traces, "vias": vias,
+                             "pad_boxes": pad_boxes}
+
+    # Phase 2: simulate removals on the tuple touch graph
+    removal_keys = set()
+    blocked = set()
+    removed_counts = {n: {"tracks": 0, "vias": 0} for n in targets}
+
+    class Sim:
+        def __init__(self, netname):
+            d = info[netname]
+            self.traces = list(d["traces"])
+            self.vias = list(d["vias"])
+            self.pad_boxes = d["pad_boxes"]
+            self.removed = set()
+
+        def active(self):
+            return [t for t in self.traces if t[0] not in self.removed]
+
+        def touches(self, sa, ea, sb, eb):
+            for p, (s, e) in ((sa, (sb, eb)), (ea, (sb, eb)),
+                              (sb, (sa, ea)), (eb, (sa, ea))):
+                if _prune_pt_seg_dist_nm(P.VECTOR2I(*p), P.VECTOR2I(*s),
+                                         P.VECTOR2I(*e)) <= PRUNE_TOL_NM:
+                    return True
+            return False
+
+        def pads_connected(self):
+            act = self.active()
+            n = len(act)
+            adj = defaultdict(set)
+            for i in range(n):
+                for j in range(i + 1, n):
+                    if self.touches(act[i][2], act[i][3], act[j][2], act[j][3]):
+                        adj[i].add(j)
+                        adj[j].add(i)
+            starts = []
+            for pos, hx, hy in ((b[2], b[3], b[4]) for b in self.pad_boxes):
+                hit = None
+                for i, t in enumerate(act):
+                    for p in (t[2], t[3]):
+                        if abs(p[0] - pos[0]) <= hx and abs(p[1] - pos[1]) <= hy:
+                            hit = i
+                            break
+                    if hit is not None:
+                        break
+                if hit is None:
+                    return False
+                starts.append(hit)
+            seen = {starts[0]}
+            stack = [starts[0]]
+            while stack:
+                cur = stack.pop()
+                for nxt in sorted(adj[cur]):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+            return all(s in seen for s in starts)
+
+    for netname in sorted(info):
+        sim = Sim(netname)
+        while True:
+            act = sim.active()
+            viact = [v for v in sim.vias if v[0] not in sim.removed]
+            pad_boxes = [(P.VECTOR2I(*b[2]), b[3], b[4]) for b in sim.pad_boxes]
+
+            def on_pad(pos):
+                return any(abs(pos[0] - b[0].x) <= b[1]
+                           and abs(pos[1] - b[0].y) <= b[2] for b in pad_boxes)
+
+            degree = defaultdict(int)
+            for t in act:
+                degree[_prune_q(P.VECTOR2I(*t[2]))] += 1
+                degree[_prune_q(P.VECTOR2I(*t[3]))] += 1
+            candidates = []
+            for idx, t in enumerate(act):
+                key = t[0]
+                if key in blocked:
+                    continue
+                s, e = t[2], t[3]
+                if _prune_q(P.VECTOR2I(*s)) == _prune_q(P.VECTOR2I(*e)):
+                    candidates.append((0, key))
+                    continue
+                free = False
+                for p in (s, e):
+                    pos = P.VECTOR2I(*p)
+                    if on_pad(p):
+                        continue
+                    if any(_prune_q(P.VECTOR2I(*v[1])) == _prune_q(pos)
+                           for v in viact):
+                        continue
+                    if degree[_prune_q(pos)] == 1:
+                        free = True
+                        break
+                if free:
+                    candidates.append((1, key))
+            for v in viact:
+                key = v[0]
+                if key in blocked:
+                    continue
+                if on_pad(v[1]):
+                    continue
+                vnode = _prune_q(P.VECTOR2I(*v[1]))
+                touching = sum(1 for t in act
+                               if _prune_q(P.VECTOR2I(*t[2])) == vnode
+                               or _prune_q(P.VECTOR2I(*t[3])) == vnode)
+                if touching <= 1:
+                    candidates.append((2, key))
+            if not candidates:
+                break
+            order, key = min(candidates)
+            sim.removed.add(key)
+            if sim.pads_connected():
+                removed_counts[netname]["tracks" if key[0] == "trk"
+                            else "vias"] += 1
+                removal_keys.add(key)
+            else:
+                sim.removed.discard(key)
+                blocked.add(key)
+
+    # Phase 3: apply approved removals in one pass (no iteration after Remove)
+    victims = [item for item in board.GetTracks() if item_key(item) in removal_keys]
+    for item in victims:
+        board.Remove(item)
+    if cp_pre:
+        _save_board(cp_pre, board)
+
+    # Phase 4: save, reload once, re-verify every net; rollback on failure
+    result = board
+    if cp_post:
+        _save_board(cp_post, board)
+        result = _load_board(cp_post)
+    for netname in sorted(info):
+        code = info[netname]["code"]
+        pad_boxes = [ (P.VECTOR2I(*b[2]), b[3], b[4]) for b in info[netname]["pad_boxes"] ]
+        if not _prune_pads_connected(result, code, pad_boxes):
+            log(f"Prune rollback for {netname}: post-prune connectivity failed")
+            if cp_pre:
+                result = _load_board(cp_pre)
+            removal_keys = set()
+            removed_counts = {n: {"tracks": 0, "vias": 0} for n in targets}
+            break
+    after = {d for d in os.listdir("/tmp") if d.startswith("ddr5-")}
+    log(f"Prune pass (repair_routes.py): "
+        f"{sum(r['tracks'] for r in removed_counts.values())} dead tracks, "
+        f"{sum(r['vias'] for r in removed_counts.values())} orphan vias removed; "
+        f"temp dirs +{len(after - before)}")
+    for netname in targets:
+        r = removed_counts[netname]
+        if r["tracks"] or r["vias"]:
+            log(f"  {netname}: {r['tracks']} tracks, {r['vias']} vias")
+    return result, removed_counts
+
+
 def rerun_drc(board, project_dir, stem):
     """Save the board next to copies of the project rules and run KiCad DRC.
     Deletes temporary board/rules copies right after kicad-cli finishes and
@@ -1993,6 +2317,8 @@ def main():
         report = rerun_drc(board, project_dir, stem)
         board = trim_dangling_tracks(board, report, project_dir, stem, tmpdir)
         _save_board(out, board)
+        board, prune_counts = prune_safe_dead_ends(board, tmpdir=tmpdir)
+        _save_board(out, board)
         final = rerun_drc(board, project_dir, stem)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
@@ -2004,6 +2330,9 @@ def main():
                f"DRC {opens} unconnected, {dangling} dangling vias, {tracks} dangling tracks\n")
     summary += (f"Surgery pass (repair_routes.py): {len(surgery_failures)} endpoints left; "
                 f"DRC {opens} unconnected, {dangling} dangling vias, {tracks} dangling tracks\n")
+    summary += (f"Prune pass (repair_routes.py): "
+                f"{sum(c['tracks'] for c in prune_counts.values())} dead tracks, "
+                f"{sum(c['vias'] for c in prune_counts.values())} orphan vias removed\n")
     with open(D.HERE.parent / "docs" / "routing-log.txt", "a") as log:
         log.write(summary)
     print(f"repair: {len(failures)} unresolved endpoints; "

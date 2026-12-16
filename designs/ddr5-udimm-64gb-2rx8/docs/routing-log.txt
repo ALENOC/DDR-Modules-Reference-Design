@@ -1,3 +1,4 @@
 First signal routing pass: 0 failed branches or segments
-Repair pass (repair_routes.py): 0 unresolved endpoints; DRC 0 unconnected, 31 dangling vias, 0 dangling tracks
-Surgery pass (repair_routes.py): 0 endpoints left; DRC 0 unconnected, 31 dangling vias, 0 dangling tracks
+Repair pass (repair_routes.py): 0 unresolved endpoints; DRC 0 unconnected, 50 dangling vias, 0 dangling tracks
+Surgery pass (repair_routes.py): 0 endpoints left; DRC 0 unconnected, 50 dangling vias, 0 dangling tracks
+Prune pass (repair_routes.py): 4 dead tracks, 0 orphan vias removed
