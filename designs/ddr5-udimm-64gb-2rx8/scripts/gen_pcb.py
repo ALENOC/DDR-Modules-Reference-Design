@@ -116,9 +116,21 @@ def write_project():
                  min_track_width=0.10, min_via_diameter=0.40, min_through_hole_diameter=0.20)
     classes = data.setdefault("net_settings", {"meta": {"version": 4}}).setdefault("classes", [])
     default = next((cls for cls in classes if cls.get("name") == "Default"), None)
+    default_values = {"name": "Default", "clearance": 0.125, "track_width": 0.10,
+                      "via_diameter": 0.40, "via_drill": 0.20}
     if default is None:
-        classes.append({"name": "Default", "clearance": 0.125, "track_width": 0.10,
-                        "via_diameter": 0.40, "via_drill": 0.20})
+        classes.append(default_values)
+    else:
+        default.update(default_values)
+    sch = data.get("schematic")
+    if isinstance(sch, dict) and isinstance(sch.get("top_level_sheets"), list):
+        sch["top_level_sheets"] = [
+            [row[0], D.PROJECT] if (isinstance(row, list) and len(row) == 2
+                                    and isinstance(row[1], str)
+                                    and row[1].startswith(("plane-", "cand-", "base")))
+            else row
+            for row in sch["top_level_sheets"]
+        ]
     path.write_text(json.dumps(data, indent=2) + "\n")
     rules = HW / f"{D.PROJECT}.kicad_dru"
     if not rules.exists():

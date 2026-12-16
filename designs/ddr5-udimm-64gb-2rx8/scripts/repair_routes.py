@@ -30,6 +30,58 @@ CLEAR = P.FromMM(0.125)
 VIA_COST = 24
 LAYERS = (P.F_Cu, P.In2_Cu, P.In7_Cu, P.B_Cu)
 
+_PROJECT_PRO_BYTES = None
+_PROJECT_DRU_BYTES = None
+
+
+def _init_project_rules(project_dir, stem):
+    """Snapshot the authoritative .kicad_pro and .kicad_dru bytes so KiCad 10.0.9
+    P.SaveBoard / P.LoadBoard on temporary checkpoints can never clobber rules."""
+    global _PROJECT_PRO_BYTES, _PROJECT_DRU_BYTES
+    import os
+    pro_path = os.path.join(project_dir, f"{stem}.kicad_pro")
+    dru_path = os.path.join(project_dir, f"{stem}.kicad_dru")
+    _PROJECT_PRO_BYTES = open(pro_path, "rb").read() if os.path.exists(pro_path) else None
+    _PROJECT_DRU_BYTES = open(dru_path, "rb").read() if os.path.exists(dru_path) else None
+
+
+def _sync_project_sidecars(pcb_path):
+    """Write the snapshotted .kicad_pro/.kicad_dru next to `pcb_path`."""
+    if not pcb_path.endswith(".kicad_pcb"):
+        return
+    stem_path = pcb_path[:-len(".kicad_pcb")]
+    if _PROJECT_PRO_BYTES is not None:
+        with open(stem_path + ".kicad_pro", "wb") as f:
+            f.write(_PROJECT_PRO_BYTES)
+    if _PROJECT_DRU_BYTES is not None:
+        with open(stem_path + ".kicad_dru", "wb") as f:
+            f.write(_PROJECT_DRU_BYTES)
+
+
+def _save_board(path, board):
+    """Save `board` without letting KiCad 10.0.9 clobber the sibling .kicad_pro."""
+    import os
+    pro_path = path[:-len(".kicad_pcb")] + ".kicad_pro" if path.endswith(".kicad_pcb") else None
+    existing_pro = None
+    if _PROJECT_PRO_BYTES is None and pro_path and os.path.exists(pro_path):
+        existing_pro = open(pro_path, "rb").read()
+    try:
+        P.SaveBoard(path, board, True)
+    except TypeError:
+        P.SaveBoard(path, board)
+    if _PROJECT_PRO_BYTES is not None:
+        _sync_project_sidecars(path)
+    elif existing_pro is not None and pro_path:
+        with open(pro_path, "wb") as f:
+            f.write(existing_pro)
+
+
+def _load_board(path):
+    """Ensure `path` has the authoritative .kicad_pro/.kicad_dru sidecars before
+    loading so KiCad 10.0.9 never synthesizes factory default rules."""
+    _sync_project_sidecars(path)
+    return P.LoadBoard(path)
+
 
 class FineGrid:
     """CopperGrid clone with a parameterised pitch (route_signals.py stays as is)."""
@@ -707,16 +759,16 @@ def repair(board, origin, report, project_dir, stem, rounds=3):
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="ddr5-repair-")
     base_path = f"{tmpdir}/base.kicad_pcb"
-    P.SaveBoard(base_path, board)
+    _save_board(base_path, board)
     fewest_first = lambda name, count: (count, name)
     strategies = [("sorted", None), ("reversed", None),
                   ("sorted", fewest_first), ("reversed", fewest_first)]
     best = None
     for order, rank in strategies:
-        cand = P.LoadBoard(base_path)
+        cand = _load_board(base_path)
         fails = _repair_once(cand, origin, report, project_dir, stem, rounds, order, rank)
         path = f"{tmpdir}/cand-{order}-{rank is not None}.kicad_pcb"
-        P.SaveBoard(path, cand)
+        _save_board(path, cand)
         rep = rerun_drc(cand, project_dir, stem)
         text = open(rep).read()
         clear = sum(1 for line in text.splitlines()
@@ -725,7 +777,7 @@ def repair(board, origin, report, project_dir, stem, rounds=3):
         score = (text.count("[unconnected_items]"), text.count("[track_dangling]"), clear)
         if best is None or score < best[0]:
             best = (score, path, fails)
-    return P.LoadBoard(best[1]), best[2]
+    return _load_board(best[1]), best[2]
 
 
 # ------------------------------------------------------------- surgery pass --
@@ -1105,7 +1157,7 @@ def stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir):
                     break
                 cur_anchored = [a for c in cur_comps if c["has_via"] for a in c["anchors"]]
                 checkpoint = f"{tmpdir}/plane-{netname}-{idx}-{tier}.kicad_pcb"
-                P.SaveBoard(checkpoint, board)
+                _save_board(checkpoint, board)
                 ok = False
                 if tier == "direct" and cur_anchored:
                     # Only search nearby anchored copper (within 5 mm of this component)
@@ -1131,7 +1183,7 @@ def stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir):
                     if counts[0] < base[0] and counts[1] <= base[1] and counts[2] == 0:
                         base = counts
                         break
-                board = P.LoadBoard(checkpoint)
+                board = _load_board(checkpoint)
     return board
 
 
@@ -1519,7 +1571,7 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
             # the blocked net took the corridor and the fragment cannot be
             # re-linked: restore the checkpoint and hard-block the ripped
             # footprints so the next soft route avoids them entirely.
-            board = P.LoadBoard(checkpoint)
+            board = _load_board(checkpoint)
             for key, cls, nname, ends, is_stub in ripped_info:
                 for ex, ey in ends:
                     i = int(round((ex - origin.x) / STEP))
@@ -1545,9 +1597,9 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
                   f"clearance {clear}")
         if opens <= base[0] and dangling <= base[1] and clear == 0:
             return True, board
-        board = P.LoadBoard(checkpoint)
+        board = _load_board(checkpoint)
         break
-    return False, P.LoadBoard(checkpoint)
+    return False, _load_board(checkpoint)
 
 
 def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
@@ -1560,7 +1612,7 @@ def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
     grid = FineGrid(board, origin)
     net = board.FindNet(netname)
     if net is None:
-        return False, P.LoadBoard(checkpoint)
+        return False, _load_board(checkpoint)
     code = net.GetNetCode()
     edge = edge_mask(grid)
     net_codes = {str(n.GetNetname()): n.GetNetCode()
@@ -1569,7 +1621,7 @@ def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
     other_power = [c for c in power_codes if c != code]
     starts = [c for _, cells in comp_anchors for c in cells]
     if not starts:
-        return False, P.LoadBoard(checkpoint)
+        return False, _load_board(checkpoint)
 
     xs = [c[1] * STEP for c in starts]
     ys = [c[2] * STEP for c in starts]
@@ -1662,7 +1714,7 @@ def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
         for entry in ripped_info:
             bynet.setdefault(entry[2], []).append(entry)
         if not all(rewire_net(board, grid, n, info, origin) for n, info in bynet.items()):
-            board = P.LoadBoard(checkpoint)
+            board = _load_board(checkpoint)
             for key, cls, nname, ends, is_stub in ripped_info:
                 for ex, ey in ends:
                     i = int(round((ex - origin.x) / STEP))
@@ -1683,9 +1735,9 @@ def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
             opens, dangling, clear = drc_counts(board, project_dir, stem)
         if opens < base[0] and dangling <= base[1] and clear == 0:
             return True, board
-        board = P.LoadBoard(checkpoint)
+        board = _load_board(checkpoint)
         break
-    return False, P.LoadBoard(checkpoint)
+    return False, _load_board(checkpoint)
 
 
 def surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir):
@@ -1707,7 +1759,7 @@ def surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir):
             if cur is None:
                 continue
             cp = f"{tmpdir}/plane-surg-{netname}-{idx}.kicad_pcb"
-            P.SaveBoard(cp, board)
+            _save_board(cp, board)
             ok, board = _surgery_plane_component(
                 board, origin, netname, cur["anchors"], cp, project_dir, stem, base
             )
@@ -1742,7 +1794,7 @@ def surgery_pass(board, origin, report, project_dir, stem, tmpdir):
                     tree.append((pos, cells))
                     continue
                 checkpoint = f"{tmpdir}/{net}-cp.kicad_pcb"
-                P.SaveBoard(checkpoint, board)
+                _save_board(checkpoint, board)
                 ok, board = surgery_pair(board, origin, net, tree, pos, cells,
                                          checkpoint, project_dir, stem, base)
                 if ok:
@@ -1764,7 +1816,7 @@ def surgery_pass(board, origin, report, project_dir, stem, tmpdir):
                 base = drc_counts(board, project_dir, stem)
                 continue
             checkpoint = f"{tmpdir}/{net}-{cidx}-cp.kicad_pcb"
-            P.SaveBoard(checkpoint, board)
+            _save_board(checkpoint, board)
             ok, board = surgery_pair(board, origin, net, tree, t_anchors, t_cells,
                                      checkpoint, project_dir, stem, base)
             if ok:
@@ -1827,14 +1879,14 @@ def trim_dangling_tracks(board, report, project_dir, stem, tmpdir):
             cands.sort(key=lambda r: (r[0], r[1], r[2]))
             for c_idx, (_, _, _, cand) in enumerate(cands):
                 cp = f"{tmpdir}-trim-{round_idx}-{idx}-{c_idx}.kicad_pcb"
-                P.SaveBoard(cp, board)
+                _save_board(cp, board)
                 board.Remove(cand)
                 counts = drc_counts(board, project_dir, stem)
                 if counts[0] <= base[0] and counts[1] < base[1] and counts[2] == 0:
                     base = counts
                     removed_any = True
                     break
-                board = P.LoadBoard(cp)
+                board = _load_board(cp)
             if removed_any:
                 break
         if not removed_any:
@@ -1850,7 +1902,7 @@ def rerun_drc(board, project_dir, stem):
     import tempfile
     directory = tempfile.mkdtemp(prefix="ddr5-drc-")
     board_path = f"{directory}/{stem}.kicad_pcb"
-    P.SaveBoard(board_path, board)
+    _save_board(board_path, board)
     for name in ("kicad_pro", "kicad_dru"):
         shutil.copy(f"{project_dir}/{stem}.{name}", f"{directory}/{stem}.{name}")
     out = f"{directory}/drc.rpt"
@@ -1868,33 +1920,39 @@ def main():
     parser.add_argument("-r", "--report",
                         default=str(D.HERE.parent / "docs" / "drc.rpt"))
     args = parser.parse_args()
-    from gen_pcb import ORIGIN
-    board = P.LoadBoard(args.board)
-    project_dir = str(D.HERE.parent / "hardware")
-    stem = D.PROJECT
-    report = args.report
     import os
+    from gen_pcb import ORIGIN
+    board_abs = os.path.abspath(args.board)
+    board_dir = os.path.dirname(board_abs)
+    board_stem = os.path.splitext(os.path.basename(board_abs))[0]
+    if os.path.exists(os.path.join(board_dir, f"{board_stem}.kicad_pro")):
+        project_dir, stem = board_dir, board_stem
+    else:
+        project_dir, stem = str(D.HERE.parent / "hardware"), D.PROJECT
+    _init_project_rules(project_dir, stem)
+    board = _load_board(args.board)
+    report = args.report
     if not os.path.exists(report):
         report = rerun_drc(board, project_dir, stem)
     origin = P.VECTOR2I(P.FromMM(ORIGIN[0]), P.FromMM(ORIGIN[1]))
     board, failures = repair(board, origin, report, project_dir, stem)
     out = args.output or args.board
-    P.SaveBoard(out, board)
-    board = P.LoadBoard(out)
+    _save_board(out, board)
+    board = _load_board(out)
     report = rerun_drc(board, project_dir, stem)
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="ddr5-surgery-")
     board = stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir)
-    P.SaveBoard(out, board)
+    _save_board(out, board)
     report = rerun_drc(board, project_dir, stem)
     board = surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir)
-    P.SaveBoard(out, board)
+    _save_board(out, board)
     report = rerun_drc(board, project_dir, stem)
     board, surgery_failures = surgery_pass(board, origin, report, project_dir, stem, tmpdir)
-    P.SaveBoard(out, board)
+    _save_board(out, board)
     report = rerun_drc(board, project_dir, stem)
     board = trim_dangling_tracks(board, report, project_dir, stem, tmpdir)
-    P.SaveBoard(out, board)
+    _save_board(out, board)
     final = rerun_drc(board, project_dir, stem)
     text = open(final).read()
     opens = text.count("[unconnected_items]")

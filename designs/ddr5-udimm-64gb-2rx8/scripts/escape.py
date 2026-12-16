@@ -123,7 +123,10 @@ def _planes(board, point):
             zone.SetPadConnection(P.ZONE_CONNECTION_FULL)
             outline = zone.Outline()
             outline.NewOutline()
-            for xy in ((0, 0), (D.CARD_W, 0), (D.CARD_W, 27.8), (0, 27.8)):
+            # Outer reference GND planes extend to y=28.55 mm (0.10 mm above J1
+            # gold finger tops at 28.65 mm) to minimize the unreferenced J1 stub.
+            y_bot = 28.55 if layer in (P.In1_Cu, P.In8_Cu) else 27.8
+            for xy in ((0, 0), (D.CARD_W, 0), (D.CARD_W, y_bot), (0, y_bot)):
                 corner = point(*xy)
                 outline.Append(corner.x, corner.y)
             board.Add(zone)

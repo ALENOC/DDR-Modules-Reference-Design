@@ -15,6 +15,7 @@ from ddrgen.astar_grid import astar
 LAYERS = (P.F_Cu, P.In2_Cu, P.In7_Cu, P.B_Cu)
 STEP = P.FromMM(0.10)
 TRACK = P.FromMM(0.10)
+OUTER_SE_TRACK = P.FromMM(0.115)
 VIA = P.FromMM(0.40)
 CLEAR = P.FromMM(0.125)
 
@@ -270,6 +271,7 @@ def _route_flyby_inter_dram(grid, pins, failures):
         ch = "A" if "_A" in net else "B"
         by_ch[ch].append((pin, net))
 
+    first_spine_taps = {}
     first_col_cells = {}
     all_net_cells = {}
     deferred_feeds = []
@@ -315,6 +317,7 @@ def _route_flyby_inter_dram(grid, pins, failures):
             missed_nodes = []
             net_cells = []
             first_cells = []
+            first_taps = []
 
             for col_idx, group in enumerate(col_groups):
                 # Pair rank-0 and rank-1 escape vias inside the same DRAM column first
@@ -369,6 +372,11 @@ def _route_flyby_inter_dram(grid, pins, failures):
                         if col_idx == 0:
                             first_cells.extend(unit)
                             first_cells.extend(sampled)
+                            tip = path[-1]
+                            if len(path) >= 2 and path[-2][0] != tip[0]:
+                                first_taps.extend((lay, tip[1], tip[2]) for lay in range(len(LAYERS)))
+                            else:
+                                first_taps.append(tip)
                     else:
                         missed_nodes.append((col_idx, unit))
 
@@ -414,6 +422,7 @@ def _route_flyby_inter_dram(grid, pins, failures):
             if not first_cells and col_groups:
                 for node in col_groups[0]:
                     first_cells.extend(node)
+            first_spine_taps[net] = _dedup_cells(first_taps)
             first_col_cells[net] = _dedup_cells(first_cells)
             all_net_cells[net] = _dedup_cells(net_cells) if net_cells else list(first_col_cells[net])
             reserved.pop(net, None)
@@ -449,7 +458,7 @@ def _route_flyby_inter_dram(grid, pins, failures):
             all_net_cells[net] = _dedup_cells(net_cells)
             deferred_feeds.append((ch, pin, net, 150))
 
-    return deferred_feeds, first_col_cells, all_net_cells
+    return deferred_feeds, first_spine_taps, first_col_cells, all_net_cells
 
 
 SIDEBAND_BUSES = ("HSA", "HSDA", "PWR_EN", "PWR_GOOD", "HSCL", "LSCL", "LSDA")
@@ -943,36 +952,142 @@ def _route_global_dram_nets(grid, failures):
         _route_mst_net(grid, name, terminals, failures, extra_cost=j1_avoid)
 
 
-def _route_j1_feeds(grid, deferred_feeds, first_col_cells, all_net_cells, failures):
-    """Pass 3: route all J1 -> first DRAM feeds with outer-layer discipline near J1
-    (preventing F.Cu pins from blocking opposite B.Cu pins) and full-chain fallback."""
+def _build_j1_exit_keepout(grid, pending_j1, skip_net):
+    """Protect a narrow vertical breakout strip (y = 26.2..29.0 mm) directly
+    above every still-unrouted J1 CA/CK/CS pad on its own outer layer, plus a
+    +/-0.30 mm via-exclusion band, so earlier feeds (e.g. CA5_B at x=82.40 mm)
+    cannot cut across adjacent non-VSS-separated pins (CA7_B at x=81.55 mm)."""
+    ny, nx = grid.via_owner.shape
+    block_mask = np.zeros(grid.owner.shape, dtype=bool)
+    via_block = np.zeros((ny, nx), dtype=bool)
+    y_top = max(0, round(26.2 / 0.10))
+    y_bot = min(ny, round(29.0 / 0.10))
+    own_cells = []
+
+    for net, lay, ci, cells in pending_j1:
+        if net == skip_net:
+            own_cells.extend(cells)
+            continue
+        block_mask[lay, y_top:y_bot, max(0, ci - 1):min(nx, ci + 2)] = True
+        via_block[y_top:y_bot, max(0, ci - 3):min(nx, ci + 4)] = True
+
+    for l, i, j in own_cells:
+        if 0 <= i < nx and 0 <= j < ny:
+            block_mask[l, j, i] = False
+    return block_mask, via_block
+
+
+def _route_j1_feeds(grid, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells, failures):
+    """Pass 3: route all J1 -> first DRAM feeds.
+    - Protects vertical breakout strips above still-unrouted J1 pins so
+      non-VSS-separated pairs (CA0/2_B, CA1/3_B, CA5/7_B) cannot wall each other.
+    - Routes CK0 pairs first inside each channel onto the column-0 In2.Cu spine
+      tap so both P and N legs avoid the double vertical riser round-trip.
+    - Channel A (16 mm open central gap x=47..63 mm): routes all bus-assigned
+      CA/CS/CK0 nets to their column-0 spine tap with stripline preference and
+      a +/-0.40 mm anti-crosstalk halo above y=25.5 mm.
+    - Channel B (narrower x=73..86 mm neck): targets spine taps for CK0_B and
+      CA0_B/CA1_B, while keeping low-congestion first_col_cells targeting for
+      the remaining CA_B/CS_B feeds."""
     def feed_sort_key(item):
         ch, pin, net, _ = item
         j1_cells = grid.terminals["J1", pin]
         jx = j1_cells[0][1] * 0.10
         first_x = D.LANE_X[ch][-1] if ch == "A" else D.LANE_X[ch][0]
-        return (ch, abs(jx - first_x), int(pin))
+        prio = 0 if net.startswith("CK0_") else 1
+        return (ch, prio, abs(jx - first_x), int(pin))
 
-    for ch, pin, net, _ in sorted(deferred_feeds, key=feed_sort_key):
+    ny, nx = grid.via_owner.shape
+    xtalk_cost = np.zeros(grid.owner.shape, dtype=np.float32)
+    pmic_x0, pmic_x1 = max(0, round(63.5 / 0.10)), min(nx, round(71.5 / 0.10))
+    pmic_y0, pmic_y1 = max(0, round(5.0 / 0.10)), min(ny, round(16.0 / 0.10))
+    ch_b_spine_nets = {"CK0_B_P", "CK0_B_N", "CA0_B", "CA1_B"}
+    ordered_feeds = sorted(deferred_feeds, key=feed_sort_key)
+
+    pending_j1 = []
+    for _, pin, net, _ in ordered_feeds:
+        cells = grid.terminals["J1", pin]
+        lay = cells[0][0]
+        ci = round(sum(c[1] for c in cells) / len(cells))
+        pending_j1.append((net, lay, ci, cells))
+
+    def mark_xtalk_halo(path, ch):
+        rad = 4 if ch == "A" else 3
+        for l, i, j in path:
+            # Keep J1 breakout band (y >= 25.5 mm) free of sideways push.
+            if j >= 255:
+                continue
+            if ch == "A":
+                val = 3.5 if l in (0, 3) else 1.5
+            else:
+                val = 1.5 if l in (0, 3) else 0.4
+            y0, y1 = max(0, j - rad), min(ny, j + rad + 1)
+            x0, x1 = max(0, i - rad), min(nx, i + rad + 1)
+            xtalk_cost[l, y0:y1, x0:x1] = np.maximum(xtalk_cost[l, y0:y1, x0:x1], val)
+
+    for ch, pin, net, _ in ordered_feeds:
         j1_cells = grid.terminals["J1", pin]
         j1_layer = j1_cells[0][0]
         opp_layer = 3 - j1_layer if j1_layer in (0, 3) else None
-        feed_cost = np.zeros(grid.owner.shape, dtype=np.float32)
+        feed_cost = xtalk_cost.copy()
         if opp_layer is not None:
-            feed_cost[opp_layer, 210:, :] = 8.0
+            feed_cost[opp_layer, 210:, :] += 8.0
+        if ch == "A":
+            # Gently prefer inner stripline above y=24.0 mm on Channel A (wide gap).
+            feed_cost[0, :240, :] += 1.2
+            feed_cost[3, :240, :] += 1.2
+        # Steer CA/CK feeds around the U17/U18 PMIC/hub island.
+        feed_cost[:, pmic_y0:pmic_y1, pmic_x0:pmic_x1] += 6.0
 
-        primary_target = first_col_cells.get(net, [])
-        if grid.connect(
-            net, j1_cells, primary_target,
-            dircost=FEED_DCOST, extra_cost=feed_cost,
-            margins=(P.FromMM(4.0), P.FromMM(14.0), P.FromMM(28.0)),
-        ):
-            continue
-        fallback_target = all_net_cells.get(net, primary_target)
-        if not grid.connect(
-            net, j1_cells, fallback_target,
-            margins=(P.FromMM(8.0), P.FromMM(24.0), P.FromMM(40.0)),
-        ):
+        j1_block, j1_vblock = _build_j1_exit_keepout(grid, pending_j1, net)
+        use_spine = (ch == "A") or (net in ch_b_spine_nets)
+        v_cost = 8.0 if use_spine else 12.0
+        spine_target = first_spine_taps.get(net, []) if use_spine else []
+        path = None
+        if spine_target:
+            path = grid.connect(
+                net, j1_cells, spine_target,
+                dircost=FEED_DCOST, extra_cost=feed_cost,
+                block_mask=j1_block, via_block=j1_vblock,
+                margins=(P.FromMM(4.0), P.FromMM(14.0), P.FromMM(28.0)),
+                via_cost=v_cost, return_path=True,
+            )
+            if not path:
+                path = grid.connect(
+                    net, j1_cells, spine_target,
+                    block_mask=j1_block, via_block=j1_vblock,
+                    margins=(P.FromMM(8.0), P.FromMM(24.0), P.FromMM(36.0)),
+                    via_cost=v_cost, return_path=True,
+                )
+        if not path:
+            primary_target = first_col_cells.get(net, [])
+            path = grid.connect(
+                net, j1_cells, primary_target,
+                dircost=FEED_DCOST, extra_cost=feed_cost,
+                block_mask=j1_block, via_block=j1_vblock,
+                margins=(P.FromMM(4.0), P.FromMM(14.0), P.FromMM(28.0)),
+                via_cost=v_cost, return_path=True,
+            )
+        if not path:
+            primary_target = first_col_cells.get(net, [])
+            path = grid.connect(
+                net, j1_cells, primary_target,
+                dircost=FEED_DCOST, extra_cost=feed_cost,
+                margins=(P.FromMM(4.0), P.FromMM(14.0), P.FromMM(28.0)),
+                via_cost=v_cost, return_path=True,
+            )
+        if not path:
+            fallback_target = all_net_cells.get(net, first_col_cells.get(net, []))
+            path = grid.connect(
+                net, j1_cells, fallback_target,
+                margins=(P.FromMM(8.0), P.FromMM(24.0), P.FromMM(40.0)),
+                return_path=True,
+            )
+
+        pending_j1 = [item for item in pending_j1 if item[0] != net]
+        if path:
+            mark_xtalk_halo(path, ch)
+        else:
             failures.append(f"{net} segment 1")
 
 
@@ -1082,7 +1197,37 @@ def _route_pmic_and_sideband(grid, stitched, anchored_by_fp_net, failures):
     _stitch_external_plane_pads(grid, stitched, anchored_by_fp_net)
 
 
+def _track_key(item):
+    s, e = item.GetStart(), item.GetEnd()
+    return (item.GetNetCode(), item.GetLayer(),
+            min(s.x, e.x), min(s.y, e.y), max(s.x, e.x), max(s.y, e.y))
+
+
+def _widen_outer_se_tracks(board, pre_existing_keys):
+    """Widen newly routed F.Cu/B.Cu tracks of 40-ohm single-ended classes
+    (DQ*, DM*, CA*, CS*, excluding DQS* differential pairs) from 0.100 mm to
+    0.115 mm. Keeps CopperGrid routing bit-identical while centering microstrip
+    Z0 near 40 ohm with >= 0.139 mm clearance to all foreign copper."""
+    outer_layers = (P.F_Cu, P.B_Cu)
+    for item in board.GetTracks():
+        if item.GetClass() != "PCB_TRACK":
+            continue
+        if item.GetLayer() not in outer_layers:
+            continue
+        if _track_key(item) in pre_existing_keys:
+            continue
+        name = str(item.GetNetname())
+        if name.startswith("DQS"):
+            continue
+        if name.startswith(("DQ", "DM", "CA", "CS")):
+            item.SetWidth(OUTER_SE_TRACK)
+
+
 def route(board, origin):
+    pre_existing = {
+        _track_key(item) for item in board.GetTracks()
+        if item.GetClass() == "PCB_TRACK"
+    }
     grid = CopperGrid(board, origin)
     failures = []
     zq_parts = [part for part in D.PARTS if part.ref.startswith("R") and part.pins["1"].startswith("ZQ_")]
@@ -1102,9 +1247,12 @@ def route(board, origin):
                 tree += terminal
             else:
                 failures.append(f"{net} branch {branch}")
-    deferred_feeds, first_col_cells, all_net_cells = _route_flyby_inter_dram(grid, pins, failures)
+    deferred_feeds, first_spine_taps, first_col_cells, all_net_cells = _route_flyby_inter_dram(
+        grid, pins, failures
+    )
     stitched, anchored_by_fp_net = _stitch_thermal_and_inward_plane_pads(grid)
     _route_global_dram_nets(grid, failures)
-    _route_j1_feeds(grid, deferred_feeds, first_col_cells, all_net_cells, failures)
+    _route_j1_feeds(grid, deferred_feeds, first_spine_taps, first_col_cells, all_net_cells, failures)
     _route_pmic_and_sideband(grid, stitched, anchored_by_fp_net, failures)
+    _widen_outer_se_tracks(board, pre_existing)
     return failures

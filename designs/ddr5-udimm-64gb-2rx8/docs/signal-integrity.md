@@ -4,22 +4,22 @@ This screening uses KiSI and an independent 2D electrostatic model in scikit-fem
 
 ## Routing-level screening results
 
-The KiSI field solver covered 100% of the routed length (510 field-solved cross sections). Per net class, against the kisi.json targets:
+The KiSI field solver covered 100% of the routed length (500 field-solved cross sections of 651 total). Per net class, against the kisi.json targets:
 
 | Class | nets | target | within 5% | worst Z mean | check verdict (g/y/r) |
 |---|---|---|---|---|---|
-| DDR5_DATA | 72 | 40 ohm | 23% | 50 ohm | 0 / 68 / 4 |
-| DDR5_DQS (diff) | 16 | 75 ohm | 0% | 103 ohm | 0 / 7 / 1 |
-| DDR5_CK (diff) | 8 | 75 ohm | 0% | 90 ohm | 0 / 1 / 3 |
-| DDR5_CA | 30 | 40 ohm | 67% | 48 ohm | 0 / 0 / 30 |
+| DDR5_DATA | 72 | 40 ohm | 69% | 48 ohm | 0 / 69 / 3 |
+| DDR5_DQS (diff) | 16 | 75 ohm | 0% | 102 ohm | 0 / 7 / 1 |
+| DDR5_CK (diff) | 8 | 75 ohm | 0% | 88 ohm | 0 / 2 / 2 |
+| DDR5_CA | 30 | 40 ohm | 81% | 47 ohm | 0 / 0 / 30 |
 
-The differential CK and DQS legs are not coupled, so they sit 90 to 103 ohm against the 75 ohm target; the largest CK intra-pair skew is 9.9 mm (about 59 ps, CK1_A). The command/address buses dominate the crosstalk victims (CA12_A at 9.4% NEXT and 10.4% FEXT against CA10_A, 40 critical channels above 1%). The all-red CA row is a geometry screen: the generic KiSI CA profile does not model the DDR5 fly-by topology or the high-impedance CA receivers. Remediations are a coupled CK/DQS reroute with length tuning and a wider CA lane pitch or a ground between aggressor and victim. Details, tables, and the pending IBIS eye work are in [si-report.md](si-report.md).
+The differential CK and DQS legs are not coupled, so they sit 88 to 102 ohm against the 75 ohm target; the CK intra-pair skew per DRAM peaks at 38.2 ps on CK1_B, with CK0_A at 22.8 ps, CK0_B at 26.9 ps and CK1_A at 7.5 ps. The command/address buses dominate the crosstalk victims (worst NEXT 7.6% and worst FEXT 2.2%, 45 critical channels above 1%). The all-red CA row is a geometry screen: the generic KiSI CA profile does not model the DDR5 fly-by topology or the high-impedance CA receivers. Remediations are a coupled CK/DQS reroute with length tuning and a wider CA lane pitch or a ground between aggressor and victim. Details, tables, and the pending IBIS eye work are in [si-report.md](si-report.md).
 
 ## Fly-by timing and PDN screening
 
 Two geometry-based analyses complete the pre-IBIS picture, both extracted from the routed board and the BOM without touching the PCB:
 
-- [si-flyby.md](si-flyby.md): per-net arrival times from the J1 edge connector to every DRAM tap for CK0/CK1 (P/N), CA0..CA12 and CS0/CS1, with per-DRAM CA-vs-CK skew, CK P/N intra-pair skew and rank-to-rank CK deviation. The CK0_A/CK0_B P traces detour between adjacent taps (within-net spread up to 430 ps), while the N traces hop evenly; CA per-DRAM spread stays near 100-125 ps, comfortably under one UI at 6400 MT/s.
+- [si-flyby.md](si-flyby.md): per-net arrival times from the J1 edge connector to every DRAM tap for CK0/CK1 (P/N), CA0..CA12 and CS0/CS1, with per-DRAM CA-vs-CK skew, CK P/N intra-pair skew and rank-to-rank CK deviation. The CK within-net spreads stay near 215-236 ps after the J1 breakout keepout reroute, and the CA per-DRAM spread stays near 94-133 ps, comfortably under one UI at 6400 MT/s.
 - [si-pdn.md](si-pdn.md): lumped+cavity PDN impedance for VDD, VDDQ and VPP (10 kHz - 1 GHz) from the decoupling BOM and the 10-layer stackup. VDD/VDDQ peak near 15 mOhm below 100 MHz against a 55 mOhm target; VPP peaks near 83 mOhm against 450 mOhm. U1/U9 (Channel A) are the farthest loads from the PMIC and the weakest points.
 
 ## Cross-section correction
