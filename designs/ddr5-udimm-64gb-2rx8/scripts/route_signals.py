@@ -17,8 +17,10 @@ STEP = P.FromMM(0.10)
 TRACK = P.FromMM(0.10)
 OUTER_SE_TRACK = P.FromMM(0.115)
 DIFF_TRACK = P.FromMM(0.115)
+DIFF_OUTER_TRACK = P.FromMM(0.125)
 DIFF_GAP_MM = 0.135
-DIFF_HALF_PITCH_MM = (0.115 + DIFF_GAP_MM) / 2.0  # 0.125 mm -> 0.250 mm center pitch
+DIFF_HALF_PITCH_MM = (0.115 + DIFF_GAP_MM) / 2.0        # 0.125 mm -> 0.250 mm inner pitch
+DIFF_OUTER_HALF_PITCH_MM = (0.125 + DIFF_GAP_MM) / 2.0  # 0.130 mm -> 0.260 mm outer pitch
 VIA = P.FromMM(0.40)
 CLEAR = P.FromMM(0.125)
 
@@ -175,7 +177,7 @@ class CopperGrid:
     def connect(self, name, starts, targets, *,
                 dircost=None, extra_cost=None, block_mask=None, via_block=None,
                 margins=(P.FromMM(3.0), P.FromMM(12.0)), via_cost=12.0,
-                return_path=False):
+                track_width=TRACK, return_path=False):
         net = self.board.FindNet(name)
         code = net.GetNetCode()
         if not starts or not targets:
@@ -206,18 +208,18 @@ class CopperGrid:
                          np.full(via.shape, via_cost, np.float32),
                          dc, src, dst, sx, sy)
             if path:
-                self._commit(net, path)
+                self._commit(net, path, width=track_width)
                 return path if return_path else True
         return None if return_path else False
 
-    def _commit(self, net, path):
+    def _commit(self, net, path, width=TRACK):
         def track(a, b):
             if a == b:
                 return
             item = P.PCB_TRACK(self.board)
             item.SetStart(self.position(*a[1:]))
             item.SetEnd(self.position(*b[1:]))
-            item.SetWidth(TRACK)
+            item.SetWidth(width)
             item.SetLayer(LAYERS[a[0]])
             item.SetNet(net)
             self.board.Add(item)
@@ -404,15 +406,41 @@ def _via_pos_lookup(grid):
     return vmap
 
 
+def _mark_dqs_via_block(via_block, pts_mm):
+    """Block foreign through-hole vias within +/-0.40 mm of committed DQS outer
+    trunks (y <= 26.5 mm) so DQ/DM transitions do not punch GND-plane antipads
+    directly beneath the DQS microstrip reference plane, without pushing DQ tracks."""
+    ny, nx = via_block.shape
+    rad = 4
+    for a, b in zip(pts_mm, pts_mm[1:]):
+        if isinstance(a, P.VECTOR2I) or isinstance(b, P.VECTOR2I):
+            continue
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        steps = max(1, int(math.ceil(length / 0.10)))
+        for k in range(steps + 1):
+            t = k / steps
+            x_mm = a[0] + t * (b[0] - a[0])
+            y_mm = a[1] + t * (b[1] - a[1])
+            if y_mm > 26.50:
+                continue
+            ci = round(x_mm / 0.10)
+            cj = round(y_mm / 0.10)
+            via_block[max(0, cj - rad):min(ny, cj + rad + 1),
+                      max(0, ci - rad):min(nx, ci + rad + 1)] = True
+
+
 def _route_diff_dqs(grid, failures):
     """Route all 8 DQS differential pairs (DQS0..3_A, DQS0..3_B):
-    1. Tightly coupled 75-ohm outer-layer trunk (W=0.115 mm, GAP=0.135 mm, pitch
-       0.250 mm) from J1 through the 1.70 mm gap between J1 GND vias up to y=19.20
-       inside the guaranteed-empty 2.40 mm DRAM center gap.
-    2. Collision-checked CopperGrid A* fanout from the grid-aligned trunk tips
-       directly to the actual runtime DQS escape vias in that DRAM column (zero
-       hardcoded via assumptions, zero shorts regardless of footprint orientation)."""
+    1. Tightly coupled 75-ohm outer-layer trunk (W=0.125 mm, GAP=0.135 mm, pitch
+       0.260 mm -> 74.2 ohm bare microstrip) from J1 through the 1.70 mm gap
+       between J1 GND vias up to y=18.60 inside the empty DRAM center gap.
+    2. Zero-T-stub CopperGrid A* daisy-chain fanout (W=0.115 mm) directly to the
+       runtime escape vias (inner-layer rank bridge on In2 for P, In7 for N ->
+       high return loss >= 12 dB and 0 DQS via_dangling).
+    Returns a via-only keepout mask preventing DQ vias from punching antipads
+    directly beneath DQS microstrip trunks."""
     j1_map = _j1_pad_lookup(grid)
+    dqs_via_block = np.zeros(grid.via_owner.shape, dtype=bool)
 
     for ch in ("A", "B"):
         for lane, col_x in enumerate(D.LANE_X[ch]):
@@ -425,8 +453,6 @@ def _route_diff_dqs(grid, failures):
             layer, px, py, p_pos = j1_map[p_name]
             _, nx, ny, n_pos = j1_map[n_name]
 
-            # Coupled trunk from J1 up to y=18.60 inside the empty DRAM center gap
-            # (above y=19.40 DQ2/DQ3 escape vias so In2/In7 stay open across y=19.0..19.8).
             x_exit = px if layer == 0 else nx
             dx = col_x - x_exit
             y_top_j1, y_horiz, y_end = 27.925, 24.50, 18.60
@@ -445,7 +471,7 @@ def _route_diff_dqs(grid, failures):
                     (col_x, y_horiz - d2),
                     (col_x, y_end),
                 ]
-            left_n, right_p = _offset_pair_hv45(center, DIFF_HALF_PITCH_MM)
+            left_n, right_p = _offset_pair_hv45(center, DIFF_OUTER_HALF_PITCH_MM)
             if layer == 0:
                 trunk_n = [(nx, ny), (nx, 28.65), left_n[0]] + left_n[1:]
                 trunk_p = [(px, py), (px, 28.65),
@@ -455,8 +481,9 @@ def _route_diff_dqs(grid, failures):
                            (left_n[0][0], 28.65 - abs(left_n[0][0] - nx))] + left_n
                 trunk_p = [(px, py), (px, 28.65), right_p[0]] + right_p[1:]
 
-            # Fan 0.10 mm out to exact 0.10 mm CopperGrid vertices inside the center gap:
-            # N tip at (col_x - 0.20, 18.50), P tip at (col_x + 0.20, 18.50).
+            _mark_dqs_via_block(dqs_via_block, trunk_n)
+            _mark_dqs_via_block(dqs_via_block, trunk_p)
+
             tip_n_cell = (layer, round((col_x - 0.20) / 0.10), round(18.50 / 0.10))
             tip_p_cell = (layer, round((col_x + 0.20) / 0.10), round(18.50 / 0.10))
             tip_n_pos = grid.position(*tip_n_cell[1:])
@@ -464,17 +491,14 @@ def _route_diff_dqs(grid, failures):
 
             trunk_n_pts = [n_pos] + trunk_n[1:] + [tip_n_pos]
             trunk_p_pts = [p_pos] + trunk_p[1:] + [tip_p_pos]
-            grid.add_polyline_mm(net_n, layer, trunk_n_pts, DIFF_TRACK)
-            grid.add_polyline_mm(net_p, layer, trunk_p_pts, DIFF_TRACK)
+            grid.add_polyline_mm(net_n, layer, trunk_n_pts, DIFF_OUTER_TRACK)
+            grid.add_polyline_mm(net_p, layer, trunk_p_pts, DIFF_OUTER_TRACK)
 
-            # Connect each trunk tip to its actual runtime escape vias via CopperGrid A*.
-            # Prefer In2.Cu for P rank bridge and In7.Cu for N rank bridge to minimize crossings.
             for net_name, tip_cell, pref_inner in (
                 (p_name, tip_p_cell, 1),
                 (n_name, tip_n_cell, 2),
             ):
                 via_nodes = list(grid.vias.get(net_name, ()))
-                # Order closer via first relative to tip_cell
                 via_nodes.sort(key=lambda vn: (vn[0][1] - tip_cell[1]) ** 2 + (vn[0][2] - tip_cell[2]) ** 2)
                 tree = [tip_cell]
                 for b_idx, target_via in enumerate(via_nodes, 1):
@@ -482,22 +506,20 @@ def _route_diff_dqs(grid, failures):
                     other_inner = 3 - pref_inner
                     fan_cost[other_inner] = 3.0
                     if b_idx == 2:
-                        # Prefer inner-layer rank bridge (In2 for P, In7 for N) so both
-                        # through-hole escape vias carry copper on >= 2 layers (non-dangling).
                         fan_cost[layer] = 4.0
                         fan_cost[3 - layer] = 4.0
-                    # Keep DQS BGA fanout compact inside its DRAM column
                     path = grid.connect(
                         net_name, tree, target_via,
                         extra_cost=fan_cost,
                         margins=(P.FromMM(2.0), P.FromMM(5.0), P.FromMM(10.0)),
-                        return_path=True,
+                        track_width=DIFF_TRACK, return_path=True,
                     )
                     if path:
                         tree = _dedup_cells(tree + list(target_via) + _path_vertices(path))
                     else:
                         failures.append(f"{net_name} branch {b_idx}")
 
+    return dqs_via_block
 
 def _build_ck_highway_leg(ch, x_start, x_end, y_sq, y_cp):
     """Build a monotonic horizontal polyline from `x_start` to `x_end` on a CK
@@ -593,13 +615,15 @@ def _route_diff_ck(grid, failures):
             taps_p = [[(vx, yb), (vx, vy), vpos] for vx, vy, vpos in vp_sorted]
 
             # Coupled J1 -> x_entry feed with N on top (14.475) and P on bottom (14.725).
+            # Outer F.Cu/B.Cu runs at W=0.125 mm / GAP=0.135 mm (74.2 ohm bare microstrip)
+            # to match In2/In7 stripline (73.3 ohm) to within ~1 ohm across the via pair.
             x_mid = 0.5 * (px + nx)
-            y_conv = 28.65 - ((x_mid - DIFF_HALF_PITCH_MM) - px)
+            y_conv = 28.65 - ((x_mid - DIFF_OUTER_HALF_PITCH_MM) - px)
 
             if ch == "A":
                 if rank == 0:
                     c_out = [(x_mid, y_conv), (x_mid, 26.40), (61.725, 24.00), (61.475, 24.00)]
-                    p_out, n_out = _offset_pair_hv45(c_out, DIFF_HALF_PITCH_MM)
+                    p_out, n_out = _offset_pair_hv45(c_out, DIFF_OUTER_HALF_PITCH_MM)
                     via_n, via_p = (61.20, 23.60), (61.20, 24.40)
                     out_n = [(nx, ny), (nx, 28.65)] + n_out + [via_n]
                     out_p = [(px, py), (px, 28.65)] + p_out + [via_p]
@@ -609,10 +633,10 @@ def _route_diff_ck(grid, failures):
                     feed_in_p = [via_p] + in_p
                     h_y_n, h_y_p = ytc, ybc
                 else:
-                    out_p = [(px, py), (px, 28.65), (x_mid - DIFF_HALF_PITCH_MM, y_conv),
-                             (x_mid - DIFF_HALF_PITCH_MM, 25.40), (px, 25.10), (px, 24.80)]
-                    out_n = [(nx, ny), (nx, 28.65), (x_mid + DIFF_HALF_PITCH_MM, y_conv),
-                             (x_mid + DIFF_HALF_PITCH_MM, 25.40), (nx, 25.10), (nx, 24.80)]
+                    out_p = [(px, py), (px, 28.65), (x_mid - DIFF_OUTER_HALF_PITCH_MM, y_conv),
+                             (x_mid - DIFF_OUTER_HALF_PITCH_MM, 25.40), (px, 25.10), (px, 24.80)]
+                    out_n = [(nx, ny), (nx, 28.65), (x_mid + DIFF_OUTER_HALF_PITCH_MM, y_conv),
+                             (x_mid + DIFF_OUTER_HALF_PITCH_MM, 25.40), (nx, 25.10), (nx, 24.80)]
                     via_p, via_n = (px, 24.80), (nx, 24.80)
                     c_in = [(x_mid, 24.20), (x_mid, 23.80), (x_mid - 9.20, 14.60), (x_entry, 14.60)]
                     in_p, in_n = _offset_pair_hv45(c_in, DIFF_HALF_PITCH_MM)
@@ -621,25 +645,26 @@ def _route_diff_ck(grid, failures):
                     h_y_n, h_y_p = ytc, ybc
             else:
                 if rank == 0:
-                    # Staggered F.Cu->In2.Cu via pair cleanly puts N on top, P on bottom.
-                    # Vertical riser at x=81.60 clears ZQ_GND_B0 (82.94, 22.40) by 0.96 mm
-                    # and keeps x=82.5..84.4 open for Channel B CA feeds.
-                    c_out = [(x_mid, y_conv), (x_mid, 26.40), (77.20, 23.525)]
-                    p_out, n_out = _offset_pair_hv45(c_out, DIFF_HALF_PITCH_MM)
-                    via_p, via_n = (77.50, 23.20), (78.30, 22.40)
-                    out_p = [(px, py), (px, 28.65)] + p_out + [via_p]
-                    out_n = [(nx, ny), (nx, 28.65)] + n_out + [(77.75, 23.75), (78.30, 23.20), via_n]
-                    c_in = [(78.90, 22.80), (80.20, 22.80), (81.60, 21.40),
+                    # Monotonic staggered-via transition mirroring CK1_B (16.3 dB RL):
+                    # F.Cu climbs vertically at x=76.325 into P=(75.90, 23.20) / N=(76.75, 22.40)
+                    # and exits straight right on In2.Cu (zero reversal, zero F.Cu hook).
+                    x_v = 76.325
+                    via_p, via_n = (75.90, 23.20), (76.75, 22.40)
+                    c_out = [(x_mid, y_conv), (x_mid, 26.40), (x_v, 24.40), (x_v, 23.80)]
+                    p_out, n_out = _offset_pair_hv45(c_out, DIFF_OUTER_HALF_PITCH_MM)
+                    out_p = [(px, py), (px, 28.65)] + p_out + [(75.90, 23.50), via_p]
+                    out_n = [(nx, ny), (nx, 28.65)] + n_out + [(76.75, 23.50), via_n]
+                    c_in = [(77.325, 22.80), (80.20, 22.80), (81.60, 21.40),
                             (81.60, 15.20), (82.20, 14.60), (x_entry, 14.60)]
                     in_n, in_p = _offset_pair_hv45(c_in, DIFF_HALF_PITCH_MM)
-                    feed_in_n = [via_n, (78.625, 22.40)] + in_n
-                    feed_in_p = [via_p, (78.625, 23.20)] + in_p
+                    feed_in_n = [via_n, (77.05, 22.40)] + in_n
+                    feed_in_p = [via_p, (77.05, 23.20)] + in_p
                     h_y_n, h_y_p = ytc, ybc
                 else:
-                    out_p = [(px, py), (px, 28.65), (x_mid - DIFF_HALF_PITCH_MM, y_conv),
-                             (x_mid - DIFF_HALF_PITCH_MM, 25.40), (px, 25.10), (px, 24.80)]
-                    out_n = [(nx, ny), (nx, 28.65), (x_mid + DIFF_HALF_PITCH_MM, y_conv),
-                             (x_mid + DIFF_HALF_PITCH_MM, 25.40), (nx, 25.10), (nx, 24.00)]
+                    out_p = [(px, py), (px, 28.65), (x_mid - DIFF_OUTER_HALF_PITCH_MM, y_conv),
+                             (x_mid - DIFF_OUTER_HALF_PITCH_MM, 25.40), (px, 25.10), (px, 24.80)]
+                    out_n = [(nx, ny), (nx, 28.65), (x_mid + DIFF_OUTER_HALF_PITCH_MM, y_conv),
+                             (x_mid + DIFF_OUTER_HALF_PITCH_MM, 25.40), (nx, 25.10), (nx, 24.00)]
                     via_p, via_n = (px, 24.80), (nx, 24.00)
                     c_in = [(75.325, 24.40), (80.20, 24.40), (81.60, 23.00),
                             (81.60, 15.20), (82.20, 14.60), (x_entry, 14.60)]
@@ -683,8 +708,8 @@ def _route_diff_ck(grid, failures):
             in_p_commit = [vp_obj] + feed_in_p[1:] + hw_p[1:]
             in_n_commit = [vn_obj] + feed_in_n[1:] + hw_n[1:]
 
-            grid.add_polyline_mm(net_p, outer_lay, out_p_commit, DIFF_TRACK)
-            grid.add_polyline_mm(net_n, outer_lay, out_n_commit, DIFF_TRACK)
+            grid.add_polyline_mm(net_p, outer_lay, out_p_commit, DIFF_OUTER_TRACK)
+            grid.add_polyline_mm(net_n, outer_lay, out_n_commit, DIFF_OUTER_TRACK)
             grid.add_polyline_mm(net_p, inner_lay, in_p_commit, DIFF_TRACK)
             grid.add_polyline_mm(net_n, inner_lay, in_n_commit, DIFF_TRACK)
             for tap_xy_v in taps_n:
@@ -1663,7 +1688,7 @@ def route(board, origin):
     }
     grid = CopperGrid(board, origin)
     failures = []
-    _route_diff_dqs(grid, failures)
+    dqs_via_block = _route_diff_dqs(grid, failures)
     _route_diff_ck(grid, failures)
     zq_parts = [part for part in D.PARTS if part.ref.startswith("R") and part.pins["1"].startswith("ZQ_")]
     for part in zq_parts:
@@ -1677,7 +1702,9 @@ def route(board, origin):
         tree = grid.terminals["J1", pin]
         targets = tuple(grid.vias[net])
         for branch, terminal in enumerate(targets, 1):
-            if grid.connect(net, tree, terminal):
+            if grid.connect(net, tree, terminal, via_block=dqs_via_block):
+                tree += terminal
+            elif grid.connect(net, tree, terminal):
                 tree += terminal
             else:
                 failures.append(f"{net} branch {branch}")

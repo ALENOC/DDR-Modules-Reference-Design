@@ -6,27 +6,27 @@ Pre-production screening only: no measured stackup and no DDR5 IBIS models, so t
 
 ## Impedance screening
 
-Field solver covered 100% of the routed length over 607 field-solved cross sections (779 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
+Field solver covered 100% of the routed length over 554 field-solved cross sections (733 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
 
 | Class | nets | length (mm) | target (ohm) | within 5% | worst Z mean (ohm) |
 |---|---|---|---|---|---|
-| DDR5_DATA | 72 | 1565 | 40 | 69% | 49 |
-| DDR5_DQS (diff) | 16 | 379 | 75 | 52% | 90 |
-| DDR5_CK (diff) | 8 | 575 | 75 | 77% | 81 |
-| DDR5_CA | 30 | 3256 | 40 | 80% | 47 |
+| DDR5_DATA | 72 | 1550 | 40 | 70% | 48 |
+| DDR5_DQS (diff) | 16 | 380 | 75 | 69% | 86 |
+| DDR5_CK (diff) | 8 | 576 | 75 | 78% | 81 |
+| DDR5_CA | 30 | 3238 | 40 | 80% | 47 |
 
 The differential CK and DQS classes sit well above their 75 ohm target (worst Z mean 90 to 103 ohm) because the routed legs are not coupled as a differential pair; a coupled reroute with the two conductors tuned together is the fix. The single-ended CA and DATA classes are near 40 to 50 ohm.
 
-Why DDR5_DATA is only 69% within 5% of 40 ohm: all 72 DQ nets average 43 to 49 ohm (mean 44.8 ohm), i.e. above the 42 ohm upper edge of the +/-5% band, and only 0 net means fall inside 38-42 ohm. The field solver cross-sections are heterogeneous (z_min 18, z_max 238 ohm): the DQ lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and adjacent-copper loading and approach the edge connector into the region near J1 where the inner reference planes do not extend, lifting the mean above target.
+Why DDR5_DATA is only 70% within 5% of 40 ohm: all 72 DQ nets average 43 to 48 ohm (mean 44.7 ohm), i.e. above the 42 ohm upper edge of the +/-5% band, and only 0 net means fall inside 38-42 ohm. The field solver cross-sections are heterogeneous (z_min 18, z_max 238 ohm): the DQ lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and adjacent-copper loading and approach the edge connector into the region near J1 where the inner reference planes do not extend, lifting the mean above target.
 
 ## Channel check verdicts
 
-KiSI lane channel check: 8 green, 72 yellow, 34 red over 114 channels (DDR5 profiles, linear endpoints).
+KiSI lane channel check: 11 green, 71 yellow, 32 red over 114 channels (DDR5 profiles, linear endpoints).
 
 | Class | green | yellow | red |
 |---|---|---|---|
-| DDR5_DATA | 0 | 68 | 4 |
-| DDR5_DQS | 5 | 3 | 0 |
+| DDR5_DATA | 0 | 70 | 2 |
+| DDR5_DQS | 8 | 0 | 0 |
 | DDR5_CK | 3 | 1 | 0 |
 | DDR5_CA | 0 | 0 | 30 |
 
@@ -39,7 +39,7 @@ Total routed track length per clock leg. Intra-pair skew is the difference betwe
 | Pair | P leg (mm) | N leg (mm) | skew (mm) | skew (ps approx) |
 |---|---|---|---|---|
 | CK0_A | 71.6 | 70.8 | 0.8 | 5 |
-| CK0_B | 64.4 | 63.6 | 0.8 | 5 |
+| CK0_B | 64.8 | 64.0 | 0.8 | 5 |
 | CK1_A | 69.3 | 69.3 | 0.0 | 0 |
 | CK1_B | 68.6 | 68.6 | 0.0 | 0 |
 
@@ -49,27 +49,27 @@ All CK pairs are within 2 mm intra-pair skew (largest CK0_A at 0.8 mm).
 
 Total routed track length per command/address bus (the fly-by chain from the edge connector through the DRAM taps). The _A/_B suffix is the channel (0/1 are the ranks); the spread across a channel is the fly-by length mismatch the controller must absorb with the CA training.
 
-Channel A: 13 CA buses, 82 to 127 mm, spread 45 mm.
-Channel B: 13 CA buses, 78 to 121 mm, spread 43 mm.
+Channel A: 13 CA buses, 82 to 128 mm, spread 46 mm.
+Channel B: 13 CA buses, 74 to 120 mm, spread 46 mm.
 
 ## Worst crosstalk (KiSI scan)
 
-NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggressor swing, all aggressors summed, at a 40 ps rise. 45 channels are critical (above 1%), 114 victims total.
+NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggressor swing, all aggressors summed, at a 40 ps rise. 43 channels are critical (above 1%), 114 victims total.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DQS0_B_N | DQ4_B | 7.3 | 1.3 |
+| DQS0_B_N | DQ4_B | 7.2 | 1.3 |
 | CA1_B | CS0_B_N | 7.1 | 2.2 |
+| CA1_A | CS0_A_N | 7.1 | 1.8 |
+| CA6_B | CA7_B | 7.1 | 2.8 |
+| DQS2_A_N | DQ20_A | 6.8 | 1.3 |
 | CA12_A | CA6_A | 6.4 | 1.9 |
-| DQS0_A_N | DQ4_A | 6.3 | 1.0 |
-| DQS2_B_N | DQ20_B | 6.2 | 1.0 |
-| CA6_A | CA7_A | 6.0 | 1.7 |
+| DQS2_B_N | DQ20_B | 6.3 | 0.9 |
+| DQS0_A_N | DQ4_A | 6.2 | 0.9 |
 | CA11_A | CA12_A | 5.9 | 1.8 |
-| CA6_B | CA7_B | 5.8 | 2.7 |
-| DQS2_A_N | DQ20_A | 5.7 | 0.6 |
+| CA6_A | CA7_A | 5.8 | 1.8 |
+| CA12_B | CA6_B | 5.8 | 1.6 |
 | CA3_A | CA4_A | 5.7 | 1.2 |
-| CA1_A | CS0_A_N | 5.6 | 1.4 |
-| CA3_B | CA4_B | 5.6 | 1.2 |
 
 The command/address buses dominate the crosstalk victims (CA12_A, CA2_A, CK0_A_N and neighbours at 5 to 10% of the swing). The CA lanes run close together through the reserved In2 lane; widening the lane pitch or adding a ground between aggressor and victim is the remediation.
 
