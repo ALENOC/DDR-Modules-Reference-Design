@@ -1,44 +1,5 @@
-First signal routing pass: 24 failed branches or segments
-CK0_B_N segment 1
-CA8_B segment 1
-CA5_A segment 1
-CA5_A segment 2
-CA5_A segment 3
-CA5_A segment 4
-CK1_A_P segment 1
-CK1_A_P segment 2
-CK1_A_N segment 1
-CK1_A_N segment 2
-CK1_A_N segment 4
-CK1_B_N segment 1
-CK1_B_N segment 2
-CA7_B segment 2
-CA7_B segment 3
-CA7_B segment 4
-CA5_B segment 2
-CA5_B segment 3
-CA5_B segment 4
-CS1_B_N segment 2
-CS1_B_N segment 3
-CS1_B_N segment 4
-ALERT_N terminal 8
-ALERT_N terminal 4
-Repair pass (repair_routes.py): 26 unresolved endpoints; DRC 18 unconnected, 53 dangling vias, 0 dangling tracks
-Surgery pass (repair_routes.py): 27 endpoints left; DRC 18 unconnected, 53 dangling vias, 0 dangling tracks
-
-Saturation study (post a2d7a4f, 18 unconnected floor):
-- Per-net surgery batch over all 9 open nets (ALERT_N, CA5_A, CK1_A_N, CK1_A_P,
-  CS1_B_N, VIO_1V0, GND, CA5_B, CA7_B): every net saturated at 0 closures.
-  Failure modes: unrippable foreign cells (chain links of other CA_B nets,
-  CK1_B_N, VDD/VDDQ rails), rip-up budget exceeded, no soft path.
-- Corridor probe: CA7_B/CA5_B links (11 mm spans at y 62.6/63.4, x 146-169)
-  are sealed on all four layers within 1 mm of both endpoints; inner-layer
-  free pockets exist ~5 mm below but no via-placeable cell connects them to
-  the endpoint islands (islands are bare track ends, no vias left after the
-  repair trim). A* with 8-80 mm margins returns no path.
-- Generation experiment (lane-biased chain routing into the empty In2/In7
-  lane at board y 57.0-58.0): 48 failed branches/segments vs 24 baseline;
-  reverted. CA-first ordering previously broke 16 DQ branches.
-Conclusion: the 18 remaining opens are a physical floor of the current
-escape/placement architecture; closing them requires regenerating the
-CA/CK/CS escape taps onto reserved lanes (gen_pcb/escape.py redesign).
+First signal routing pass: 2 failed branches or segments
+CA2_B segment 1
+CA7_B segment 1
+Repair pass (repair_routes.py): 2 unresolved endpoints; DRC 0 unconnected, 28 dangling vias, 0 dangling tracks
+Surgery pass (repair_routes.py): 0 endpoints left; DRC 0 unconnected, 28 dangling vias, 0 dangling tracks

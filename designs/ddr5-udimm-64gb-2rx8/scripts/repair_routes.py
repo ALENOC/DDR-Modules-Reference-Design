@@ -78,7 +78,7 @@ class FineGrid:
         return point.x - self.origin.x, point.y - self.origin.y
 
     def position(self, i, j):
-        return P.VECTOR2I(self.origin.x + i * STEP, self.origin.y + j * STEP)
+        return P.VECTOR2I(int(self.origin.x + int(i) * STEP), int(self.origin.y + int(j) * STEP))
 
     def bounds(self, ax, ay, bx, by, margin):
         x0 = max(0, math.floor((min(ax, bx) - margin) / STEP))
@@ -122,7 +122,7 @@ class FineGrid:
             dist = np.where(inside, -1, np.hypot(dx, dy))
         ys, xs = np.nonzero(dist < 0)
         self.terminals[ref, pad.GetNumber()] = [
-            (layer, i + view[1].start, j + view[0].start)
+            (layer, int(i + view[1].start), int(j + view[0].start))
             for layer in layers for j, i in zip(ys, xs)
         ]
         for layer in layers:
@@ -202,13 +202,63 @@ class FineGrid:
                     if pos and path[0] in cells:
                         self._snap(net, pos, path[0])
                         break
-                if lead_end and lead_end[2] == path[-1][0]:
+                if lead_end and (lead_end[2] is None or lead_end[2] == path[-1][0]):
                     self._snap(net, lead_end, path[-1])
                 return True
         return False
 
+    def connect_anchors(self, name, tree, target_anchors,
+                        margins=(P.FromMM(2.0), P.FromMM(8.0), P.FromMM(20.0), P.FromMM(40.0))):
+        """Connect any anchor in `tree` to any anchor in `target_anchors`.
+        Both arguments are lists of `(pos, cells)` where `pos` is `(x_nm, y_nm, layer_or_None)`.
+        Snaps cleanly to exact endpoints at both path ends."""
+        net = self.board.FindNet(name)
+        code = net.GetNetCode()
+        start_map = {}
+        for pos, cells in tree:
+            for c in cells:
+                if c not in start_map:
+                    start_map[c] = pos
+        target_map = {}
+        for pos, cells in target_anchors:
+            for c in cells:
+                if c not in target_map:
+                    target_map[c] = pos
+        starts = list(start_map.keys())
+        targets = list(target_map.keys())
+        if not starts or not targets:
+            return False
+        for margin in margins:
+            pts = starts + targets
+            view = self.bounds(min(i for _, i, _ in pts) * STEP, min(j for _, _, j in pts) * STEP,
+                               max(i for _, i, _ in pts) * STEP, max(j for _, _, j in pts) * STEP, margin)
+            owners = self.owner[(slice(None), *view)]
+            allowed = (owners == -1) | (owners == code)
+            via_owner = self.via_owner[view]
+            same_net_via = self.via_site[view] == code
+            via = ((~self.holes[view]) & (via_owner == -1)) | same_net_via
+            sy, sx = view[0].start, view[1].start
+            src = [p for p in starts if allowed[p[0], p[2] - sy, p[1] - sx]]
+            dst = [p for p in targets if allowed[p[0], p[2] - sy, p[1] - sx]]
+            if not src or not dst:
+                continue
+            path = astar(allowed, np.zeros(allowed.shape, np.float32), via,
+                         np.full(via.shape, VIA_COST, np.float32),
+                         [(1, 1, 1), (1, 1.4, 1.2), (1, 1.4, 1.2), (1, 1, 1)],
+                         src, dst, sx, sy)
+            if path:
+                self._commit(net, path)
+                spos = start_map.get(path[0])
+                if spos and (spos[2] is None or spos[2] == path[0][0]):
+                    self._snap(net, spos, path[0])
+                epos = target_map.get(path[-1])
+                if epos and (epos[2] is None or epos[2] == path[-1][0]):
+                    self._snap(net, epos, path[-1])
+                return True
+        return False
+
     def _snap(self, net, pos, cell):
-        end = P.VECTOR2I(pos[0], pos[1])
+        end = P.VECTOR2I(int(pos[0]), int(pos[1]))
         start = self.position(*cell[1:])
         if end != start:
             self._add_track(net, start, end, LAYERS[cell[0]])
@@ -314,7 +364,255 @@ def parse_unconnected(report, include_vias=True, order="sorted"):
             if item not in seen:
                 seen.add(item)
                 nets[net].append(point)
+    # Sort globally per net so KiCad's run-dependent block emission order
+    # never changes endpoint order across runs.
+    if order in ("sorted", "reversed"):
+        rev = (order == "reversed")
+        for net, pts in nets.items():
+            pts.sort(key=lambda p: (p[0], p[1], p[2], p[3] or "", p[4] or "",
+                                    p[5] if p[5] is not None else -1), reverse=rev)
     return nets
+
+
+def flagged_unconnected_nets(report):
+    """Return the deterministic sorted list of net names that have [unconnected_items]."""
+    pending = parse_unconnected(report, include_vias=True, order="sorted")
+    return sorted(net for net in pending if net is not None)
+
+
+def _point_seg_dist2(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    span = dx * dx + dy * dy
+    if span == 0:
+        return (px - ax) ** 2 + (py - ay) ** 2
+    t = min(1.0, max(0.0, ((px - ax) * dx + (py - ay) * dy) / span))
+    qx, qy = ax + t * dx, ay + t * dy
+    return (px - qx) ** 2 + (py - qy) ** 2
+
+
+def _segs_touch(ax, ay, bx, by, cx, cy, dx, dy, tol):
+    """True when two 2D segments intersect or come within `tol` (exact KiCad joint/overlap)."""
+    if (max(ax, bx) + tol < min(cx, dx) or max(cx, dx) + tol < min(ax, bx)
+            or max(ay, by) + tol < min(cy, dy) or max(cy, dy) + tol < min(ay, by)):
+        return False
+    t2 = tol * tol
+    if (_point_seg_dist2(ax, ay, cx, cy, dx, dy) <= t2
+            or _point_seg_dist2(bx, by, cx, cy, dx, dy) <= t2
+            or _point_seg_dist2(cx, cy, ax, ay, bx, by) <= t2
+            or _point_seg_dist2(dx, dy, ax, ay, bx, by) <= t2):
+        return True
+    # Proper segment intersection check
+    def orient(px, py, qx, qy, rx, ry):
+        return (qx - px) * (ry - py) - (qy - py) * (rx - px)
+    o1 = orient(ax, ay, bx, by, cx, cy)
+    o2 = orient(ax, ay, bx, by, dx, dy)
+    o3 = orient(cx, cy, dx, dy, ax, ay)
+    o4 = orient(cx, cy, dx, dy, bx, by)
+    return ((o1 > 0) != (o2 > 0)) and ((o3 > 0) != (o4 > 0))
+
+
+def board_components(board, grid, netname, unify_plane_vias=False):
+    """Deterministically partition all copper of `netname` (pads, vias, tracks on
+    LAYERS) into connected components directly from board geometry, completely
+    independent of KiCad's run-dependent DRC representative picks.
+
+    Returns a sorted list of dicts:
+        {"key": (min_x, min_y, min_layer), "has_via": bool, "anchors": [(pos, cells), ...]}
+    """
+    net = board.FindNet(netname)
+    if net is None:
+        return []
+    code = net.GetNetCode()
+
+    # Collect items in deterministic canonical order.
+    pads = []
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        for pad in fp.Pads():
+            if pad.GetNetCode() != code:
+                continue
+            layers = tuple(i for i, lay in enumerate(LAYERS) if pad.IsOnLayer(lay))
+            if not layers:
+                continue
+            p = pad.GetPosition()
+            box = pad.GetBoundingBox()
+            pads.append((ref, pad.GetNumber(), p.x, p.y,
+                         box.GetOrigin().x, box.GetOrigin().y,
+                         box.GetEnd().x, box.GetEnd().y, layers))
+    pads.sort(key=lambda r: (r[0], r[1]))
+
+    vias = []
+    tracks = []
+    for item in board.GetTracks():
+        if item.GetNetCode() != code:
+            continue
+        if item.GetClass() == "PCB_VIA":
+            p = item.GetPosition()
+            vias.append((p.x, p.y, item.GetWidth()))
+        elif item.GetLayer() in LAYERS:
+            s, e = item.GetStart(), item.GetEnd()
+            lay = LAYERS.index(item.GetLayer())
+            a, b = ((s.x, s.y), (e.x, e.y)) if (s.x, s.y) <= (e.x, e.y) else ((e.x, e.y), (s.x, s.y))
+            tracks.append((lay, a[0], a[1], b[0], b[1], item.GetWidth()))
+    vias.sort()
+    tracks.sort()
+
+    n_pads = len(pads)
+    n_vias = len(vias)
+    n_tracks = len(tracks)
+    total = n_pads + n_vias + n_tracks
+    if total == 0:
+        return []
+
+    parent = list(range(total))
+
+    def find(u):
+        while parent[u] != u:
+            parent[u] = parent[parent[u]]
+            u = parent[u]
+        return u
+
+    def union(u, v):
+        ru, rv = find(u), find(v)
+        if ru != rv:
+            if ru < rv:
+                parent[rv] = ru
+            else:
+                parent[ru] = rv
+
+    # 1. Track-to-track connectivity on the same layer (strict endpoint/crossing touch).
+    #    Note: KiCad requires endpoint coincidence or crossing, not merely near-parallelism,
+    #    so use tight endpoint tolerance (0.01 mm).
+    end_tol = P.FromMM(0.01)
+    by_layer_tracks = [[] for _ in range(len(LAYERS))]
+    for ti, tr in enumerate(tracks):
+        by_layer_tracks[tr[0]].append((n_pads + n_vias + ti, tr))
+
+    for lay_list in by_layer_tracks:
+        # Fast spatial bucketing on 0.5 mm grid for endpoints + full check within bucket
+        m = len(lay_list)
+        for a_idx in range(m):
+            uid_a, (_, ax, ay, bx, by, _) = lay_list[a_idx]
+            for b_idx in range(a_idx + 1, m):
+                uid_b, (_, cx, cy, dx, dy, _) = lay_list[b_idx]
+                if _segs_touch(ax, ay, bx, by, cx, cy, dx, dy, end_tol):
+                    union(uid_a, uid_b)
+
+    # 2. Via-to-track and via-to-via connectivity (all 4 layers).
+    for vi, (vx, vy, vw) in enumerate(vias):
+        uid_v = n_pads + vi
+        vr = vw / 2 + P.FromMM(0.02)
+        for ti, (lay, ax, ay, bx, by, tw) in enumerate(tracks):
+            tol = vr + tw / 2
+            if (min(ax, bx) - tol <= vx <= max(ax, bx) + tol
+                    and min(ay, by) - tol <= vy <= max(ay, by) + tol):
+                if _point_seg_dist2(vx, vy, ax, ay, bx, by) <= tol * tol:
+                    union(uid_v, n_pads + n_vias + ti)
+        for vj in range(vi + 1, n_vias):
+            ux, uy, uw = vias[vj]
+            tol = (vw + uw) / 2 + P.FromMM(0.02)
+            if (vx - ux) ** 2 + (vy - uy) ** 2 <= tol * tol:
+                union(uid_v, n_pads + vj)
+
+    # 3. Pad-to-via, pad-to-track, and pad-to-pad connectivity.
+    pad_tol = P.FromMM(0.02)
+    for pi, (ref, pin, px, py, x0, y0, x1, y1, layers) in enumerate(pads):
+        for vi, (vx, vy, vw) in enumerate(vias):
+            tol = vw / 2 + pad_tol
+            if x0 - tol <= vx <= x1 + tol and y0 - tol <= vy <= y1 + tol:
+                dx = max(x0 - vx, vx - x1, 0)
+                dy = max(y0 - vy, vy - y1, 0)
+                if dx * dx + dy * dy <= tol * tol:
+                    union(pi, n_pads + vi)
+        for lay in layers:
+            for uid_t, (_, ax, ay, bx, by, tw) in by_layer_tracks[lay]:
+                tol = tw / 2 + pad_tol
+                if (max(ax, bx) + tol < x0 or min(ax, bx) - tol > x1
+                        or max(ay, by) + tol < y0 or min(ay, by) - tol > y1):
+                    continue
+                # Check if either track endpoint lies inside/touching the pad box
+                # or segment crosses pad box.
+                for ex, ey in ((ax, ay), (bx, by)):
+                    dx = max(x0 - ex, ex - x1, 0)
+                    dy = max(y0 - ey, ey - y1, 0)
+                    if dx * dx + dy * dy <= tol * tol:
+                        union(pi, uid_t)
+                        break
+                else:
+                    if _point_seg_dist2(px, py, ax, ay, bx, by) <= ((x1 - x0 + y1 - y0) / 4 + tol) ** 2:
+                        # Exact box-segment check against 4 pad edges
+                        if (_segs_touch(ax, ay, bx, by, x0, y0, x1, y0, tol)
+                                or _segs_touch(ax, ay, bx, by, x1, y0, x1, y1, tol)
+                                or _segs_touch(ax, ay, bx, by, x1, y1, x0, y1, tol)
+                                or _segs_touch(ax, ay, bx, by, x0, y1, x0, y0, tol)):
+                            union(pi, uid_t)
+        for pj in range(pi + 1, n_pads):
+            _, _, _, _, ox0, oy0, ox1, oy1, olayers = pads[pj]
+            if not (set(layers) & set(olayers)):
+                continue
+            if not (x1 + pad_tol < ox0 or ox1 + pad_tol < x0
+                    or y1 + pad_tol < oy0 or oy1 + pad_tol < y0):
+                union(pi, pj)
+
+    # 4. Optionally unify plane-net vias that land inside the internal plane zone (y <= 27.8 mm).
+    if unify_plane_vias and n_vias > 1:
+        y_plane_max = grid.origin.y + P.FromMM(27.8)
+        plane_vias = [n_pads + vi for vi, (_, vy, _) in enumerate(vias) if vy <= y_plane_max]
+        for uid_v in plane_vias[1:]:
+            union(plane_vias[0], uid_v)
+
+    # Group anchors by connected component.
+    groups = defaultdict(lambda: {"has_via": False, "anchors": [], "keys": []})
+
+    for pi, (ref, pin, px, py, x0, y0, x1, y1, layers) in enumerate(pads):
+        r = find(pi)
+        cells = list(grid.terminals.get((ref, pin), ()))
+        if not cells:
+            ci = int(round((px - grid.origin.x) / STEP))
+            cj = int(round((py - grid.origin.y) / STEP))
+            if 0 <= ci < grid.nx and 0 <= cj < grid.ny:
+                cells = [(lay, ci, cj) for lay in layers]
+        if cells:
+            lay0 = layers[0]
+            groups[r]["anchors"].append(((px, py, lay0 if len(layers) == 1 else None), cells))
+            groups[r]["keys"].append((px, py, lay0))
+
+    for vi, (vx, vy, _) in enumerate(vias):
+        r = find(n_pads + vi)
+        groups[r]["has_via"] = True
+        ci = int(round((vx - grid.origin.x) / STEP))
+        cj = int(round((vy - grid.origin.y) / STEP))
+        if 0 <= ci < grid.nx and 0 <= cj < grid.ny:
+            cells = [(lay, ci, cj) for lay in range(len(LAYERS))]
+            groups[r]["anchors"].append(((vx, vy, None), cells))
+            groups[r]["keys"].append((vx, vy, 0))
+
+    seen_tends = defaultdict(set)
+    for ti, (lay, ax, ay, bx, by, _) in enumerate(tracks):
+        r = find(n_pads + n_vias + ti)
+        for ex, ey in ((ax, ay), (bx, by)):
+            tkey = (lay, ex, ey)
+            if tkey in seen_tends[r]:
+                continue
+            seen_tends[r].add(tkey)
+            ci = int(round((ex - grid.origin.x) / STEP))
+            cj = int(round((ey - grid.origin.y) / STEP))
+            if 0 <= ci < grid.nx and 0 <= cj < grid.ny:
+                groups[r]["anchors"].append(((ex, ey, lay), [(lay, ci, cj)]))
+                groups[r]["keys"].append((ex, ey, lay))
+
+    components = []
+    for data in groups.values():
+        if not data["anchors"]:
+            continue
+        data["anchors"].sort(key=lambda a: (a[0][0], a[0][1], -1 if a[0][2] is None else a[0][2]))
+        components.append({
+            "key": min(data["keys"]),
+            "has_via": data["has_via"],
+            "anchors": data["anchors"],
+        })
+    components.sort(key=lambda c: c["key"])
+    return components
 
 
 def endpoint_cells(grid, point, net):
@@ -338,7 +636,7 @@ def endpoint_cells(grid, point, net):
     view = (grid.copper[layer][j0:j1, i0:i1]
             & (grid.owner[layer][j0:j1, i0:i1] == code))
     for j, i in zip(*np.nonzero(view)):
-        cells.append((layer, i + i0, j + j0))
+        cells.append((layer, int(i + i0), int(j + j0)))
     if cells:
         return cells
     # fallback: recorded track ends within reach on this layer
@@ -348,34 +646,50 @@ def endpoint_cells(grid, point, net):
 
 
 def _repair_once(board, origin, report, project_dir, stem, rounds, order, rank=None):
-    """One repair strategy: rounds of pair connections in a fixed order."""
+    """One deterministic repair strategy: extract exact geometric copper
+    components for every flagged non-plane net (completely independent of
+    KiCad's run-dependent DRC representative item choice) and chain them."""
     failures = []
     for round_index in range(rounds):
         grid = FineGrid(board, origin)
-        pending = parse_unconnected(report, include_vias=False, order=order)
+        flagged = [n for n in flagged_unconnected_nets(report) if n not in PLANE_NETS]
+        if not flagged:
+            failures = []
+            break
+        comp_map = {n: board_components(board, grid, n, unify_plane_vias=False) for n in flagged}
         still = []
         if rank is None:
-            items = sorted(pending.items())
+            ordered_nets = sorted(flagged)
         else:
-            items = sorted(pending.items(),
-                           key=lambda kv: (rank(kv[0], len(kv[1])), kv[0]))
-        for net, points in items:
-            if net is None:
+            ordered_nets = sorted(flagged, key=lambda n: (rank(n, len(comp_map[n])), n))
+        for net in ordered_nets:
+            comps = list(comp_map[net])
+            if order == "reversed":
+                comps.reverse()
+            if len(comps) < 2:
+                # Rare edge case: KiCad saw a non-joint overlap our union-find merged;
+                # fall back to globally-sorted DRC endpoints for this net.
+                pts = parse_unconnected(report, include_vias=False, order=order).get(net, [])
+                tree = []
+                for point in pts:
+                    cells = endpoint_cells(grid, point, net)
+                    if not cells:
+                        still.append((net, point))
+                        continue
+                    pos = (P.FromMM(point[1]), P.FromMM(point[2]), point[5])
+                    if not tree:
+                        tree.append((pos, cells))
+                    elif grid.connect(net, tree, cells, lead_end=pos):
+                        tree.append((pos, cells))
+                    else:
+                        still.append((net, point))
                 continue
-            tree = []
-            for point in points:
-                cells = endpoint_cells(grid, point, net)
-                if not cells:
-                    still.append((net, point))
-                    continue
-                pos = (P.FromMM(point[1]), P.FromMM(point[2]), point[5])
-                if not tree:
-                    tree.append((pos, cells))
-                    continue
-                if grid.connect(net, tree, cells, lead_end=pos):
-                    tree.append((pos, cells))
+            tree = list(comps[0]["anchors"])
+            for comp in comps[1:]:
+                if grid.connect_anchors(net, tree, comp["anchors"]):
+                    tree.extend(comp["anchors"])
                 else:
-                    still.append((net, point))
+                    still.append((net, comp["key"]))
         failures = still
         if not still:
             break
@@ -441,7 +755,7 @@ def edge_mask(grid):
                & (grid.y > P.FromMM(26.9))))
 
 
-POWER_NETS = ("GND", "VDD", "VDDQ", "VPP", "VIO_1V0", "VIN_BULK", "VDDSPD")
+POWER_NETS = ("GND", "VDD", "VDDQ", "VPP")
 
 
 def soft_route(grid, code, starts, targets, edge, cost=None, blocked=(), extra=None):
@@ -617,7 +931,7 @@ def find_free_site(grid, i, j, code, reach=40):
 
 def place_via(board, grid, net, x_nm, y_nm):
     via = P.PCB_VIA(board)
-    via.SetPosition(P.VECTOR2I(x_nm, y_nm))
+    via.SetPosition(P.VECTOR2I(int(x_nm), int(y_nm)))
     via.SetLayerPair(P.F_Cu, P.B_Cu)
     via.SetWidth(VIA)
     via.SetDrill(VIA_DRILL)
@@ -690,6 +1004,135 @@ def stub_relocatable(board, grid, item, origin):
     i = int(round((p.x - origin.x) / STEP))
     j = int(round((p.y - origin.y) / STEP))
     return nearest_free_site(grid, i, j, item.GetNetCode()) is not None
+
+
+PLANE_NETS = ("GND", "VDD", "VDDQ", "VPP")
+
+
+def _stitch_component_to_via(board, grid, net, comp_anchors, multi_layer=False, reach_mm=6.0):
+    """Find the shortest A* path from an isolated plane-net component to any
+    legal fresh via site within `reach_mm`, commit the stub, snap, and drop a via."""
+    code = net.GetNetCode()
+    start_map = {}
+    for pos, cells in comp_anchors:
+        for c in cells:
+            if c not in start_map:
+                start_map[c] = pos
+    starts = list(start_map.keys())
+    if not starts:
+        return False
+    xs = [c[1] * STEP for c in starts]
+    ys = [c[2] * STEP for c in starts]
+    view = grid.bounds(min(xs), min(ys), max(xs), max(ys), P.FromMM(reach_mm))
+    sy, sx = view[0].start, view[1].start
+    owners = grid.owner[(slice(None), *view)]
+    allowed = (owners == -1) | (owners == code)
+    src = [p for p in starts if allowed[p[0], p[2] - sy, p[1] - sx]]
+    if not src:
+        return False
+    holes_v = grid.holes[view]
+    vo_v = grid.via_owner[view]
+    same_net_via = grid.via_site[view] == code
+    via_ok = ((~holes_v) & (vo_v == -1)) | same_net_via
+    src_layers = sorted({p[0] for p in src})
+    cand_layers = list(range(len(LAYERS))) if multi_layer else src_layers
+
+    for site_mask in (
+        (~holes_v) & (vo_v == -1),
+        (~holes_v) & (vo_v == code),
+    ):
+        targets = []
+        for lay in cand_layers:
+            m = site_mask & allowed[lay]
+            if not multi_layer:
+                m = m & (~grid.copper[lay][view] | (vo_v == -1))
+            tj, ti = np.nonzero(m)
+            for j, i in zip(tj, ti):
+                targets.append((lay, int(i) + sx, int(j) + sy))
+        if not targets:
+            continue
+        if multi_layer:
+            hard = allowed
+            v_arr = via_ok
+        else:
+            hard = np.zeros(owners.shape, dtype=bool)
+            for lay in src_layers:
+                hard[lay] = allowed[lay]
+            v_arr = np.zeros(holes_v.shape, dtype=np.uint8)
+        path = astar(hard, np.zeros(hard.shape, np.float32),
+                     v_arr, np.full(holes_v.shape, VIA_COST, np.float32),
+                     DCOST, src, targets, sx, sy)
+        if not path:
+            continue
+        grid._commit(net, path)
+        spos = start_map.get(path[0])
+        if spos and (spos[2] is None or spos[2] == path[0][0]):
+            grid._snap(net, spos, path[0])
+        vx, vy = grid.origin.x + path[-1][1] * STEP, grid.origin.y + path[-1][2] * STEP
+        if grid.via_site[path[-1][2], path[-1][1]] != code:
+            place_via(board, grid, net, vx, vy)
+        return True
+    return False
+
+
+def stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir):
+    """Deterministically connect isolated plane-net components (e.g. U17 GND pads)
+    to their internal copper plane via (1) direct link to nearby plane-connected
+    same-net copper, (2) same-layer fresh via, or (3) multi-layer fresh via.
+    Every edit is DRC-gated against regressions."""
+    flagged = [n for n in PLANE_NETS if n in flagged_unconnected_nets(report)]
+    if not flagged:
+        return board
+    base = drc_counts(board, project_dir, stem)
+    for netname in flagged:
+        grid = FineGrid(board, origin)
+        net = board.FindNet(netname)
+        if net is None:
+            continue
+        comps = board_components(board, grid, netname, unify_plane_vias=True)
+        isolated = [c for c in comps if not c["has_via"]]
+        anchored = [a for c in comps if c["has_via"] for a in c["anchors"]]
+        for idx, comp in enumerate(isolated):
+            comp_key = comp["key"]
+            # Try three tiers in increasing disruption order, each DRC-gated.
+            for tier in ("direct", "same_layer_via", "multi_layer_via"):
+                grid = FineGrid(board, origin)
+                net = board.FindNet(netname)
+                # Refresh current component anchors matching comp_key
+                cur_comps = board_components(board, grid, netname, unify_plane_vias=True)
+                cur = next((c for c in cur_comps if c["key"] == comp_key and not c["has_via"]), None)
+                if cur is None:
+                    break
+                cur_anchored = [a for c in cur_comps if c["has_via"] for a in c["anchors"]]
+                checkpoint = f"{tmpdir}/plane-{netname}-{idx}-{tier}.kicad_pcb"
+                P.SaveBoard(checkpoint, board)
+                ok = False
+                if tier == "direct" and cur_anchored:
+                    # Only search nearby anchored copper (within 5 mm of this component)
+                    cx, cy, _ = comp_key
+                    near_anchored = [
+                        a for a in cur_anchored
+                        if abs(a[0][0] - cx) <= P.FromMM(5.0)
+                        and abs(a[0][1] - cy) <= P.FromMM(5.0)
+                    ]
+                    if near_anchored:
+                        ok = grid.connect_anchors(
+                            netname, cur["anchors"], near_anchored,
+                            margins=(P.FromMM(2.0), P.FromMM(5.0)),
+                        )
+                elif tier == "same_layer_via":
+                    ok = _stitch_component_to_via(board, grid, net, cur["anchors"],
+                                                  multi_layer=False, reach_mm=6.0)
+                elif tier == "multi_layer_via":
+                    ok = _stitch_component_to_via(board, grid, net, cur["anchors"],
+                                                  multi_layer=True, reach_mm=8.0)
+                if ok:
+                    counts = drc_counts(board, project_dir, stem)
+                    if counts[0] < base[0] and counts[1] <= base[1] and counts[2] == 0:
+                        base = counts
+                        break
+                board = P.LoadBoard(checkpoint)
+    return board
 
 
 def local_link(board, grid, net, x_nm, y_nm, end):
@@ -970,7 +1413,7 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
     ripped_keys = set()
     ripped_info = []  # (key, class, netname, ends, is_stub) captured pre-removal
     extra = np.zeros(grid.owner.shape, bool)  # cells no rip can ever clear
-    for attempt in range(6):
+    for attempt in range(12):
         path = None
         for cost in COST_LADDER:
             path = soft_route(grid, code, starts, target_cells, edge, cost=cost,
@@ -1058,7 +1501,8 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
             ripped_keys.add(k)
             ripped_info.append((k, cls, nname, ends, k in stub_keys))
         grid = FineGrid(board, origin)
-        if not grid.connect(net, tree, target_cells, lead_end=target_pos):
+        target_anchors = [(target_pos, target_cells)] if isinstance(target_pos, tuple) or target_pos is None else target_pos
+        if not grid.connect_anchors(net, tree, target_anchors):
             if DEBUG:
                 print(f"    surgery {net}: hard route failed (attempt {attempt}, "
                       f"{len(ripped)} ripped)")
@@ -1090,6 +1534,11 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
             grid = FineGrid(board, origin)
             continue
         opens, dangling, clear = drc_counts(board, project_dir, stem)
+        if clear == 0 and opens < base[0] and dangling > base[1]:
+            rep_trim = rerun_drc(board, project_dir, stem)
+            board = trim_dangling_tracks(board, rep_trim, project_dir, stem,
+                                         checkpoint + ".trim")
+            opens, dangling, clear = drc_counts(board, project_dir, stem)
         if DEBUG:
             print(f"    surgery {net}: attempt {attempt} -> opens {opens} "
                   f"(base {base[0]}), dangling {dangling} (base {base[1]}), "
@@ -1101,39 +1550,297 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
     return False, P.LoadBoard(checkpoint)
 
 
+def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
+                             project_dir, stem, base, reach_mm=4.5):
+    """Rip-and-rewire surgery specifically for an isolated plane-net pad/component
+    (e.g. U17.11 VDDQ, U17.13 GND, U17.25 VPP): soft-routes from the isolated pad
+    to ALL legal fresh via sites within `reach_mm`, rips the few blocking signal
+    tracks, stitches the pad to a plane via, rewires ripped tracks, and accepts
+    ONLY if a fresh KiCad DRC strictly reduces opens with 0 regressions."""
+    grid = FineGrid(board, origin)
+    net = board.FindNet(netname)
+    if net is None:
+        return False, P.LoadBoard(checkpoint)
+    code = net.GetNetCode()
+    edge = edge_mask(grid)
+    net_codes = {str(n.GetNetname()): n.GetNetCode()
+                 for n in board.GetNetsByName().values()}
+    power_codes = [net_codes[k] for k in POWER_NETS if k in net_codes]
+    other_power = [c for c in power_codes if c != code]
+    starts = [c for _, cells in comp_anchors for c in cells]
+    if not starts:
+        return False, P.LoadBoard(checkpoint)
+
+    xs = [c[1] * STEP for c in starts]
+    ys = [c[2] * STEP for c in starts]
+    view = grid.bounds(min(xs), min(ys), max(xs), max(ys), P.FromMM(reach_mm))
+    sy, sx = view[0].start, view[1].start
+    src_layers = sorted({c[0] for c in starts})
+
+    ripped = []
+    ripped_keys = set()
+    ripped_info = []
+    extra = np.zeros(grid.owner.shape, bool)
+
+    for attempt in range(10):
+        # Fresh legal via sites within reach_mm on the pad's layer (or any layer).
+        site_mask = (~grid.holes[view]) & (grid.via_owner[view] == -1)
+        tj, ti = np.nonzero(site_mask)
+        if len(ti) == 0:
+            break
+        targets = [(lay, int(i) + sx, int(j) + sy) for lay in src_layers for j, i in zip(tj, ti)]
+        path = None
+        for cost in COST_LADDER:
+            path = soft_route(grid, code, starts, targets, edge, cost=cost,
+                              blocked=other_power, extra=extra)
+            if path and len(path) <= MAX_PATH:
+                break
+            path = None
+        if not path:
+            break
+
+        copper, halo = path_foreign_cells(grid, path, code, edge)
+        track_items = covering_items(board, copper | halo, code, origin)
+        via_items = {item_key(it) for it in track_items if it.GetClass() == "PCB_VIA"}
+        items = []
+        stub_keys = set()
+        cover_codes = set()
+        for it in track_items:
+            k = item_key(it)
+            if k in ripped_keys:
+                continue
+            is_via = it.GetClass() == "PCB_VIA"
+            if is_via and k not in via_items:
+                continue
+            if it.GetNetCode() in power_codes:
+                if not is_via or not stub_relocatable(board, grid, it, origin):
+                    continue
+                stub_keys.add(k)
+            elif is_via and not stub_relocatable(board, grid, it, origin):
+                continue
+            cover_codes.add(it.GetNetCode())
+            items.append(it)
+
+        stuck = [(l, i, j) for l, i, j in copper | halo
+                 if int(grid.owner[l][j, i]) > 0
+                 and int(grid.owner[l][j, i]) not in cover_codes]
+        if not items and (copper | halo):
+            stuck = list(copper | halo)
+        if stuck:
+            for l, i, j in stuck:
+                extra[l][j, i] = True
+            continue
+        if not items or len(ripped) + len(items) > MAX_RIPUP:
+            break
+
+        for item in items:
+            k = item_key(item)
+            cls = item.GetClass()
+            nname = str(item.GetNetname())
+            if cls == "PCB_VIA":
+                p = item.GetPosition()
+                ends = [(p.x, p.y)]
+            else:
+                s, e = item.GetStart(), item.GetEnd()
+                ends = [(s.x, s.y), (e.x, e.y)]
+            board.Remove(item)
+            ripped.append(item)
+            ripped_keys.add(k)
+            ripped_info.append((k, cls, nname, ends, k in stub_keys))
+
+        grid = FineGrid(board, origin)
+        net = board.FindNet(netname)
+        stitched_ok = (
+            _stitch_component_to_via(board, grid, net, comp_anchors, multi_layer=False, reach_mm=reach_mm)
+            or _stitch_component_to_via(board, grid, net, comp_anchors, multi_layer=True, reach_mm=reach_mm + 2.0)
+        )
+        if not stitched_ok:
+            continue
+
+        grid = FineGrid(board, origin)
+        bynet = {}
+        for entry in ripped_info:
+            bynet.setdefault(entry[2], []).append(entry)
+        if not all(rewire_net(board, grid, n, info, origin) for n, info in bynet.items()):
+            board = P.LoadBoard(checkpoint)
+            for key, cls, nname, ends, is_stub in ripped_info:
+                for ex, ey in ends:
+                    i = int(round((ex - origin.x) / STEP))
+                    j = int(round((ey - origin.y) / STEP))
+                    rad = 13 if cls == "PCB_VIA" else 8
+                    y0, y1 = max(0, j - rad), min(grid.ny, j + rad + 1)
+                    x0, x1 = max(0, i - rad), min(grid.nx, i + rad + 1)
+                    extra[:, y0:y1, x0:x1] = True
+            ripped, ripped_keys, ripped_info = [], set(), []
+            grid = FineGrid(board, origin)
+            continue
+
+        opens, dangling, clear = drc_counts(board, project_dir, stem)
+        if clear == 0 and opens < base[0] and dangling > base[1]:
+            rep_trim = rerun_drc(board, project_dir, stem)
+            board = trim_dangling_tracks(board, rep_trim, project_dir, stem,
+                                         checkpoint + ".trim")
+            opens, dangling, clear = drc_counts(board, project_dir, stem)
+        if opens < base[0] and dangling <= base[1] and clear == 0:
+            return True, board
+        board = P.LoadBoard(checkpoint)
+        break
+    return False, P.LoadBoard(checkpoint)
+
+
+def surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir):
+    """Run targeted plane-via rip-and-rewire surgery for any plane-net pad still
+    isolated after hard `stitch_plane_opens`."""
+    flagged = [n for n in PLANE_NETS if n in flagged_unconnected_nets(report)]
+    if not flagged:
+        return board
+    base = drc_counts(board, project_dir, stem)
+    for netname in flagged:
+        grid = FineGrid(board, origin)
+        comps = board_components(board, grid, netname, unify_plane_vias=True)
+        isolated = [c for c in comps if not c["has_via"]]
+        for idx, comp in enumerate(isolated):
+            comp_key = comp["key"]
+            grid = FineGrid(board, origin)
+            cur_comps = board_components(board, grid, netname, unify_plane_vias=True)
+            cur = next((c for c in cur_comps if c["key"] == comp_key and not c["has_via"]), None)
+            if cur is None:
+                continue
+            cp = f"{tmpdir}/plane-surg-{netname}-{idx}.kicad_pcb"
+            P.SaveBoard(cp, board)
+            ok, board = _surgery_plane_component(
+                board, origin, netname, cur["anchors"], cp, project_dir, stem, base
+            )
+            if ok:
+                base = drc_counts(board, project_dir, stem)
+    return board
+
+
 def surgery_pass(board, origin, report, project_dir, stem, tmpdir):
-    """Surgery fallback for every endpoint the plain repair could not place."""
-    pending = parse_unconnected(report)
+    """Deterministic surgery fallback using geometric connected components for
+    every net that still has [unconnected_items] after plain repair and plane stitch."""
+    flagged = flagged_unconnected_nets(report)
     failures = []
     base = drc_counts(board, project_dir, stem)
-    for net, points in sorted(pending.items()):
-        if net is None:
-            continue
+    for net in flagged:
         grid = FineGrid(board, origin)
-        tree = []
-        for point in points:
-            cells = endpoint_cells(grid, point, net)
-            if not cells:
-                failures.append((net, point))
+        comps = board_components(board, grid, net, unify_plane_vias=(net in PLANE_NETS))
+        if len(comps) < 2:
+            # Fallback to globally sorted DRC endpoints if union-find merged them.
+            pts = parse_unconnected(report, include_vias=True, order="sorted").get(net, [])
+            tree = []
+            for point in pts:
+                cells = endpoint_cells(grid, point, net)
+                if not cells:
+                    failures.append((net, point))
+                    continue
+                pos = (P.FromMM(point[1]), P.FromMM(point[2]), point[5])
+                if not tree:
+                    tree.append((pos, cells))
+                    continue
+                if grid.connect(net, tree, cells, lead_end=pos):
+                    tree.append((pos, cells))
+                    continue
+                checkpoint = f"{tmpdir}/{net}-cp.kicad_pcb"
+                P.SaveBoard(checkpoint, board)
+                ok, board = surgery_pair(board, origin, net, tree, pos, cells,
+                                         checkpoint, project_dir, stem, base)
+                if ok:
+                    tree.append((pos, cells))
+                    grid = FineGrid(board, origin)
+                    base = drc_counts(board, project_dir, stem)
+                else:
+                    failures.append((net, point))
+            continue
+
+        # Order components so the largest (most anchors, or plane-via'd) is root tree.
+        comps.sort(key=lambda c: (not c["has_via"], -len(c["anchors"]), c["key"]))
+        tree = list(comps[0]["anchors"])
+        for cidx, comp in enumerate(comps[1:], 1):
+            t_anchors = comp["anchors"]
+            t_cells = [c for _, cells in t_anchors for c in cells]
+            if grid.connect_anchors(net, tree, t_anchors):
+                tree.extend(t_anchors)
+                base = drc_counts(board, project_dir, stem)
                 continue
-            pos = (P.FromMM(point[1]), P.FromMM(point[2]), point[5])
-            if not tree:
-                tree.append((pos, cells))
-                continue
-            if grid.connect(net, tree, cells, lead_end=pos):
-                tree.append((pos, cells))
-                continue
-            checkpoint = f"{tmpdir}/{net}-cp.kicad_pcb"
+            checkpoint = f"{tmpdir}/{net}-{cidx}-cp.kicad_pcb"
             P.SaveBoard(checkpoint, board)
-            ok, board = surgery_pair(board, origin, net, tree, pos, cells,
+            ok, board = surgery_pair(board, origin, net, tree, t_anchors, t_cells,
                                      checkpoint, project_dir, stem, base)
             if ok:
-                tree.append((pos, cells))
+                tree.extend(t_anchors)
                 grid = FineGrid(board, origin)
                 base = drc_counts(board, project_dir, stem)
             else:
-                failures.append((net, point))
+                failures.append((net, comp["key"]))
     return board, failures
+
+
+def parse_dangling_tracks(report):
+    """Return deterministically sorted [(net, x_mm, y_mm, layer_idx)] from [track_dangling]."""
+    text = open(report).read()
+    blocks = re.findall(r"\[track_dangling\].*?(?=\n\[|\Z)", text, re.S)
+    items = set()
+    for block in blocks:
+        for m in ITEM.finditer(block):
+            if m.group(3):
+                lay = LAYER_NAME.get(m.group(4))
+                if lay is not None:
+                    items.add((m.group(3), float(m.group(1)), float(m.group(2)), lay))
+    return sorted(items)
+
+
+def trim_dangling_tracks(board, report, project_dir, stem, tmpdir):
+    """DRC-gated cleanup for any [track_dangling] stub: removes a flagged
+    track segment ONLY if removing it strictly reduces [track_dangling]
+    without increasing [unconnected_items] or adding clearance errors."""
+    for round_idx in range(3):
+        flagged = parse_dangling_tracks(report)
+        if not flagged:
+            break
+        base = drc_counts(board, project_dir, stem)
+        if base[1] == 0:
+            break
+        removed_any = False
+        for idx, (netname, x_mm, y_mm, lay_idx) in enumerate(flagged):
+            net = board.FindNet(netname)
+            if net is None:
+                continue
+            code = net.GetNetCode()
+            tx, ty = P.FromMM(x_mm), P.FromMM(y_mm)
+            layer = LAYERS[lay_idx]
+            tol2 = P.FromMM(0.05) ** 2
+            cands = []
+            for item in board.GetTracks():
+                if item.GetClass() != "PCB_TRACK" or item.GetNetCode() != code:
+                    continue
+                if item.GetLayer() != layer:
+                    continue
+                s, e = item.GetStart(), item.GetEnd()
+                d_end = min((s.x - tx) ** 2 + (s.y - ty) ** 2,
+                            (e.x - tx) ** 2 + (e.y - ty) ** 2)
+                if d_end <= tol2:
+                    length2 = (e.x - s.x) ** 2 + (e.y - s.y) ** 2
+                    cands.append((d_end, length2, item_key(item), item))
+            if not cands:
+                continue
+            cands.sort(key=lambda r: (r[0], r[1], r[2]))
+            for c_idx, (_, _, _, cand) in enumerate(cands):
+                cp = f"{tmpdir}-trim-{round_idx}-{idx}-{c_idx}.kicad_pcb"
+                P.SaveBoard(cp, board)
+                board.Remove(cand)
+                counts = drc_counts(board, project_dir, stem)
+                if counts[0] <= base[0] and counts[1] < base[1] and counts[2] == 0:
+                    base = counts
+                    removed_any = True
+                    break
+                board = P.LoadBoard(cp)
+            if removed_any:
+                break
+        if not removed_any:
+            break
+        report = rerun_drc(board, project_dir, stem)
+    return board
 
 
 def rerun_drc(board, project_dir, stem):
@@ -1177,7 +1884,16 @@ def main():
     report = rerun_drc(board, project_dir, stem)
     import tempfile
     tmpdir = tempfile.mkdtemp(prefix="ddr5-surgery-")
+    board = stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir)
+    P.SaveBoard(out, board)
+    report = rerun_drc(board, project_dir, stem)
+    board = surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir)
+    P.SaveBoard(out, board)
+    report = rerun_drc(board, project_dir, stem)
     board, surgery_failures = surgery_pass(board, origin, report, project_dir, stem, tmpdir)
+    P.SaveBoard(out, board)
+    report = rerun_drc(board, project_dir, stem)
+    board = trim_dangling_tracks(board, report, project_dir, stem, tmpdir)
     P.SaveBoard(out, board)
     final = rerun_drc(board, project_dir, stem)
     text = open(final).read()
