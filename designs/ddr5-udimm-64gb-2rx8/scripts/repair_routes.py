@@ -12,8 +12,24 @@ connected between its own two endpoint groups.
 """
 
 import argparse
+import atexit
 import math
+import os
+import shutil
+import subprocess
+import tempfile
 from collections import defaultdict
+
+_TEMP_DIRS = []
+
+
+def _cleanup_temp_dirs():
+    while _TEMP_DIRS:
+        path = _TEMP_DIRS.pop()
+        shutil.rmtree(path, ignore_errors=True)
+
+
+atexit.register(_cleanup_temp_dirs)
 
 import numpy as np
 import pcbnew as P
@@ -756,28 +772,37 @@ def repair(board, origin, report, project_dir, stem, rounds=3):
     emits DRC items in a run-dependent order, so the repair pass tries four
     deterministic strategies (endpoint sort direction x net order) and keeps
     the board with the best DRC score. Returns (board, failures)."""
-    import tempfile
     tmpdir = tempfile.mkdtemp(prefix="ddr5-repair-")
-    base_path = f"{tmpdir}/base.kicad_pcb"
-    _save_board(base_path, board)
-    fewest_first = lambda name, count: (count, name)
-    strategies = [("sorted", None), ("reversed", None),
-                  ("sorted", fewest_first), ("reversed", fewest_first)]
-    best = None
-    for order, rank in strategies:
-        cand = _load_board(base_path)
-        fails = _repair_once(cand, origin, report, project_dir, stem, rounds, order, rank)
-        path = f"{tmpdir}/cand-{order}-{rank is not None}.kicad_pcb"
-        _save_board(path, cand)
-        rep = rerun_drc(cand, project_dir, stem)
-        text = open(rep).read()
-        clear = sum(1 for line in text.splitlines()
-                    if line.startswith("[") and ("clearance" in line.lower()
-                                                 or "short" in line.lower()))
-        score = (text.count("[unconnected_items]"), text.count("[track_dangling]"), clear)
-        if best is None or score < best[0]:
-            best = (score, path, fails)
-    return _load_board(best[1]), best[2]
+    try:
+        base_path = f"{tmpdir}/base.kicad_pcb"
+        _save_board(base_path, board)
+        fewest_first = lambda name, count: (count, name)
+        strategies = [("sorted", None), ("reversed", None),
+                      ("sorted", fewest_first), ("reversed", fewest_first)]
+        best = None
+        for order, rank in strategies:
+            cand = _load_board(base_path)
+            fails = _repair_once(cand, origin, report, project_dir, stem, rounds, order, rank)
+            path = f"{tmpdir}/cand-{order}-{rank is not None}.kicad_pcb"
+            _save_board(path, cand)
+            rep = rerun_drc(cand, project_dir, stem)
+            try:
+                text = open(rep).read()
+            finally:
+                shutil.rmtree(os.path.dirname(rep), ignore_errors=True)
+            clear = sum(1 for line in text.splitlines()
+                        if line.startswith("[") and ("clearance" in line.lower()
+                                                     or "short" in line.lower()))
+            score = (text.count("[unconnected_items]"), text.count("[track_dangling]"), clear)
+            if best is None or score < best[0]:
+                if best is not None and os.path.exists(best[1]):
+                    os.remove(best[1])
+                best = (score, path, fails)
+            elif os.path.exists(path):
+                os.remove(path)
+        return _load_board(best[1]), best[2]
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 # ------------------------------------------------------------- surgery pass --
@@ -1156,7 +1181,7 @@ def stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir):
                 if cur is None:
                     break
                 cur_anchored = [a for c in cur_comps if c["has_via"] for a in c["anchors"]]
-                checkpoint = f"{tmpdir}/plane-{netname}-{idx}-{tier}.kicad_pcb"
+                checkpoint = f"{tmpdir}/plane-cp.kicad_pcb"
                 _save_board(checkpoint, board)
                 ok = False
                 if tier == "direct" and cur_anchored:
@@ -1437,7 +1462,10 @@ def rewire_net(board, grid, netname, info, origin):
 def drc_counts(board, project_dir, stem):
     """(unconnected, dangling tracks, clearance/short lines) from a fresh DRC."""
     report = rerun_drc(board, project_dir, stem)
-    text = open(report).read()
+    try:
+        text = open(report).read()
+    finally:
+        shutil.rmtree(os.path.dirname(report), ignore_errors=True)
     clear = sum(1 for line in text.splitlines()
                 if line.startswith("[") and ("clearance" in line.lower()
                                              or "short" in line.lower()))
@@ -1758,7 +1786,7 @@ def surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir):
             cur = next((c for c in cur_comps if c["key"] == comp_key and not c["has_via"]), None)
             if cur is None:
                 continue
-            cp = f"{tmpdir}/plane-surg-{netname}-{idx}.kicad_pcb"
+            cp = f"{tmpdir}/plane-surg-cp.kicad_pcb"
             _save_board(cp, board)
             ok, board = _surgery_plane_component(
                 board, origin, netname, cur["anchors"], cp, project_dir, stem, base
@@ -1793,7 +1821,7 @@ def surgery_pass(board, origin, report, project_dir, stem, tmpdir):
                 if grid.connect(net, tree, cells, lead_end=pos):
                     tree.append((pos, cells))
                     continue
-                checkpoint = f"{tmpdir}/{net}-cp.kicad_pcb"
+                checkpoint = f"{tmpdir}/surg-cp.kicad_pcb"
                 _save_board(checkpoint, board)
                 ok, board = surgery_pair(board, origin, net, tree, pos, cells,
                                          checkpoint, project_dir, stem, base)
@@ -1815,7 +1843,7 @@ def surgery_pass(board, origin, report, project_dir, stem, tmpdir):
                 tree.extend(t_anchors)
                 base = drc_counts(board, project_dir, stem)
                 continue
-            checkpoint = f"{tmpdir}/{net}-{cidx}-cp.kicad_pcb"
+            checkpoint = f"{tmpdir}/surg-cp.kicad_pcb"
             _save_board(checkpoint, board)
             ok, board = surgery_pair(board, origin, net, tree, t_anchors, t_cells,
                                      checkpoint, project_dir, stem, base)
@@ -1878,7 +1906,7 @@ def trim_dangling_tracks(board, report, project_dir, stem, tmpdir):
                 continue
             cands.sort(key=lambda r: (r[0], r[1], r[2]))
             for c_idx, (_, _, _, cand) in enumerate(cands):
-                cp = f"{tmpdir}-trim-{round_idx}-{idx}-{c_idx}.kicad_pcb"
+                cp = f"{tmpdir}/trim-cp.kicad_pcb"
                 _save_board(cp, board)
                 board.Remove(cand)
                 counts = drc_counts(board, project_dir, stem)
@@ -1896,19 +1924,31 @@ def trim_dangling_tracks(board, report, project_dir, stem, tmpdir):
 
 
 def rerun_drc(board, project_dir, stem):
-    """Save the board next to copies of the project rules and run KiCad DRC."""
-    import shutil
-    import subprocess
-    import tempfile
+    """Save the board next to copies of the project rules and run KiCad DRC.
+    Deletes temporary board/rules copies right after kicad-cli finishes and
+    registers the tempdir for atexit cleanup so /tmp never fills up."""
     directory = tempfile.mkdtemp(prefix="ddr5-drc-")
+    _TEMP_DIRS.append(directory)
     board_path = f"{directory}/{stem}.kicad_pcb"
-    _save_board(board_path, board)
-    for name in ("kicad_pro", "kicad_dru"):
-        shutil.copy(f"{project_dir}/{stem}.{name}", f"{directory}/{stem}.{name}")
     out = f"{directory}/drc.rpt"
-    subprocess.run(["kicad-cli", "pcb", "drc", "--refill-zones", "--save-board",
-                    "--severity-all", "-o", out, board_path], check=True,
-                   stdout=subprocess.DEVNULL)
+    try:
+        _save_board(board_path, board)
+        for name in ("kicad_pro", "kicad_dru"):
+            shutil.copy(f"{project_dir}/{stem}.{name}", f"{directory}/{stem}.{name}")
+        subprocess.run(["kicad-cli", "pcb", "drc", "--refill-zones", "--save-board",
+                        "--severity-all", "-o", out, board_path], check=True,
+                       stdout=subprocess.DEVNULL)
+    except Exception:
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+    finally:
+        for fname in (f"{stem}.kicad_pcb", f"{stem}.kicad_pro", f"{stem}.kicad_dru"):
+            fpath = os.path.join(directory, fname)
+            if os.path.exists(fpath):
+                try:
+                    os.remove(fpath)
+                except OSError:
+                    pass
     return out
 
 
@@ -1940,20 +1980,22 @@ def main():
     _save_board(out, board)
     board = _load_board(out)
     report = rerun_drc(board, project_dir, stem)
-    import tempfile
     tmpdir = tempfile.mkdtemp(prefix="ddr5-surgery-")
-    board = stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir)
-    _save_board(out, board)
-    report = rerun_drc(board, project_dir, stem)
-    board = surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir)
-    _save_board(out, board)
-    report = rerun_drc(board, project_dir, stem)
-    board, surgery_failures = surgery_pass(board, origin, report, project_dir, stem, tmpdir)
-    _save_board(out, board)
-    report = rerun_drc(board, project_dir, stem)
-    board = trim_dangling_tracks(board, report, project_dir, stem, tmpdir)
-    _save_board(out, board)
-    final = rerun_drc(board, project_dir, stem)
+    try:
+        board = stitch_plane_opens(board, origin, report, project_dir, stem, tmpdir)
+        _save_board(out, board)
+        report = rerun_drc(board, project_dir, stem)
+        board = surgery_plane_stitch(board, origin, report, project_dir, stem, tmpdir)
+        _save_board(out, board)
+        report = rerun_drc(board, project_dir, stem)
+        board, surgery_failures = surgery_pass(board, origin, report, project_dir, stem, tmpdir)
+        _save_board(out, board)
+        report = rerun_drc(board, project_dir, stem)
+        board = trim_dangling_tracks(board, report, project_dir, stem, tmpdir)
+        _save_board(out, board)
+        final = rerun_drc(board, project_dir, stem)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
     text = open(final).read()
     opens = text.count("[unconnected_items]")
     dangling = text.count("[via_dangling]")

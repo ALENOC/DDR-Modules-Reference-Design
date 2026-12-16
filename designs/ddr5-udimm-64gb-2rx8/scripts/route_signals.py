@@ -16,6 +16,9 @@ LAYERS = (P.F_Cu, P.In2_Cu, P.In7_Cu, P.B_Cu)
 STEP = P.FromMM(0.10)
 TRACK = P.FromMM(0.10)
 OUTER_SE_TRACK = P.FromMM(0.115)
+DIFF_TRACK = P.FromMM(0.115)
+DIFF_GAP_MM = 0.135
+DIFF_HALF_PITCH_MM = (0.115 + DIFF_GAP_MM) / 2.0  # 0.125 mm -> 0.250 mm center pitch
 VIA = P.FromMM(0.40)
 CLEAR = P.FromMM(0.125)
 
@@ -137,6 +140,37 @@ class CopperGrid:
         self.board.Add(via)
         self.mark_track(via)
         return via
+
+    def pos_mm(self, x_mm, y_mm):
+        return P.VECTOR2I(int(self.origin.x + P.FromMM(x_mm)),
+                          int(self.origin.y + P.FromMM(y_mm)))
+
+    def add_via_mm(self, net, x_mm, y_mm):
+        via = P.PCB_VIA(self.board)
+        via.SetPosition(self.pos_mm(x_mm, y_mm))
+        via.SetLayerPair(P.F_Cu, P.B_Cu)
+        via.SetWidth(VIA)
+        via.SetDrill(P.FromMM(0.20))
+        via.SetNet(net)
+        self.board.Add(via)
+        self.mark_track(via)
+        return via
+
+    def add_polyline_mm(self, net, layer_idx, pts_mm, width=DIFF_TRACK):
+        layer = LAYERS[layer_idx]
+        for a, b in zip(pts_mm, pts_mm[1:]):
+            pa = a if isinstance(a, P.VECTOR2I) else self.pos_mm(a[0], a[1])
+            pb = b if isinstance(b, P.VECTOR2I) else self.pos_mm(b[0], b[1])
+            if pa == pb:
+                continue
+            item = P.PCB_TRACK(self.board)
+            item.SetStart(pa)
+            item.SetEnd(pb)
+            item.SetWidth(width)
+            item.SetLayer(layer)
+            item.SetNet(net)
+            self.board.Add(item)
+            self.mark_track(item)
 
     def connect(self, name, starts, targets, *,
                 dircost=None, extra_cost=None, block_mask=None, via_block=None,
@@ -260,13 +294,412 @@ def _group_by_column(nodes, ch_xs, reverse):
     return result
 
 
+
+def _poly_len_mm(pts):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
+
+
+def _offset_pair_hv45(center_pts, half_sep=DIFF_HALF_PITCH_MM):
+    """Expand an H/V/45-deg centerline polyline into mitered parallel pair legs
+    separated by `2 * half_sep` (0.250 mm center pitch -> 0.135 mm gap at W=0.115 mm)."""
+    segs = []
+    for a, b in zip(center_pts, center_pts[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        if length < 1e-9:
+            continue
+        segs.append((a, b, dy / length, -dx / length))
+
+    def build(sign):
+        lines = [
+            ((a[0] + sign * half_sep * nx, a[1] + sign * half_sep * ny),
+             (b[0] + sign * half_sep * nx, b[1] + sign * half_sep * ny))
+            for a, b, nx, ny in segs
+        ]
+        pts = [lines[0][0]]
+        for (p1, p2), (q1, q2) in zip(lines, lines[1:]):
+            dpx, dpy = p2[0] - p1[0], p2[1] - p1[1]
+            dqx, dqy = q2[0] - q1[0], q2[1] - q1[1]
+            det = dpx * dqy - dpy * dqx
+            if abs(det) < 1e-9:
+                pts.append(p2)
+            else:
+                t = ((q1[0] - p1[0]) * dqy - (q1[1] - p1[1]) * dqx) / det
+                pts.append((p1[0] + t * dpx, p1[1] + t * dpy))
+        pts.append(lines[-1][1])
+        return pts
+
+    return build(+1), build(-1)
+
+
+def _add_horiz_trombone(pts, seg_idx, extra_len, y_dir):
+    """Insert a compact 45-deg-chamfered length-matching trombone on horizontal
+    segment `pts[seg_idx] -> pts[seg_idx + 1]`, bumping away from the partner leg."""
+    a, b = pts[seg_idx], pts[seg_idx + 1]
+    span = abs(b[0] - a[0])
+    s = 1.0 if b[0] > a[0] else -1.0
+    c = 0.20
+    flat = 0.30
+    corner_extra = 4.0 * (math.sqrt(2.0) - 1.0) * c
+    if extra_len <= corner_extra:
+        h = extra_len / (2.0 * (math.sqrt(2.0) - 1.0))
+        total_w = 2.0 * h + flat
+        x0 = a[0] + s * (span - total_w) / 2.0
+        mid = [
+            (x0, a[1]),
+            (x0 + s * h, a[1] + y_dir * h),
+            (x0 + s * (h + flat), a[1] + y_dir * h),
+            (x0 + s * total_w, a[1]),
+        ]
+        return pts[:seg_idx + 1] + mid + pts[seg_idx + 1:]
+    v = (extra_len - corner_extra) / 2.0
+    total_w = 4.0 * c + flat
+    x0 = a[0] + s * (span - total_w) / 2.0
+    y0 = a[1]
+    y1 = y0 + y_dir * c
+    y2 = y1 + y_dir * v
+    y3 = y2 + y_dir * c
+    mid = [
+        (x0, y0),
+        (x0 + s * c, y1),
+        (x0 + s * c, y2),
+        (x0 + s * (2.0 * c), y3),
+        (x0 + s * (2.0 * c + flat), y3),
+        (x0 + s * (3.0 * c + flat), y2),
+        (x0 + s * (3.0 * c + flat), y1),
+        (x0 + s * (4.0 * c + flat), y0),
+    ]
+    return pts[:seg_idx + 1] + mid + pts[seg_idx + 1:]
+
+
+def _j1_pad_lookup(grid):
+    """Map netname -> (layer_idx, x_mm, y_mm, VECTOR2I) for J1 pads."""
+    j1_map = {}
+    for fp in grid.board.GetFootprints():
+        if fp.GetReference() != "J1":
+            continue
+        for pad in fp.Pads():
+            netname = pad.GetNetname()
+            if not netname:
+                continue
+            lay = next((i for i, l in enumerate(LAYERS) if pad.IsOnLayer(l)), None)
+            if lay is None:
+                continue
+            pos = pad.GetPosition()
+            j1_map[netname] = (lay, P.ToMM(pos.x - grid.origin.x),
+                               P.ToMM(pos.y - grid.origin.y), pos)
+    return j1_map
+
+
+def _via_pos_lookup(grid):
+    """Map netname -> [(x_mm, y_mm, VECTOR2I)] for all existing escape vias."""
+    vmap = {}
+    for item in grid.board.GetTracks():
+        if item.GetClass() != "PCB_VIA":
+            continue
+        pos = item.GetPosition()
+        vmap.setdefault(str(item.GetNetname()), []).append(
+            (P.ToMM(pos.x - grid.origin.x), P.ToMM(pos.y - grid.origin.y), pos)
+        )
+    return vmap
+
+
+def _route_diff_dqs(grid, failures):
+    """Route all 8 DQS differential pairs (DQS0..3_A, DQS0..3_B):
+    1. Tightly coupled 75-ohm outer-layer trunk (W=0.115 mm, GAP=0.135 mm, pitch
+       0.250 mm) from J1 through the 1.70 mm gap between J1 GND vias up to y=19.20
+       inside the guaranteed-empty 2.40 mm DRAM center gap.
+    2. Collision-checked CopperGrid A* fanout from the grid-aligned trunk tips
+       directly to the actual runtime DQS escape vias in that DRAM column (zero
+       hardcoded via assumptions, zero shorts regardless of footprint orientation)."""
+    j1_map = _j1_pad_lookup(grid)
+
+    for ch in ("A", "B"):
+        for lane, col_x in enumerate(D.LANE_X[ch]):
+            p_name = f"DQS{lane}_{ch}_P"
+            n_name = f"DQS{lane}_{ch}_N"
+            if p_name not in j1_map or n_name not in j1_map:
+                continue
+            net_p = grid.board.FindNet(p_name)
+            net_n = grid.board.FindNet(n_name)
+            layer, px, py, p_pos = j1_map[p_name]
+            _, nx, ny, n_pos = j1_map[n_name]
+
+            # Coupled trunk from J1 up to y=18.60 inside the empty DRAM center gap
+            # (above y=19.40 DQ2/DQ3 escape vias so In2/In7 stay open across y=19.0..19.8).
+            x_exit = px if layer == 0 else nx
+            dx = col_x - x_exit
+            y_top_j1, y_horiz, y_end = 27.925, 24.50, 18.60
+            if abs(dx) <= 4.5:
+                y_b = 26.20
+                center = [(x_exit, y_top_j1), (x_exit, y_b),
+                          (col_x, y_b - abs(dx)), (col_x, y_end)]
+            else:
+                s = 1.0 if dx > 0 else -1.0
+                d1 = d2 = 1.70
+                center = [
+                    (x_exit, y_top_j1),
+                    (x_exit, y_horiz + d1),
+                    (x_exit + s * d1, y_horiz),
+                    (col_x - s * d2, y_horiz),
+                    (col_x, y_horiz - d2),
+                    (col_x, y_end),
+                ]
+            left_n, right_p = _offset_pair_hv45(center, DIFF_HALF_PITCH_MM)
+            if layer == 0:
+                trunk_n = [(nx, ny), (nx, 28.65), left_n[0]] + left_n[1:]
+                trunk_p = [(px, py), (px, 28.65),
+                           (right_p[0][0], 28.65 - abs(right_p[0][0] - px))] + right_p
+            else:
+                trunk_n = [(nx, ny), (nx, 28.65),
+                           (left_n[0][0], 28.65 - abs(left_n[0][0] - nx))] + left_n
+                trunk_p = [(px, py), (px, 28.65), right_p[0]] + right_p[1:]
+
+            # Fan 0.10 mm out to exact 0.10 mm CopperGrid vertices inside the center gap:
+            # N tip at (col_x - 0.20, 18.50), P tip at (col_x + 0.20, 18.50).
+            tip_n_cell = (layer, round((col_x - 0.20) / 0.10), round(18.50 / 0.10))
+            tip_p_cell = (layer, round((col_x + 0.20) / 0.10), round(18.50 / 0.10))
+            tip_n_pos = grid.position(*tip_n_cell[1:])
+            tip_p_pos = grid.position(*tip_p_cell[1:])
+
+            trunk_n_pts = [n_pos] + trunk_n[1:] + [tip_n_pos]
+            trunk_p_pts = [p_pos] + trunk_p[1:] + [tip_p_pos]
+            grid.add_polyline_mm(net_n, layer, trunk_n_pts, DIFF_TRACK)
+            grid.add_polyline_mm(net_p, layer, trunk_p_pts, DIFF_TRACK)
+
+            # Connect each trunk tip to its actual runtime escape vias via CopperGrid A*.
+            # Prefer In2.Cu for P rank bridge and In7.Cu for N rank bridge to minimize crossings.
+            for net_name, tip_cell, pref_inner in (
+                (p_name, tip_p_cell, 1),
+                (n_name, tip_n_cell, 2),
+            ):
+                via_nodes = list(grid.vias.get(net_name, ()))
+                # Order closer via first relative to tip_cell
+                via_nodes.sort(key=lambda vn: (vn[0][1] - tip_cell[1]) ** 2 + (vn[0][2] - tip_cell[2]) ** 2)
+                tree = [tip_cell]
+                for b_idx, target_via in enumerate(via_nodes, 1):
+                    fan_cost = np.zeros(grid.owner.shape, dtype=np.float32)
+                    other_inner = 3 - pref_inner
+                    fan_cost[other_inner] = 3.0
+                    if b_idx == 2:
+                        # Prefer inner-layer rank bridge (In2 for P, In7 for N) so both
+                        # through-hole escape vias carry copper on >= 2 layers (non-dangling).
+                        fan_cost[layer] = 4.0
+                        fan_cost[3 - layer] = 4.0
+                    # Keep DQS BGA fanout compact inside its DRAM column
+                    path = grid.connect(
+                        net_name, tree, target_via,
+                        extra_cost=fan_cost,
+                        margins=(P.FromMM(2.0), P.FromMM(5.0), P.FromMM(10.0)),
+                        return_path=True,
+                    )
+                    if path:
+                        tree = _dedup_cells(tree + list(target_via) + _path_vertices(path))
+                    else:
+                        failures.append(f"{net_name} branch {b_idx}")
+
+
+def _build_ck_highway_leg(ch, x_start, x_end, y_sq, y_cp):
+    """Build a monotonic horizontal polyline from `x_start` to `x_end` on a CK
+    inner layer that runs strictly on `y_sq` (14.20 or 15.00 mm — midway between
+    FBGA escape via rows) inside every BGA via bank and converges at 45 deg to
+    `y_cp` (14.475 or 14.725 mm, GAP=0.135 mm) in every center & inter-column gap."""
+    cols = sorted(D.LANE_X[ch])
+    open_zones = [(c - 0.625, c + 0.625) for c in cols] + [
+        (c0 + 4.175, c1 - 4.175) for c0, c1 in zip(cols, cols[1:])
+    ]
+    if ch == "A":
+        open_zones.append((cols[-1] + 4.175, 200.0))
+    else:
+        open_zones.append((-100.0, cols[0] - 4.175))
+
+    s = -1.0 if x_end < x_start else 1.0
+    dx_tr = abs(y_cp - y_sq)
+    start_in_open = any(za - 1e-6 <= x_start <= zb + 1e-6 for za, zb in open_zones)
+    pts = [(x_start, y_cp if start_in_open else y_sq)]
+
+    def between(x):
+        return (x_start >= x >= x_end) if s < 0 else (x_start <= x <= x_end)
+
+    for za, zb in sorted(open_zones, key=lambda z: z[0], reverse=(s < 0)):
+        e_in, e_out = (zb, za) if s < 0 else (za, zb)
+        if za - 1e-6 <= x_start <= zb + 1e-6:
+            t_out_end = e_out + s * dx_tr
+            if between(e_out) and between(t_out_end):
+                pts.append((e_out, y_cp))
+                pts.append((t_out_end, y_sq))
+            continue
+        t_in_start, t_out_end = e_in - s * dx_tr, e_out + s * dx_tr
+        if between(t_in_start) and between(t_out_end):
+            pts.extend([(t_in_start, y_sq), (e_in, y_cp), (e_out, y_cp), (t_out_end, y_sq)])
+
+    pts.append((x_end, y_sq))
+    return pts
+
+
+def _split_hw_at_taps(pts, tap_xs, y_sq):
+    """Split horizontal segments on `y_sq` at each tap x so every perpendicular
+    tap meets an exact track vertex (endpoint coincidence for KiCad & KiSI)."""
+    out = [pts[0]]
+    for b in pts[1:]:
+        a = out[-1]
+        if abs(a[1] - y_sq) < 1e-4 and abs(b[1] - y_sq) < 1e-4:
+            lo, hi = min(a[0], b[0]), max(a[0], b[0])
+            mids = [x for x in tap_xs if lo + 1e-4 < x < hi - 1e-4]
+            mids.sort(reverse=(b[0] < a[0]))
+            for mx in mids:
+                out.append((mx, y_sq))
+        out.append(b)
+    return out
+
+
+def _route_diff_ck(grid, failures):
+    """Route all 4 DDR5 clock pairs (CK0_A, CK1_A, CK0_B, CK1_B) as coupled
+    75-ohm pairs (W=0.115 mm, GAP=0.135 mm) with zero-hardcoded-via runtime
+    0.40 mm vertical taps off the obstacle-free central band y=14.20/15.00 mm
+    (CK0 on In2.Cu, CK1 on In7.Cu) and exact trombone intra-pair length matching."""
+    j1_map = _j1_pad_lookup(grid)
+    vmap = _via_pos_lookup(grid)
+    yt, yb, ytc, ybc = 14.200, 15.000, 14.475, 14.725
+
+    for ch in ("A", "B"):
+        for rank in (0, 1):
+            p_name = f"CK{rank}_{ch}_P"
+            n_name = f"CK{rank}_{ch}_N"
+            if p_name not in j1_map or n_name not in j1_map:
+                continue
+            net_p = grid.board.FindNet(p_name)
+            net_n = grid.board.FindNet(n_name)
+            outer_lay, px, py, p_pos = j1_map[p_name]
+            _, nx, ny, n_pos = j1_map[n_name]
+            inner_lay = 1 if rank == 0 else 2
+
+            vp_sorted = sorted(vmap.get(p_name, ()), key=lambda p: p[0], reverse=(ch == "A"))
+            vn_sorted = sorted(vmap.get(n_name, ()), key=lambda p: p[0], reverse=(ch == "A"))
+            if not vp_sorted or not vn_sorted:
+                continue
+
+            # Continuous obstacle-free highway from x_entry to the 4th DRAM via.
+            x_entry = 46.175 if ch == "A" else 83.825
+            hw_n = _split_hw_at_taps(
+                _build_ck_highway_leg(ch, x_entry, vn_sorted[-1][0], yt, ytc),
+                [vx for vx, _, _ in vn_sorted], yt,
+            )
+            hw_p = _split_hw_at_taps(
+                _build_ck_highway_leg(ch, x_entry, vp_sorted[-1][0], yb, ybc),
+                [vx for vx, _, _ in vp_sorted], yb,
+            )
+            taps_n = [[(vx, yt), (vx, vy), vpos] for vx, vy, vpos in vn_sorted]
+            taps_p = [[(vx, yb), (vx, vy), vpos] for vx, vy, vpos in vp_sorted]
+
+            # Coupled J1 -> x_entry feed with N on top (14.475) and P on bottom (14.725).
+            x_mid = 0.5 * (px + nx)
+            y_conv = 28.65 - ((x_mid - DIFF_HALF_PITCH_MM) - px)
+
+            if ch == "A":
+                if rank == 0:
+                    c_out = [(x_mid, y_conv), (x_mid, 26.40), (61.725, 24.00), (61.475, 24.00)]
+                    p_out, n_out = _offset_pair_hv45(c_out, DIFF_HALF_PITCH_MM)
+                    via_n, via_p = (61.20, 23.60), (61.20, 24.40)
+                    out_n = [(nx, ny), (nx, 28.65)] + n_out + [via_n]
+                    out_p = [(px, py), (px, 28.65)] + p_out + [via_p]
+                    c_in = [(60.925, 24.00), (60.50, 24.00), (51.10, 14.60), (x_entry, 14.60)]
+                    in_p, in_n = _offset_pair_hv45(c_in, DIFF_HALF_PITCH_MM)
+                    feed_in_n = [via_n] + in_n
+                    feed_in_p = [via_p] + in_p
+                    h_y_n, h_y_p = ytc, ybc
+                else:
+                    out_p = [(px, py), (px, 28.65), (x_mid - DIFF_HALF_PITCH_MM, y_conv),
+                             (x_mid - DIFF_HALF_PITCH_MM, 25.40), (px, 25.10), (px, 24.80)]
+                    out_n = [(nx, ny), (nx, 28.65), (x_mid + DIFF_HALF_PITCH_MM, y_conv),
+                             (x_mid + DIFF_HALF_PITCH_MM, 25.40), (nx, 25.10), (nx, 24.80)]
+                    via_p, via_n = (px, 24.80), (nx, 24.80)
+                    c_in = [(x_mid, 24.20), (x_mid, 23.80), (x_mid - 9.20, 14.60), (x_entry, 14.60)]
+                    in_p, in_n = _offset_pair_hv45(c_in, DIFF_HALF_PITCH_MM)
+                    feed_in_n = [via_n, (nx, 24.50)] + in_n
+                    feed_in_p = [via_p, (px, 24.50)] + in_p
+                    h_y_n, h_y_p = ytc, ybc
+            else:
+                if rank == 0:
+                    # Staggered F.Cu->In2.Cu via pair cleanly puts N on top, P on bottom.
+                    # Vertical riser at x=81.60 clears ZQ_GND_B0 (82.94, 22.40) by 0.96 mm
+                    # and keeps x=82.5..84.4 open for Channel B CA feeds.
+                    c_out = [(x_mid, y_conv), (x_mid, 26.40), (77.20, 23.525)]
+                    p_out, n_out = _offset_pair_hv45(c_out, DIFF_HALF_PITCH_MM)
+                    via_p, via_n = (77.50, 23.20), (78.30, 22.40)
+                    out_p = [(px, py), (px, 28.65)] + p_out + [via_p]
+                    out_n = [(nx, ny), (nx, 28.65)] + n_out + [(77.75, 23.75), (78.30, 23.20), via_n]
+                    c_in = [(78.90, 22.80), (80.20, 22.80), (81.60, 21.40),
+                            (81.60, 15.20), (82.20, 14.60), (x_entry, 14.60)]
+                    in_n, in_p = _offset_pair_hv45(c_in, DIFF_HALF_PITCH_MM)
+                    feed_in_n = [via_n, (78.625, 22.40)] + in_n
+                    feed_in_p = [via_p, (78.625, 23.20)] + in_p
+                    h_y_n, h_y_p = ytc, ybc
+                else:
+                    out_p = [(px, py), (px, 28.65), (x_mid - DIFF_HALF_PITCH_MM, y_conv),
+                             (x_mid - DIFF_HALF_PITCH_MM, 25.40), (px, 25.10), (px, 24.80)]
+                    out_n = [(nx, ny), (nx, 28.65), (x_mid + DIFF_HALF_PITCH_MM, y_conv),
+                             (x_mid + DIFF_HALF_PITCH_MM, 25.40), (nx, 25.10), (nx, 24.00)]
+                    via_p, via_n = (px, 24.80), (nx, 24.00)
+                    c_in = [(75.325, 24.40), (80.20, 24.40), (81.60, 23.00),
+                            (81.60, 15.20), (82.20, 14.60), (x_entry, 14.60)]
+                    in_n, in_p = _offset_pair_hv45(c_in, DIFF_HALF_PITCH_MM)
+                    feed_in_n = [via_n, (75.05, 24.00)] + in_n
+                    feed_in_p = [via_p, (75.05, 24.80)] + in_p
+                    h_y_n, h_y_p = ytc, ybc
+
+            # Measure exact runtime length to 1st DRAM via (col 0) and trombone-match!
+            def _len_to_col0(hw, x_target, tap_xy):
+                dist = 0.0
+                for a, b in zip(hw, hw[1:]):
+                    if (ch == "A" and b[0] >= x_target - 1e-6) or (ch == "B" and b[0] <= x_target + 1e-6):
+                        dist += math.hypot(b[0] - a[0], b[1] - a[1])
+                    elif (ch == "A" and a[0] > x_target > b[0]) or (ch == "B" and a[0] < x_target < b[0]):
+                        dist += abs(x_target - a[0])
+                        break
+                return dist + _poly_len_mm(tap_xy)
+
+            ln0 = _poly_len_mm(out_n) + _poly_len_mm(feed_in_n) + _len_to_col0(hw_n, vn_sorted[0][0], taps_n[0][:2])
+            lp0 = _poly_len_mm(out_p) + _poly_len_mm(feed_in_p) + _len_to_col0(hw_p, vp_sorted[0][0], taps_p[0][:2])
+            skew = ln0 - lp0
+            if abs(skew) > 0.05:
+                if skew > 0:
+                    h_idx = next(i for i in range(len(feed_in_p) - 1)
+                                 if abs(feed_in_p[i][1] - h_y_p) < 1e-4
+                                 and abs(feed_in_p[i + 1][1] - h_y_p) < 1e-4
+                                 and abs(feed_in_p[i + 1][0] - feed_in_p[i][0]) > 1.3)
+                    feed_in_p = _add_horiz_trombone(feed_in_p, h_idx, skew, +1.0)
+                else:
+                    h_idx = next(i for i in range(len(feed_in_n) - 1)
+                                 if abs(feed_in_n[i][1] - h_y_n) < 1e-4
+                                 and abs(feed_in_n[i + 1][1] - h_y_n) < 1e-4
+                                 and abs(feed_in_n[i + 1][0] - feed_in_n[i][0]) > 1.3)
+                    feed_in_n = _add_horiz_trombone(feed_in_n, h_idx, -skew, -1.0)
+
+            vp_obj = grid.add_via_mm(net_p, via_p[0], via_p[1]).GetPosition()
+            vn_obj = grid.add_via_mm(net_n, via_n[0], via_n[1]).GetPosition()
+            out_p_commit = [p_pos] + out_p[1:-1] + [vp_obj]
+            out_n_commit = [n_pos] + out_n[1:-1] + [vn_obj]
+            in_p_commit = [vp_obj] + feed_in_p[1:] + hw_p[1:]
+            in_n_commit = [vn_obj] + feed_in_n[1:] + hw_n[1:]
+
+            grid.add_polyline_mm(net_p, outer_lay, out_p_commit, DIFF_TRACK)
+            grid.add_polyline_mm(net_n, outer_lay, out_n_commit, DIFF_TRACK)
+            grid.add_polyline_mm(net_p, inner_lay, in_p_commit, DIFF_TRACK)
+            grid.add_polyline_mm(net_n, inner_lay, in_n_commit, DIFF_TRACK)
+            for tap_xy_v in taps_n:
+                grid.add_polyline_mm(net_n, inner_lay, [tap_xy_v[0], tap_xy_v[2]], DIFF_TRACK)
+            for tap_xy_v in taps_p:
+                grid.add_polyline_mm(net_p, inner_lay, [tap_xy_v[0], tap_xy_v[2]], DIFF_TRACK)
+
+
 def _route_flyby_inter_dram(grid, pins, failures):
     """Route CA/CK/CS inter-DRAM chains per channel with column-paired risers
     (halving vertical In7.Cu congestion on CA0..CA12) and reserved In2.Cu lanes.
     Returns deferred J1 feed records for Pass 3."""
     by_ch = {"A": [], "B": []}
     for pin, net in pins:
-        if not net or not net.startswith(("CA", "CK", "CS")):
+        if not net or not net.startswith(("CA", "CS")):
             continue
         ch = "A" if "_A" in net else "B"
         by_ch[ch].append((pin, net))
@@ -1230,15 +1663,16 @@ def route(board, origin):
     }
     grid = CopperGrid(board, origin)
     failures = []
+    _route_diff_dqs(grid, failures)
+    _route_diff_ck(grid, failures)
     zq_parts = [part for part in D.PARTS if part.ref.startswith("R") and part.pins["1"].startswith("ZQ_")]
     for part in zq_parts:
         net = part.pins["1"]
         if not grid.connect(net, grid.terminals[part.ref, "1"], grid.vias[net][0]):
             failures.append(net)
-    pins = sorted(D.BY_REF["J1"].pins.items(),
-                  key=lambda p: (not (p[1] or "").startswith("DQS"), int(p[0])))
+    pins = sorted(D.BY_REF["J1"].pins.items(), key=lambda p: int(p[0]))
     for pin, net in pins:
-        if not net or not net.startswith(("DQ", "DM")):
+        if not net or not net.startswith(("DQ", "DM")) or net.startswith("DQS"):
             continue
         tree = grid.terminals["J1", pin]
         targets = tuple(grid.vias[net])
