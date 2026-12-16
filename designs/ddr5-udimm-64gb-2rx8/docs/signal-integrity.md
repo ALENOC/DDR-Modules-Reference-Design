@@ -1,6 +1,19 @@
 # Preliminary signal integrity
 
-This screening uses KiSI and an independent 2D electrostatic model in scikit-fem, as in the RadioDesk review. The board remains an engineering draft. Open connections, uncoupled clock and strobe paths, and an unverified manufacturing stackup prevent channel sign-off.
+This screening uses KiSI and an independent 2D electrostatic model in scikit-fem, as in the RadioDesk review. The board is now fully routed (0 unconnected items, see [the DRC report](drc.rpt)), so the routing-level screening below runs on the complete netlist. The board remains an engineering draft. Uncoupled clock and strobe paths, command/address crosstalk, and an unverified manufacturing stackup prevent channel sign-off. The full KiSI screening results are in [si-report.md](si-report.md).
+
+## Routing-level screening results
+
+The KiSI field solver covered 100% of the routed length (510 field-solved cross sections). Per net class, against the kisi.json targets:
+
+| Class | nets | target | within 5% | worst Z mean | check verdict (g/y/r) |
+|---|---|---|---|---|---|
+| DDR5_DATA | 72 | 40 ohm | 23% | 50 ohm | 0 / 68 / 4 |
+| DDR5_DQS (diff) | 16 | 75 ohm | 0% | 103 ohm | 0 / 7 / 1 |
+| DDR5_CK (diff) | 8 | 75 ohm | 0% | 90 ohm | 0 / 1 / 3 |
+| DDR5_CA | 30 | 40 ohm | 67% | 48 ohm | 0 / 0 / 30 |
+
+The differential CK and DQS legs are not coupled, so they sit 90 to 103 ohm against the 75 ohm target; the largest CK intra-pair skew is 9.9 mm (about 59 ps, CK1_A). The command/address buses dominate the crosstalk victims (CA12_A at 9.4% NEXT and 10.4% FEXT against CA10_A, 40 critical channels above 1%). The all-red CA row is a geometry screen: the generic KiSI CA profile does not model the DDR5 fly-by topology or the high-impedance CA receivers. Remediations are a coupled CK/DQS reroute with length tuning and a wider CA lane pitch or a ground between aggressor and victim. Details, tables, and the pending IBIS eye work are in [si-report.md](si-report.md).
 
 ## Cross-section correction
 
@@ -22,6 +35,7 @@ python3 scripts/si_cross_section.py --step 0.0075 --baseline
 python3 scripts/si_cross_section.py --step 0.0075
 python3 scripts/si_cross_section.py --step 0.0075 --gap 0.125
 KISI=/path/to/kisi.mjs ./scripts/run_si.sh
+python3 scripts/si_report.py
 ```
 
 The Python model requires NumPy and scikit-fem. The KiSI script writes the configuration check, impedance overview, channel screening, and crosstalk scan as JSON. Its built-in profiles use 6400 MT/s and linear endpoints. The CA profile is only a geometry screen. Complete receiver checks require the routed fly-by chain, package and controller models, and rank-specific terminations.

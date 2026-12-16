@@ -1,0 +1,325 @@
+{
+  "board": "ddr5_udimm_64gb_2rx8",
+  "classes": [
+    {
+      "class": "DDR5_CA",
+      "diff": false,
+      "length_mm": 3086.0195582174374,
+      "nets": 30,
+      "rough_formula_mm": 0,
+      "target_ohm": 40,
+      "target_source": "user",
+      "within_5pct": 0.6663974483494969,
+      "worst": [
+        {
+          "net": "CA6_A",
+          "within_5pct": 0.35360716037509465,
+          "z_max": 238.34864687644514,
+          "z_mean": 48.23723490670799,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "CA6_B",
+          "within_5pct": 0.5443447165916843,
+          "z_max": 238.34864687644514,
+          "z_mean": 47.728133722072315,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "CA9_A",
+          "within_5pct": 0.6049479624309841,
+          "z_max": 238.34864687644514,
+          "z_mean": 47.39011355963981,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "CA9_B",
+          "within_5pct": 0.7345283768592866,
+          "z_max": 238.34864687644514,
+          "z_mean": 47.24809222721918,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "CA11_A",
+          "within_5pct": 0.46020398772738264,
+          "z_max": 104.60988126681276,
+          "z_mean": 44.97906631533714,
+          "z_min": 17.980441959562018
+        }
+      ]
+    },
+    {
+      "class": "DDR5_CK",
+      "diff": true,
+      "length_mm": 848.7599433071404,
+      "nets": 8,
+      "rough_formula_mm": 0,
+      "target_ohm": 75,
+      "target_source": "user",
+      "within_5pct": 0,
+      "worst": [
+        {
+          "net": "CK1_B_N",
+          "within_5pct": 0,
+          "z_max": 368.58293979218314,
+          "z_mean": 90.28259700260827,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "CK1_A_N",
+          "within_5pct": 0,
+          "z_max": 187.93815555563123,
+          "z_mean": 87.15700460667426,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "CK1_A_P",
+          "within_5pct": 0,
+          "z_max": 187.93815555563123,
+          "z_mean": 85.4131811779074,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "CK1_B_P",
+          "within_5pct": 0,
+          "z_max": 357.48026278170715,
+          "z_mean": 84.97443588998976,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "CK0_A_N",
+          "within_5pct": 0,
+          "z_max": 358.1023879154571,
+          "z_mean": 84.90150177826945,
+          "z_min": 35.34692174628772
+        }
+      ]
+    },
+    {
+      "class": "DDR5_DATA",
+      "diff": false,
+      "length_mm": 1535.667781439838,
+      "nets": 72,
+      "rough_formula_mm": 0,
+      "target_ohm": 40,
+      "target_source": "user",
+      "within_5pct": 0.22884346904027786,
+      "worst": [
+        {
+          "net": "DQ9_A",
+          "within_5pct": 0.2185114193666442,
+          "z_max": 238.34864687644514,
+          "z_mean": 50.11093245485213,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "DQ9_B",
+          "within_5pct": 0.2000500822304578,
+          "z_max": 238.34864687644514,
+          "z_mean": 49.68483246388707,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "DQ1_B",
+          "within_5pct": 0.16785080770875332,
+          "z_max": 238.34864687644514,
+          "z_mean": 49.34763378355042,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "DQ25_B",
+          "within_5pct": 0.152361371566164,
+          "z_max": 238.34864687644514,
+          "z_mean": 49.31534211074183,
+          "z_min": 17.980441959562018
+        },
+        {
+          "net": "DQ25_A",
+          "within_5pct": 0.20372087095741415,
+          "z_max": 238.34864687644514,
+          "z_mean": 48.95719726535128,
+          "z_min": 17.980441959562018
+        }
+      ]
+    },
+    {
+      "class": "DDR5_DQS",
+      "diff": true,
+      "length_mm": 309.57403401302844,
+      "nets": 16,
+      "rough_formula_mm": 0,
+      "target_ohm": 75,
+      "target_source": "user",
+      "within_5pct": 0,
+      "worst": [
+        {
+          "net": "DQS2_A_N",
+          "within_5pct": 0,
+          "z_max": 476.6972937528903,
+          "z_mean": 103.29931780862016,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "DQS2_B_N",
+          "within_5pct": 0,
+          "z_max": 476.6972937528903,
+          "z_mean": 102.41886698549888,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "DQS0_A_N",
+          "within_5pct": 0,
+          "z_max": 476.6972937528903,
+          "z_mean": 102.23756469019366,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "DQS0_B_N",
+          "within_5pct": 0,
+          "z_max": 476.6972937528903,
+          "z_mean": 101.0823631681699,
+          "z_min": 35.34692174628772
+        },
+        {
+          "net": "DQS1_A_N",
+          "within_5pct": 0,
+          "z_max": 476.6972937528903,
+          "z_mean": 99.56449594276206,
+          "z_min": 35.34692174628772
+        }
+      ]
+    }
+  ],
+  "config": {
+    "entries": 4,
+    "errors": [],
+    "file": "/home/ale/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kisi.json",
+    "ok": true,
+    "warnings": []
+  },
+  "field_solver": {
+    "cross_sections": 660,
+    "cross_sections_field": 510,
+    "target_length_coverage_pct": 100
+  },
+  "file": "/home/ale/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kicad_pcb",
+  "layers": 10,
+  "models": "Impedance from Forstén's 2D field solver for 510 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
+  "stackup": [
+    {
+      "cu_um": 35,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 52
+      },
+      "layer": "F.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 75
+      },
+      "layer": "In1.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 115
+      },
+      "layer": "In2.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 185
+      },
+      "layer": "In3.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 190
+      },
+      "layer": "In4.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 185
+      },
+      "layer": "In5.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 115
+      },
+      "layer": "In6.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 75
+      },
+      "layer": "In7.Cu"
+    },
+    {
+      "cu_um": 17,
+      "dielectric_below": {
+        "assumed": [],
+        "er": 4.1,
+        "material": "FR4",
+        "tand": 0.02,
+        "thickness_um": 52
+      },
+      "layer": "In8.Cu"
+    },
+    {
+      "cu_um": 35,
+      "dielectric_below": null,
+      "layer": "B.Cu"
+    }
+  ],
+  "stackup_from_file": true,
+  "warnings": [],
+  "field_solver_run": {
+    "planned": 510,
+    "from_cache": 0,
+    "solved_now": 510,
+    "failed_now": 0,
+    "not_solved": 0,
+    "seconds": 59.3,
+    "cache": "/home/ale/.cache/kisi/field-cache.json"
+  }
+}
