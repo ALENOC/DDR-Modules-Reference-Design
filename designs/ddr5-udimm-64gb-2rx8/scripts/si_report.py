@@ -103,6 +103,28 @@ def main():
                  "differential pair; a coupled reroute with the two conductors tuned together is "
                  "the fix. The single-ended CA and DATA classes are near 40 to 50 ohm.")
     lines.append("")
+    # Why DDR5_DATA only reaches ~23% within 5% of 40 ohm: quick check over the
+    # routed DQ channels. Every DQ net averages above the 42 ohm band edge, and
+    # the cross-sections are heterogeneous, so only a fraction of the length is
+    # in the 38-42 ohm window.
+    data_rows = [r for r in check["rows"] if r["class"] == "DDR5_DATA"]
+    if data_rows:
+        zm = [r["metrics"]["z_mean"] for r in data_rows]
+        zmin = min(r["metrics"]["z_min"] for r in data_rows)
+        zmax = max(r["metrics"]["z_max"] for r in data_rows)
+        mean_z = sum(zm) / len(zm)
+        inband = sum(1 for z in zm if 38.0 <= z <= 42.0)
+        dc = classes.get("DDR5_DATA")
+        wpct = dc["within_5pct"] * 100 if dc else 0
+        lines.append(
+            f"Why DDR5_DATA is only {wpct:.0f}% within 5% of 40 ohm: all {len(zm)} DQ nets average "
+            f"{min(zm):.0f} to {max(zm):.0f} ohm (mean {mean_z:.1f} ohm), i.e. above the 42 ohm upper "
+            f"edge of the +/-5% band, and only {inband} net means fall inside 38-42 ohm. The field "
+            f"solver cross-sections are heterogeneous (z_min {zmin:.0f}, z_max {zmax:.0f} ohm): the DQ "
+            f"lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and "
+            f"adjacent-copper loading and approach the edge connector into the region near J1 where the "
+            f"inner reference planes do not extend, lifting the mean above target.")
+        lines.append("")
 
     lines.append("## Channel check verdicts")
     lines.append("")
@@ -132,30 +154,39 @@ def main():
     lines.append("|---|---|---|---|---|")
     pairs = [("CK0_A", "CK0_A_P", "CK0_A_N"), ("CK0_B", "CK0_B_P", "CK0_B_N"),
              ("CK1_A", "CK1_A_P", "CK1_A_N"), ("CK1_B", "CK1_B_P", "CK1_B_N")]
-    worst_skew = 0.0
+    skews = {}
     for name, p, n in pairs:
         lp, ln = lengths.get(p, 0), lengths.get(n, 0)
         skew = abs(lp - ln)
-        worst_skew = max(worst_skew, skew)
+        skews[name] = skew
         lines.append(f"| {name} | {lp:.1f} | {ln:.1f} | {skew:.1f} | {skew*6:.0f} |")
+    over = sorted(((n, s) for n, s in skews.items() if s > 2.0), key=lambda t: -t[1])
+    worst_name, worst_skew = max(skews.items(), key=lambda t: t[1])
+    if over:
+        listed = ", ".join(f"{n} at {s:.1f} mm ({s*6:.0f} ps)" for n, s in over)
+        note = (f"{len(over)} CK pair{'s' if len(over) != 1 else ''} exceed 2 mm intra-pair skew: "
+                f"{listed}. The largest is {worst_name} at {worst_skew:.1f} mm. Length tuning the "
+                f"CK legs together is the remediation.")
+    else:
+        note = (f"All CK pairs are within 2 mm intra-pair skew (largest {worst_name} at "
+                f"{worst_skew:.1f} mm).")
     lines.append("")
-    lines.append(f"The largest intra-pair skew is {worst_skew:.1f} mm (about {worst_skew*6:.0f} ps). "
-                 "CK1_A is the outlier; the other pairs are within a couple of mm. Length tuning the "
-                 "CK legs together is the remediation.")
+    lines.append(note)
     lines.append("")
 
     lines.append("## CA fly-by routed lengths")
     lines.append("")
     lines.append("Total routed track length per command/address bus (the fly-by chain from the edge "
-                 "connector through the DRAM taps). The spread across a rank is the fly-by length "
-                 "mismatch the controller must absorb with the CA training.")
+                 "connector through the DRAM taps). The _A/_B suffix is the channel (0/1 are the ranks); "
+                 "the spread across a channel is the fly-by length mismatch the controller must absorb "
+                 "with the CA training.")
     lines.append("")
-    for rank in ("A", "B"):
-        bus = {k: v for k, v in lengths.items() if k.startswith("CA") and k.endswith("_" + rank)}
+    for chan in ("A", "B"):
+        bus = {k: v for k, v in lengths.items() if k.startswith("CA") and k.endswith("_" + chan)}
         if not bus:
             continue
         lo, hi = min(bus.values()), max(bus.values())
-        lines.append(f"Rank {rank}: {len(bus)} CA buses, {lo:.0f} to {hi:.0f} mm, spread {hi-lo:.0f} mm.")
+        lines.append(f"Channel {chan}: {len(bus)} CA buses, {lo:.0f} to {hi:.0f} mm, spread {hi-lo:.0f} mm.")
     lines.append("")
 
     lines.append("## Worst crosstalk (KiSI scan)")

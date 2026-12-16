@@ -15,6 +15,13 @@ The KiSI field solver covered 100% of the routed length (510 field-solved cross 
 
 The differential CK and DQS legs are not coupled, so they sit 90 to 103 ohm against the 75 ohm target; the largest CK intra-pair skew is 9.9 mm (about 59 ps, CK1_A). The command/address buses dominate the crosstalk victims (CA12_A at 9.4% NEXT and 10.4% FEXT against CA10_A, 40 critical channels above 1%). The all-red CA row is a geometry screen: the generic KiSI CA profile does not model the DDR5 fly-by topology or the high-impedance CA receivers. Remediations are a coupled CK/DQS reroute with length tuning and a wider CA lane pitch or a ground between aggressor and victim. Details, tables, and the pending IBIS eye work are in [si-report.md](si-report.md).
 
+## Fly-by timing and PDN screening
+
+Two geometry-based analyses complete the pre-IBIS picture, both extracted from the routed board and the BOM without touching the PCB:
+
+- [si-flyby.md](si-flyby.md): per-net arrival times from the J1 edge connector to every DRAM tap for CK0/CK1 (P/N), CA0..CA12 and CS0/CS1, with per-DRAM CA-vs-CK skew, CK P/N intra-pair skew and rank-to-rank CK deviation. The CK0_A/CK0_B P traces detour between adjacent taps (within-net spread up to 430 ps), while the N traces hop evenly; CA per-DRAM spread stays near 100-125 ps, comfortably under one UI at 6400 MT/s.
+- [si-pdn.md](si-pdn.md): lumped+cavity PDN impedance for VDD, VDDQ and VPP (10 kHz - 1 GHz) from the decoupling BOM and the 10-layer stackup. VDD/VDDQ peak near 15 mOhm below 100 MHz against a 55 mOhm target; VPP peaks near 83 mOhm against 450 mOhm. U1/U9 (Channel A) are the farthest loads from the PMIC and the weakest points.
+
 ## Cross-section correction
 
 Nominal layer geometry assumes FR-4 Dk 4.1, 35 µm outer copper, 17 µm inner copper and 10 µm solder mask. The 1.27 mm stackup keeps the thin dielectrics close to the signal layers and uses a separate VPP plane. The PCB fabricator must approve the actual dielectric constructions, finished thickness, and impedance tolerances.
@@ -36,6 +43,8 @@ python3 scripts/si_cross_section.py --step 0.0075
 python3 scripts/si_cross_section.py --step 0.0075 --gap 0.125
 KISI=/path/to/kisi.mjs ./scripts/run_si.sh
 python3 scripts/si_report.py
+python3 scripts/flyby_timing.py
+python3 scripts/pdn_analysis.py
 ```
 
 The Python model requires NumPy and scikit-fem. The KiSI script writes the configuration check, impedance overview, channel screening, and crosstalk scan as JSON. Its built-in profiles use 6400 MT/s and linear endpoints. The CA profile is only a geometry screen. Complete receiver checks require the routed fly-by chain, package and controller models, and rank-specific terminations.

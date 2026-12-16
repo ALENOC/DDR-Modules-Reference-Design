@@ -1,0 +1,63 @@
+{
+ "cavity_halfwave_mhz": 555.528457058262,
+ "inventory": {
+  "VDD": {
+   "avg_mount_l_nh": 0.8847058823529412,
+   "cavity_c_nf": 1.0511439388570083,
+   "counts": {
+    "100n C_0402": 16,
+    "1u C_0402": 16,
+    "47u 6.3V C_0805": 2
+   }
+  },
+  "VDDQ": {
+   "avg_mount_l_nh": 0.8847058823529412,
+   "cavity_c_nf": 1.3415278614613222,
+   "counts": {
+    "100n C_0402": 16,
+    "1u C_0402": 16,
+    "47u 6.3V C_0805": 2
+   }
+  },
+  "VPP": {
+   "avg_mount_l_nh": 0.8888888888888887,
+   "cavity_c_nf": 1.1012984247287942,
+   "counts": {
+    "100n C_0402": 16,
+    "47u 6.3V C_0805": 2
+   }
+  }
+ },
+ "plane_area_mm2": 3333.75,
+ "rails": {
+  "VDD": {
+   "z_peak_hi_mhz": 489.07870941395896,
+   "z_peak_hi_mohm": 101.60707989729404,
+   "z_peak_lo_mhz": 99.53962309984244,
+   "z_peak_lo_mohm": 14.919928622292568,
+   "z_peak_overall_mhz": 812.493021061403,
+   "z_peak_overall_mohm": 1004.706772539834
+  },
+  "VDDQ": {
+   "z_peak_hi_mhz": 489.07870941395896,
+   "z_peak_hi_mohm": 115.36373087345167,
+   "z_peak_lo_mhz": 99.53962309984244,
+   "z_peak_lo_mohm": 14.960879207878142,
+   "z_peak_overall_mhz": 723.9681140910877,
+   "z_peak_overall_mohm": 789.5041463527069
+  },
+  "VPP": {
+   "z_peak_hi_mhz": 489.07870941395896,
+   "z_peak_hi_mohm": 293.4667814745178,
+   "z_peak_lo_mhz": 6.391624053344006,
+   "z_peak_lo_mohm": 82.47476636103323,
+   "z_peak_overall_mhz": 630.3753153071295,
+   "z_peak_overall_mohm": 1995.0958441394298
+  }
+ },
+ "target_z_mohm": {
+  "VDD": 55.0,
+  "VDDQ": 55.0,
+  "VPP": 450.0
+ }
+}

@@ -17,6 +17,8 @@ Field solver covered 100% of the routed length over 510 field-solved cross secti
 
 The differential CK and DQS classes sit well above their 75 ohm target (worst Z mean 90 to 103 ohm) because the routed legs are not coupled as a differential pair; a coupled reroute with the two conductors tuned together is the fix. The single-ended CA and DATA classes are near 40 to 50 ohm.
 
+Why DDR5_DATA is only 23% within 5% of 40 ohm: all 72 DQ nets average 44 to 50 ohm (mean 46.2 ohm), i.e. above the 42 ohm upper edge of the +/-5% band, and only 0 net means fall inside 38-42 ohm. The field solver cross-sections are heterogeneous (z_min 18, z_max 238 ohm): the DQ lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and adjacent-copper loading and approach the edge connector into the region near J1 where the inner reference planes do not extend, lifting the mean above target.
+
 ## Channel check verdicts
 
 KiSI lane channel check: 0 green, 76 yellow, 38 red over 114 channels (DDR5 profiles, linear endpoints).
@@ -41,14 +43,14 @@ Total routed track length per clock leg. Intra-pair skew is the difference betwe
 | CK1_A | 73.5 | 63.6 | 9.9 | 59 |
 | CK1_B | 70.6 | 68.7 | 1.9 | 11 |
 
-The largest intra-pair skew is 9.9 mm (about 59 ps). CK1_A is the outlier; the other pairs are within a couple of mm. Length tuning the CK legs together is the remediation.
+2 CK pairs exceed 2 mm intra-pair skew: CK1_A at 9.9 mm (59 ps), CK0_A at 7.2 mm (43 ps). The largest is CK1_A at 9.9 mm. Length tuning the CK legs together is the remediation.
 
 ## CA fly-by routed lengths
 
-Total routed track length per command/address bus (the fly-by chain from the edge connector through the DRAM taps). The spread across a rank is the fly-by length mismatch the controller must absorb with the CA training.
+Total routed track length per command/address bus (the fly-by chain from the edge connector through the DRAM taps). The _A/_B suffix is the channel (0/1 are the ranks); the spread across a channel is the fly-by length mismatch the controller must absorb with the CA training.
 
-Rank A: 13 CA buses, 77 to 114 mm, spread 38 mm.
-Rank B: 13 CA buses, 76 to 113 mm, spread 37 mm.
+Channel A: 13 CA buses, 77 to 114 mm, spread 38 mm.
+Channel B: 13 CA buses, 76 to 113 mm, spread 37 mm.
 
 ## Worst crosstalk (KiSI scan)
 
