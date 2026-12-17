@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Generate the schematic, the board, the routing repair, and the verification reports.
+# Generate the schematic, the board, routing repair, accordion length tuning,
+# and final ERC/DRC verification reports.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p ../hardware ../docs
@@ -13,6 +14,8 @@ kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all 
     -o ../docs/drc.rpt "$project.kicad_pcb"
 # Repair pass: close the opens the first signal-routing pass leaves.
 python3 repair_routes.py
+# Length-tuning pass: insert 45-degree multi-lobe accordion serpentines (DRC-gated).
+python3 tune_lengths.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
 # Final verification reports.
 kicad-cli sch erc --severity-all -o ../docs/erc.rpt "$project.kicad_sch"
 kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all \

@@ -27,7 +27,9 @@ BOARD = os.path.join(ROOT, "hardware", "ddr5_udimm_64gb_2rx8.kicad_pcb")
 OUT_MD = os.path.join(ROOT, "docs", "si-flyby.md")
 OUT_JSON = os.path.join(ROOT, "docs", "si", "flyby.json")
 
-LAY = {P.F_Cu: "outer", P.B_Cu: "outer", 6: "inner", 8: "inner"}
+LAY = {P.F_Cu: "outer", P.B_Cu: "outer",
+       P.In1_Cu: "inner", P.In2_Cu: "inner", P.In3_Cu: "inner", P.In4_Cu: "inner",
+       P.In5_Cu: "inner", P.In6_Cu: "inner", P.In7_Cu: "inner", P.In8_Cu: "inner"}
 VEL = {"outer": 6.1, "inner": 7.0}
 
 DRAMS = ["U%d" % i for i in range(1, 17)]

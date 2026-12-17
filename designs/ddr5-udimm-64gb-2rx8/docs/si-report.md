@@ -6,29 +6,29 @@ Pre-production screening only: no measured stackup and no DDR5 IBIS models, so t
 
 ## Impedance screening
 
-Field solver covered 100% of the routed length over 606 field-solved cross sections (822 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
+Field solver covered 100% of the routed length over 599 field-solved cross sections (825 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
 
 | Class | nets | length (mm) | target (ohm) | within 5% | worst Z mean (ohm) |
 |---|---|---|---|---|---|
-| DDR5_DATA | 72 | 1550 | 40 | 70% | 48 |
-| DDR5_DQS (diff) | 16 | 380 | 75 | 69% | 86 |
-| DDR5_CK (diff) | 8 | 576 | 75 | 77% | 81 |
-| DDR5_CA | 30 | 2683 | 40 | 75% | 54 |
+| DDR5_DATA | 72 | 1813 | 40 | 77% | 48 |
+| DDR5_DQS (diff) | 16 | 434 | 75 | 73% | 84 |
+| DDR5_CK (diff) | 8 | 603 | 75 | 79% | 77 |
+| DDR5_CA | 30 | 2487 | 40 | 78% | 52 |
 
 The differential CK and DQS classes sit well above their 75 ohm target (worst Z mean 90 to 103 ohm) because the routed legs are not coupled as a differential pair; a coupled reroute with the two conductors tuned together is the fix. The single-ended CA and DATA classes are near 40 to 50 ohm.
 
-Why DDR5_DATA is only 70% within 5% of 40 ohm: all 72 DQ nets average 42 to 48 ohm (mean 44.2 ohm), i.e. above the 42 ohm upper edge of the +/-5% band, and only 1 net means fall inside 38-42 ohm. The field solver cross-sections are heterogeneous (z_min 18, z_max 238 ohm): the DQ lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and adjacent-copper loading and approach the edge connector into the region near J1 where the inner reference planes do not extend, lifting the mean above target.
+Why DDR5_DATA is only 77% within 5% of 40 ohm: all 72 DQ nets average 41 to 48 ohm (mean 42.8 ohm), i.e. above the 42 ohm upper edge of the +/-5% band, and only 27 net means fall inside 38-42 ohm. The field solver cross-sections are heterogeneous (z_min 18, z_max 238 ohm): the DQ lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and adjacent-copper loading and approach the edge connector into the region near J1 where the inner reference planes do not extend, lifting the mean above target.
 
 ## Channel check verdicts
 
-KiSI lane channel check: 11 green, 73 yellow, 30 red over 114 channels (DDR5 profiles, linear endpoints).
+KiSI lane channel check: 13 green, 72 yellow, 29 red over 114 channels (DDR5 profiles, linear endpoints).
 
 | Class | green | yellow | red |
 |---|---|---|---|
-| DDR5_DATA | 0 | 72 | 0 |
+| DDR5_DATA | 1 | 70 | 1 |
 | DDR5_DQS | 8 | 0 | 0 |
-| DDR5_CK | 3 | 1 | 0 |
-| DDR5_CA | 0 | 0 | 30 |
+| DDR5_CK | 4 | 0 | 0 |
+| DDR5_CA | 0 | 2 | 28 |
 
 The generic CA profile applies a fixed termination at every DRAM and does not model the DDR5 fly-by CA topology or the high-impedance CA receivers, so the all-red CA row is a geometry screen, not a sign-off verdict. The DATA, DQS and CK rows use the DDR5 data/clock profiles.
 
@@ -38,38 +38,38 @@ Total routed track length per clock leg. Intra-pair skew is the difference betwe
 
 | Pair | P leg (mm) | N leg (mm) | skew (mm) | skew (ps approx) |
 |---|---|---|---|---|
-| CK0_A | 71.6 | 70.8 | 0.8 | 5 |
-| CK0_B | 64.8 | 64.0 | 0.8 | 5 |
-| CK1_A | 69.3 | 69.3 | 0.0 | 0 |
-| CK1_B | 68.6 | 68.6 | 0.0 | 0 |
+| CK0_A | 72.5 | 72.5 | 0.0 | 0 |
+| CK0_B | 71.6 | 71.6 | 0.0 | 0 |
+| CK1_A | 70.7 | 70.7 | 0.0 | 0 |
+| CK1_B | 72.0 | 72.0 | 0.0 | 0 |
 
-All CK pairs are within 2 mm intra-pair skew (largest CK0_A at 0.8 mm).
+All CK pairs are within 2 mm intra-pair skew (largest CK1_A at 0.0 mm).
 
 ## CA fly-by routed lengths
 
 Total routed track length per command/address bus (the fly-by chain from the edge connector through the DRAM taps). The _A/_B suffix is the channel (0/1 are the ranks); the spread across a channel is the fly-by length mismatch the controller must absorb with the CA training.
 
-Channel A: 13 CA buses, 63 to 111 mm, spread 48 mm.
-Channel B: 13 CA buses, 61 to 96 mm, spread 36 mm.
+Channel A: 13 CA buses, 69 to 117 mm, spread 48 mm.
+Channel B: 13 CA buses, 63 to 107 mm, spread 44 mm.
 
 ## Worst crosstalk (KiSI scan)
 
-NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggressor swing, all aggressors summed, at a 40 ps rise. 24 channels are critical (above 1%), 114 victims total.
+NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggressor swing, all aggressors summed, at a 40 ps rise. 16 channels are critical (above 1%), 114 victims total.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DQS0_B_N | DQ4_B | 7.2 | 1.3 |
-| DQS2_A_N | DQ20_A | 6.8 | 1.3 |
-| DQS2_B_N | DQ20_B | 6.3 | 0.9 |
-| DQS0_A_N | DQ4_A | 6.2 | 0.9 |
-| DQS3_A_N | DM3_A_N | 3.1 | 2.3 |
-| CS0_B_N | ALERT_N | 2.9 | 0.8 |
-| CS0_A_N | ALERT_N | 2.7 | 0.9 |
-| CS1_B_N | ALERT_N | 2.7 | 0.9 |
-| CA10_B | DQ4_B | 2.5 | 1.9 |
-| CA8_B | CA10_B | 2.3 | 1.3 |
-| DQ4_B | CA10_B | 2.2 | 1.6 |
-| DM3_A_N | DQS3_A_P | 1.9 | 1.7 |
+| DQS0_B_N | DQ4_B | 7.8 | 1.1 |
+| DQS2_B_N | DQ20_B | 6.3 | 1.0 |
+| DQS0_A_N | DQ4_A | 5.7 | 0.6 |
+| DQS2_A_N | DQ20_A | 5.7 | 0.6 |
+| CA8_B | RESET_N | 3.4 | 1.4 |
+| DQ23_B | DM2_B_N | 3.0 | 1.8 |
+| DQ6_B | DM0_B_N | 2.4 | 2.6 |
+| DM0_B_N | DQ6_B | 2.1 | 2.4 |
+| CA10_B | CA8_B | 1.9 | 1.3 |
+| DQ14_A | DM1_A_N | 1.9 | 1.6 |
+| DQ14_B | DM1_B_N | 1.8 | 1.8 |
+| DM1_B_N | DQ14_B | 1.6 | 1.7 |
 
 The command/address buses dominate the crosstalk victims (CA12_A, CA2_A, CK0_A_N and neighbours at 5 to 10% of the swing). The CA lanes run close together through the reserved In2 lane; widening the lane pitch or adding a ground between aggressor and victim is the remediation.
 

@@ -23,7 +23,9 @@ FP_R = "Resistor_SMD:R_0402_1005Metric"
 FP_C = "Capacitor_SMD:C_0402_1005Metric"
 POWER_NETS = ("VIN_BULK", "GND", "VDD", "VDDQ", "VPP")
 LANE_X = {"A": (9.0, 20.0, 31.0, 42.0), "B": (88.0, 99.0, 110.0, 121.0)}
-DRAM_Y = 15.0
+DRAM_Y = 11.6
+CAP_Y = round(DRAM_Y - 7.4, 2)   # 4.2 mm (outer via @ 2.97 mm)
+ZQ_Y = round(DRAM_Y + 6.8, 2)    # 18.4 mm (opens 9.5 mm DQ/DM tuning bay)
 
 
 @dataclass
@@ -103,13 +105,13 @@ def build_parts():
                 r_ref = f"R{idx}"
                 add(r_ref, "Device:R", "240 1%", FP_R,
                     {"1": f"ZQ_{channel}{lane}_R{rank}", "2": "GND"}, sheet)
-                place[r_ref] = (x - 3.8, 22.4, 0, bool(rank))
+                place[r_ref] = (x - 3.8, ZQ_Y, 0, bool(rank))
                 for i, (rail, value) in enumerate((
                         ("VDD", "100n"), ("VDD", "1u"), ("VDDQ", "100n"),
                         ("VDDQ", "1u"), ("VPP", "100n"))):
                     c_ref = f"C{(idx - 1) * 5 + i + 1}"
                     add(c_ref, "Device:C", value, FP_C, {"1": rail, "2": "GND"}, sheet)
-                    place[c_ref] = (x - 3.5 + 1.75 * i, 7.6, 90, bool(rank))
+                    place[c_ref] = (x - 3.5 + 1.75 * i, CAP_Y, 90, bool(rank))
     add_parts(add)
     place.update(POWER_PLACEMENT)
     return parts, place

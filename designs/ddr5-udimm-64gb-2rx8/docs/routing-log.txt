@@ -1,4 +1,17 @@
 First signal routing pass: 0 failed branches or segments
-Repair pass (repair_routes.py): 0 unresolved endpoints; DRC 0 unconnected, 50 dangling vias, 0 dangling tracks
-Surgery pass (repair_routes.py): 0 endpoints left; DRC 0 unconnected, 50 dangling vias, 0 dangling tracks
-Prune pass (repair_routes.py): 4 dead tracks, 0 orphan vias removed
+Repair pass (repair_routes.py): 0 unresolved endpoints; DRC 0 unconnected, 47 dangling vias, 0 dangling tracks
+Surgery pass (repair_routes.py): 0 endpoints left; DRC 0 unconnected, 47 dangling vias, 0 dangling tracks
+Prune pass (repair_routes.py): 0 dead tracks, 0 orphan vias removed
+Length tuning (tune_lengths.py v2.4):
+[DQ/DM intra-byte]
+  Byte 0_A: spread  71.8 ->  71.8 ps (rms 19.8->18.5 ps, 3 nets / 4 meanders)
+  Byte 1_A: spread  46.9 ->  46.9 ps (rms 15.6->15.6 ps, 0 nets / 0 meanders)
+  Byte 2_A: spread  61.7 ->  61.7 ps (rms 20.5->19.5 ps, 1 nets / 1 meanders)
+  Byte 3_A: spread  60.3 ->  60.3 ps (rms 19.7->17.3 ps, 3 nets / 3 meanders)
+  Byte 0_B: spread  58.2 ->  58.2 ps (rms 19.1->16.6 ps, 3 nets / 4 meanders)
+  Byte 1_B: spread  77.0 ->  65.1 ps (rms 21.8->17.0 ps, 3 nets / 3 meanders)
+  Byte 2_B: spread  41.0 ->  41.0 ps (rms 14.5->15.2 ps, 3 nets / 4 meanders)
+  Byte 3_B: spread  40.0 ->  40.0 ps (rms 13.2->13.2 ps, 1 nets / 1 meanders)
+[CA/CS J1 feeds]
+  CA/CS Ch A (t_CK=229.9 ps): col-0 spread 164.1 -> 135.0 ps (6 meanders)
+  CA/CS Ch B (t_CK=231.0 ps): col-0 spread 168.1 -> 163.9 ps (2 meanders)

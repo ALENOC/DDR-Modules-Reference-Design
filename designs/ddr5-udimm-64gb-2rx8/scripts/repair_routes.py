@@ -1874,6 +1874,7 @@ def trim_dangling_tracks(board, report, project_dir, stem, tmpdir):
     """DRC-gated cleanup for any [track_dangling] stub: removes a flagged
     track segment ONLY if removing it strictly reduces [track_dangling]
     without increasing [unconnected_items] or adding clearance errors."""
+    os.makedirs(tmpdir, exist_ok=True)  # callers may pass a non-existent subdir
     for round_idx in range(3):
         flagged = parse_dangling_tracks(report)
         if not flagged:
