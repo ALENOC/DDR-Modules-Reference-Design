@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300">
+<rect width="760" height="300" fill="#ffffff"/>
+<text x="380.0" y="24" text-anchor="middle" font-size="15" font-family="Helvetica, Arial, sans-serif">DDR5 CK intra-pair P-N skew per DRAM (ps)</text>
+<rect x="68.0" y="230.8" width="26.0" height="9.2" fill="#1f77b4"/>
+<text x="80.9" y="225.8" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.4</text>
+<text x="80.9" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U1</text>
+<rect x="109.8" y="230.8" width="26.0" height="9.2" fill="#1f77b4"/>
+<text x="122.8" y="225.8" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.4</text>
+<text x="122.8" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U2</text>
+<rect x="151.7" y="230.8" width="26.0" height="9.2" fill="#1f77b4"/>
+<text x="164.7" y="225.8" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.4</text>
+<text x="164.7" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U3</text>
+<rect x="193.6" y="116.2" width="26.0" height="123.8" fill="#1f77b4"/>
+<text x="206.6" y="111.2" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+5.2</text>
+<text x="206.6" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U4</text>
+<rect x="235.5" y="124.1" width="26.0" height="115.9" fill="#ff7f0e"/>
+<text x="248.4" y="119.1" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+4.9</text>
+<text x="248.4" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U5</text>
+<rect x="277.3" y="124.1" width="26.0" height="115.9" fill="#ff7f0e"/>
+<text x="290.3" y="119.1" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+4.9</text>
+<text x="290.3" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U6</text>
+<rect x="319.2" y="124.1" width="26.0" height="115.9" fill="#ff7f0e"/>
+<text x="332.2" y="119.1" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+4.9</text>
+<text x="332.2" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U7</text>
+<rect x="361.1" y="222.9" width="26.0" height="17.1" fill="#ff7f0e"/>
+<text x="374.1" y="217.9" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
+<text x="374.1" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U8</text>
+<rect x="403.0" y="240.0" width="26.0" height="0.5" fill="#1f77b4"/>
+<text x="415.9" y="235.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.0</text>
+<text x="415.9" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U9</text>
+<rect x="444.8" y="240.0" width="26.0" height="0.5" fill="#1f77b4"/>
+<text x="457.8" y="235.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.0</text>
+<text x="457.8" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U10</text>
+<rect x="486.7" y="240.0" width="26.0" height="0.5" fill="#1f77b4"/>
+<text x="499.7" y="235.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.0</text>
+<text x="499.7" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U11</text>
+<rect x="528.6" y="240.0" width="26.0" height="0.5" fill="#1f77b4"/>
+<text x="541.6" y="235.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.0</text>
+<text x="541.6" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U12</text>
+<rect x="570.5" y="222.9" width="26.0" height="17.1" fill="#ff7f0e"/>
+<text x="583.4" y="217.9" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
+<text x="583.4" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U13</text>
+<rect x="612.3" y="222.9" width="26.0" height="17.1" fill="#ff7f0e"/>
+<text x="625.3" y="217.9" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
+<text x="625.3" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U14</text>
+<rect x="654.2" y="222.9" width="26.0" height="17.1" fill="#ff7f0e"/>
+<text x="667.2" y="217.9" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
+<text x="667.2" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U15</text>
+<rect x="696.1" y="222.9" width="26.0" height="17.1" fill="#ff7f0e"/>
+<text x="709.1" y="217.9" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
+<text x="709.1" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U16</text>
+<text x="60" y="285" text-anchor="start" font-size="10" fill="#222222" font-family="Helvetica, Arial, sans-serif">max P-N skew 5.2 ps; within-net CK spread: CK0_A 246 ps; CK0_B 246 ps; CK1_A 241 ps; CK1_B 241 ps</text>
+</svg>
