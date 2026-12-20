@@ -6,39 +6,26 @@ Pre-production screening only: no measured stackup and no DDR5 IBIS models, so t
 
 ## Impedance screening
 
-Field solver covered 100% of the routed length over 599 field-solved cross sections (826 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
+Field solver covered 100% of the routed length over 592 field-solved cross sections (824 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
 
 | Class | nets | length (mm) | target (ohm) | within 5% | worst Z mean (ohm) |
 |---|---|---|---|---|---|
-| DDR5_DATA | 72 | 1813 | 40 | 77% | 48 |
-| DDR5_DQS (diff) | 16 | 434 | 75 | 73% | 84 |
-| DDR5_CK (diff) | 8 | 603 | 75 | 79% | 77 |
-| DDR5_CA | 30 | 2487 | 40 | 78% | 52 |
+| DDR5_DATA | 72 | 1813 | 40 | 77% | 44 |
+| DDR5_DQS (diff) | 16 | 434 | 75 | 74% | 79 |
+| DDR5_CK (diff) | 8 | 603 | 75 | 80% | 76 |
+| DDR5_CA | 30 | 2487 | 40 | 78% | 51 |
 
-The differential CK and DQS classes sit above their 75 ohm target (worst Z mean 77 to 84 ohm); the routed legs are coupled (W/GAP tuned together), and the residual rise comes from solder-mask and adjacent-copper loading. The single-ended CA and DATA classes are near 40 to 55 ohm.
+The differential CK and DQS classes sit above their 75 ohm target (worst Z mean 76 to 79 ohm); the routed legs are coupled (W/GAP tuned together), and the residual rise comes from solder-mask and adjacent-copper loading. The single-ended CA and DATA classes are near 40 to 55 ohm.
 
-Why DDR5_DATA is only 77% within 5% of 40 ohm: the per-layer routing geometry is already uniform, so neither the 77% nor the 47.7 ohm worst-net mean comes from a layer-to-layer Z0 step. The KiSI field-solved representative cross sections of all four DATA layers sit within 0.2% of the 40 ohm target:
-
-| Layer | DATA width | Dielectric above / below (mm) | Reference plane(s) | Field-solved Z0, uniform section | DATA routed length |
-|---|---|---|---|---|---|
-| F.Cu | 0.120 mm (0.100 mm neck-down) | mask + air / 0.052 | In1 GND | 39.94 ohm | 367.7 mm (25.4%) |
-| In2.Cu | 0.108 mm | 0.075 / 0.115 | In1 GND / In3 VDD | 39.94 ohm | 351.6 mm (24.3%) |
-| In7.Cu | 0.108 mm | 0.115 / 0.075 | In6 VDDQ / In8 GND | 39.98 ohm | 374.7 mm (25.9%) |
-| B.Cu | 0.120 mm (0.100 mm neck-down) | 0.052 / mask + air | In8 GND | 39.94 ohm | 351.1 mm (24.3%) |
-
-Layer lengths are routed-segment geometry (1445 mm total); the KiSI class length of 1813 mm also counts the pad/via transition portions. The 72 net means spread 41.3 to 47.7 ohm (average 42.8) because every net carries about 2.6-3.5 mm of out-of-band solved length: the 0.100 mm neck-downs solve near 47-50 ohm and the J1/BGA pad-via transitions spike to 238 ohm (DQ25_B) and dip to 18 ohm, with the above-42-ohm bucket dominating at 2.3-3.2 mm per net. Only 27 of 72 net means (37.5%) fall inside 38-42 ohm; that per-net-mean share is a different metric from the 77% length share, which is unchanged from the committed baseline.
-
-The 77% -> 37% collapse quoted in earlier reviews was the rolled-back dielectric experiment that thinned the outer-layer prepreg from 0.052 mm to 0.046 mm: the outer uniform Z0 fell from 39.94 to about 37 ohm (0.914 scaling of the 40.5 ohm cross-section model), i.e. below the 38 ohm lower band edge, so the outer-layer mass (F.Cu + B.Cu, 49.7% of DATA length) left the band while the inner In2/In7 sections stayed at 39.94-39.98 ohm; DQS fell 73% -> 20% for the same reason (coupled outer pairs under the 71.25 ohm edge) and DQ7_A's eye degraded 0.399 -> 0.387. The stackup was restored and 77% re-verified.
-
-Widening the DATA trunks is therefore not indicated and was not applied: all four layers already solve at 39.94-39.98 ohm inside the 40-42 ohm band, and any widening would push the 77% in-band mass below the 38 ohm edge. The mean is lifted only by the connector/BGA transition regions, where the reference planes cannot extend to the pins. DQ7_A's red is an eye-margin borderline (eye_h 0.399 vs 0.40) with z_mean 41.7 ohm inside the band — not impedance-driven, so no width change alters it.
+Why DDR5_DATA reaches only 77% of its cross-sections within 5% of 40 ohm: the 72 DQ net means span 38 to 44 ohm (mean 39.6 ohm) and 62 net means fall inside the 38-42 ohm band. The field-solver cross-sections are heterogeneous (z_min 13, z_max 238 ohm). The DQ lines are outer-layer microstrip sections referenced to In1/In8; with those GND planes extended to the card-edge clearance limit the J1 breakout region is fully referenced, so the remaining spread is cross-section heterogeneity (microstrip/stripline transitions and adjacent-copper loading), not an unreferenced connector region.
 
 ## Channel check verdicts
 
-KiSI lane channel check: 13 green, 72 yellow, 29 red over 114 channels (DDR5 profiles, linear endpoints).
+KiSI lane channel check: 14 green, 71 yellow, 29 red over 114 channels (DDR5 profiles, linear endpoints).
 
 | Class | green | yellow | red |
 |---|---|---|---|
-| DDR5_DATA | 1 | 70 | 1 |
+| DDR5_DATA | 2 | 69 | 1 |
 | DDR5_DQS | 8 | 0 | 0 |
 | DDR5_CK | 4 | 0 | 0 |
 | DDR5_CA | 0 | 2 | 28 |
@@ -67,29 +54,29 @@ Channel B: 13 CA buses, 63 to 107 mm, spread 44 mm.
 
 ## Worst crosstalk (KiSI scan)
 
-NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggressor swing, all aggressors summed, at a 40 ps rise. 16 channels are critical (above 1%), 114 victims total.
+NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggressor swing, all aggressors summed, at a 40 ps rise. 12 channels are critical (above 1%), 114 victims total.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DQS0_B_N | DQ4_B | 7.8 | 1.1 |
-| DQS2_B_N | DQ20_B | 6.3 | 1.0 |
-| DQS0_A_N | DQ4_A | 5.7 | 0.6 |
-| DQS2_A_N | DQ20_A | 5.7 | 0.6 |
 | CA8_B | RESET_N | 3.4 | 1.4 |
 | DQ23_B | DM2_B_N | 3.0 | 1.8 |
 | DQ6_B | DM0_B_N | 2.4 | 2.6 |
 | DM0_B_N | DQ6_B | 2.1 | 2.4 |
-| CA10_B | CA8_B | 1.9 | 1.3 |
+| CA10_B | CA8_B | 1.9 | 1.4 |
 | DQ14_A | DM1_A_N | 1.9 | 1.6 |
 | DQ14_B | DM1_B_N | 1.8 | 1.8 |
 | DM1_B_N | DQ14_B | 1.6 | 1.7 |
+| DM2_B_N | DQ23_B | 0.7 | 1.4 |
+| DM1_A_N | DQ14_A | 1.2 | 1.4 |
+| DQ31_B | DQ29_B | 1.2 | 0.2 |
+| DM2_A_N | DQ22_A | 1.0 | 0.7 |
 
 The command/address buses dominate the crosstalk victims (CA12_A, CA2_A, CK0_A_N and neighbours at 5 to 10% of the swing). The CA lanes run close together through the reserved In2 lane; widening the lane pitch or adding a ground between aggressor and victim is the remediation.
 
 ## Pending
 
 - Receiver eye and return loss: need DDR5 IBIS models for the SK hynix H5CG58MGBDX051 DRAM and the host controller; none are publicly redistributable, so the eye is not computed here.
-- DQS-to-DQ spacing: the worst NEXT stays at 7.8% (DQS0_B_N from DQ4_B). Controlled layer-swap runs on copies of the routed board localize the coupling in the coplanar F.Cu J1-exit descents, not in the DRAM BGA fanout (the earlier fanout localisation is retracted). KiSI's own per-pair output for DQS0_B_N at 40 ps rise (field-solved) lists DQ4_B at 2.19 mm minimum gap / 1.175 mm parallel (NEXT 5.05%), DQ1_B at 1.34 mm / 1.175 mm (2.14%), DQ6_B at 0.51 mm / 1.45 mm (0.43%) and DM0_B_N at 0.29 mm / 1.70 mm (0.10%), summing to 7.72%; the copper-to-copper approach in the exit descents is 0.64-0.92 mm (DQS0_B_P to DQ4_B, both F.Cu). Moving the DQ4_B In7 fanout segments changes nothing (7.727% -> 7.727%), ruling the fanout out; moving the DQS0_B_N F.Cu exit stretch (design y >= 26 mm) to the In1-shielded In2 stripline drops the pair to 0.53%, and moving all its F.Cu segments to In2 drops the total to 0.098%. The shielded-layer fix cannot be committed on the DQS side as routed copper: the N/P conductors run 0.26 mm apart and cannot each terminate in a via inside the J1 escape corridor (nearest foreign copper there is the DM0_B_N B.Cu descent, 0.17-0.43 mm from the DQS descent column); the full-build attempt with vias at the pin corner and at the descent bottom produced 17 unconnected pads (DM0-3_A/B, VIN_BULK) and 225 DRC violations dominated by solder-mask bridges between the new DQS vias and the adjacent GND/DM J1 pads, and was rolled back. The remaining JEDEC raw-card lever is the aggressor side: re-layer the eight DQ exits that run coplanar beside the DQS descents (DQ4_B, DQ1_B, DQ4_A, DQ1_A, DQ20_B, DQ17_B, DQ20_A, DQ17_A) onto In2/In7 with each transition via on the net's own pad column. KiSI sensitivity runs: moving only the dominant aggressor DQ4_B off the outer layer drops DQS0_B_N from 7.72% to 2.67%; moving all four critical DQS lanes' exits to In2 (sensitivity-only, no vias) removes every DQS victim from the critical list (16 -> 12 criticals, worst NEXT becoming CA8_B <- RESET_N 3.38%) with the impedance summary unchanged (13 green / 72 yellow / 29 red, all DQS/CK green). Three earlier routing-level remediations were tried and rolled back (halo +/-0.70 mm cost 6.0: 7.3% but 3 new DATA reds; halo extended to the J1 exit: 7.3% but +1 dangling via and one green-to-yellow channel; escape-via corner bias away from the neighbour: 3 unconnected pads). The KiSI engine is a compiled WASM bundle (kisi.mjs exposes no readable crosstalk formulas), so these parameters come from the solver's own per-pair output and the perturbation runs.
+- DQS-to-DQ spacing: resolved at the plane level. The 7.8% NEXT (DQS0_B_N from DQ4_B) came from the unshielded F.Cu J1 breakout above the In1/In8 GND pullback at y=78.55; extending both planes under the J1 breakout (stopping at y=80.25, i.e. 0.50 mm short of the beveled card-edge ends at y=80.75, 1.00 mm at the centre edge y=81.25) dropped all eight DQS NEXT to <=0.57% (DQS0_B_N 0.56%, DQS2_B_N 0.57%). The worst NEXT overall is now CA8_B at 3.38% (aggressor RESET_N), a CA-group routing-geometry constraint rather than the J1 DQ column. Earlier routing-level remediations (halo +/-0.70 mm: 7.3% but 3 new DATA reds; halo to the J1 exit: 7.3% but +1 dangling via; escape-via corner bias: 3 unconnected pads) are superseded by the plane extension.
 - CA fly-by eye: a dedicated fly-by model with the routed chain, package and controller models, and rank-specific terminations.
 - Measured stackup and impedance tolerance from the fabricator.
 

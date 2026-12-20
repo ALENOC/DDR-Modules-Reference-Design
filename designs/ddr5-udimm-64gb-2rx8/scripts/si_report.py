@@ -113,10 +113,10 @@ def main():
     else:
         lines.append("The differential and single-ended classes are summarized in the table above.")
     lines.append("")
-    # Why DDR5_DATA only reaches ~23% within 5% of 40 ohm: quick check over the
-    # routed DQ channels. Every DQ net averages above the 42 ohm band edge, and
-    # the cross-sections are heterogeneous, so only a fraction of the length is
-    # in the 38-42 ohm window.
+    # Why DDR5_DATA only reaches ~77% of cross-sections within 5% of 40 ohm:
+    # quick check over the routed DQ channels. The DQ net means straddle the
+    # 42 ohm band edge and the cross-sections are heterogeneous, so only a
+    # fraction of the routed length sits in the 38-42 ohm window.
     data_rows = [r for r in check["rows"] if r["class"] == "DDR5_DATA"]
     if data_rows:
         zm = [r["metrics"]["z_mean"] for r in data_rows]
@@ -127,13 +127,14 @@ def main():
         dc = classes.get("DDR5_DATA")
         wpct = dc["within_5pct"] * 100 if dc else 0
         lines.append(
-            f"Why DDR5_DATA is only {wpct:.0f}% within 5% of 40 ohm: all {len(zm)} DQ nets average "
-            f"{min(zm):.0f} to {max(zm):.0f} ohm (mean {mean_z:.1f} ohm), i.e. above the 42 ohm upper "
-            f"edge of the +/-5% band, and only {inband} net means fall inside 38-42 ohm. The field "
-            f"solver cross-sections are heterogeneous (z_min {zmin:.0f}, z_max {zmax:.0f} ohm): the DQ "
-            f"lines run on the outer-layer reference (~40.5 ohm uniform) but pick up solder-mask and "
-            f"adjacent-copper loading and approach the edge connector into the region near J1 where the "
-            f"inner reference planes do not extend, lifting the mean above target.")
+            f"Why DDR5_DATA reaches only {wpct:.0f}% of its cross-sections within 5% of 40 ohm: the "
+            f"{len(zm)} DQ net means span {min(zm):.0f} to {max(zm):.0f} ohm (mean {mean_z:.1f} ohm) "
+            f"and {inband} net means fall inside the 38-42 ohm band. The field-solver cross-sections "
+            f"are heterogeneous (z_min {zmin:.0f}, z_max {zmax:.0f} ohm). The DQ lines are outer-layer "
+            f"microstrip sections referenced to In1/In8; with those GND planes extended to the "
+            f"card-edge clearance limit the J1 breakout region is fully referenced, so the remaining "
+            f"spread is cross-section heterogeneity (microstrip/stripline transitions and "
+            f"adjacent-copper loading), not an unreferenced connector region.")
         lines.append("")
 
     lines.append("## Channel check verdicts")
@@ -224,16 +225,17 @@ def main():
     lines.append("- Receiver eye and return loss: need DDR5 IBIS models for the SK hynix "
                  "H5CG58MGBDX051 DRAM and the host controller; none are publicly redistributable, so "
                  "the eye is not computed here.")
-    lines.append("- DQS-to-DQ spacing: the worst NEXT stays at 7.8% (DQS0_B_N from DQ4_B). The "
-                 "coupling is localized in the DRAM BGA fanout: KiSI reports a 1.18 mm parallel "
-                 "stretch, and the footprint fixes DQS0_B_N to DQ4_B 1.13 mm apart pad-to-pad "
-                 "(U5/U13, 0.8 mm ball pitch); the escape vias land 1.13 mm apart at U13 and the "
-                 "In7 fanout runs 1.2 mm parallel at 1.10 mm centre spacing. Three routing-level "
-                 "remediations were tried and rolled back (halo +/-0.70 mm cost 6.0: 7.3% but 3 new "
-                 "DATA reds; halo extended to the J1 exit: 7.3% but +1 dangling via and one "
-                 "green-to-yellow channel; escape-via corner bias away from the neighbour: 3 "
-                 "unconnected pads). The remaining lever is footprint-level (ball mapping or wider "
-                 "BGA pitch), not routing.")
+    lines.append("- DQS-to-DQ spacing: resolved at the plane level. The 7.8% NEXT (DQS0_B_N from "
+                 "DQ4_B) came from the unshielded F.Cu J1 breakout above the In1/In8 GND pullback at "
+                 "y=78.55; extending both planes under the J1 breakout (stopping at y=80.25, i.e. "
+                 "0.50 mm short of the beveled card-edge ends at y=80.75, 1.00 mm at the centre edge "
+                 "y=81.25) dropped "
+                 "all eight DQS NEXT to <=0.57% (DQS0_B_N 0.56%, DQS2_B_N 0.57%). The worst NEXT "
+                 "overall is now CA8_B at 3.38% (aggressor RESET_N), a CA-group routing-geometry "
+                 "constraint rather than the J1 DQ column. Earlier routing-level remediations "
+                 "(halo +/-0.70 mm: 7.3% but 3 new DATA reds; halo to the J1 exit: 7.3% but +1 "
+                 "dangling via; escape-via corner bias: 3 unconnected pads) are superseded by the "
+                 "plane extension.")
     lines.append("- CA fly-by eye: a dedicated fly-by model with the routed chain, package and "
                  "controller models, and rank-specific terminations.")
     lines.append("- Measured stackup and impedance tolerance from the fabricator.")

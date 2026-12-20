@@ -1,14 +1,11 @@
 ** Drc report for ddr5_udimm_64gb_2rx8.kicad_pcb **
-** Created on 2026-12-20T16:45:12 **
+** Created on 2026-12-20T21:18:40 **
 ** Report includes: Errors, Warnings, Exclusions **
 
 ** Found 47 DRC violations **
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(158.8000 mm, 66.8000 mm): Via [ZQ_B2_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(136.8000 mm, 66.8000 mm): Via [ZQ_B0_R0] on F.Cu - B.Cu
+    @(68.8000 mm, 66.8000 mm): Via [ZQ_A1_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(78.2000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
@@ -89,7 +86,28 @@
     @(77.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
+    @(158.8000 mm, 66.8000 mm): Via [ZQ_B2_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(79.8000 mm, 66.8000 mm): Via [ZQ_A2_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(147.8000 mm, 66.8000 mm): Via [ZQ_B1_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(57.8000 mm, 66.8000 mm): Via [ZQ_A0_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
     @(79.8000 mm, 64.4000 mm): Via [DM2_A_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(90.8000 mm, 66.8000 mm): Via [ZQ_A3_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(136.8000 mm, 66.8000 mm): Via [ZQ_B0_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(169.8000 mm, 66.8000 mm): Via [ZQ_B3_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(79.0000 mm, 61.2000 mm): Via [CS1_A_N] on F.Cu - B.Cu
@@ -116,34 +134,16 @@
     @(169.0000 mm, 61.2000 mm): Via [CS1_B_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(169.8000 mm, 66.8000 mm): Via [ZQ_B3_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(68.8000 mm, 66.8000 mm): Via [ZQ_A1_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(79.8000 mm, 66.8000 mm): Via [ZQ_A2_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(147.8000 mm, 66.8000 mm): Via [ZQ_B1_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(57.8000 mm, 66.8000 mm): Via [ZQ_A0_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(90.8000 mm, 66.8000 mm): Via [ZQ_A3_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
     @(139.2000 mm, 66.8000 mm): Via [ZQ_B0_R1] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(161.2000 mm, 66.8000 mm): Via [ZQ_B2_R1] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(82.2000 mm, 66.8000 mm): Via [ZQ_A2_R1] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(60.2000 mm, 66.8000 mm): Via [ZQ_A0_R1] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(161.2000 mm, 66.8000 mm): Via [ZQ_B2_R1] on F.Cu - B.Cu
 
 ** Found 0 unconnected pads **
 

@@ -9,42 +9,42 @@
       "rough_formula_mm": 0,
       "target_ohm": 40,
       "target_source": "user",
-      "within_5pct": 0.7781485058954201,
+      "within_5pct": 0.7793906368602038,
       "worst": [
         {
           "net": "CA9_B",
           "within_5pct": 0.787122577329468,
           "z_max": 238.34864687644514,
-          "z_mean": 52.01503382187239,
-          "z_min": 17.980441959562018
+          "z_mean": 50.66030713212436,
+          "z_min": 12.994445945145422
         },
         {
           "net": "CA9_A",
-          "within_5pct": 0.8103375733983392,
+          "within_5pct": 0.8118494755599458,
           "z_max": 238.34864687644514,
-          "z_mean": 51.56995243944874,
-          "z_min": 17.980441959562018
+          "z_mean": 50.36524536597715,
+          "z_min": 12.994445945145422
         },
         {
           "net": "CA6_B",
           "within_5pct": 0.7722098947111627,
           "z_max": 238.34864687644514,
-          "z_mean": 47.54214183948897,
-          "z_min": 17.980441959562018
+          "z_mean": 45.94158241720681,
+          "z_min": 12.994445945145422
         },
         {
           "net": "CA6_A",
-          "within_5pct": 0.7930273832718924,
+          "within_5pct": 0.7957155543263613,
           "z_max": 238.34864687644514,
-          "z_mean": 47.17883242079242,
-          "z_min": 17.980441959562018
+          "z_mean": 45.62886054559526,
+          "z_min": 12.994445945145422
         },
         {
           "net": "CS0_A_N",
-          "within_5pct": 0.7505600721242256,
+          "within_5pct": 0.7526770493140761,
           "z_max": 238.34864687644514,
-          "z_mean": 44.2523882919515,
-          "z_min": 17.980441959562018
+          "z_mean": 43.02662350269145,
+          "z_min": 12.994445945145422
         }
       ]
     },
@@ -56,42 +56,42 @@
       "rough_formula_mm": 0,
       "target_ohm": 75,
       "target_source": "user",
-      "within_5pct": 0.791032438304511,
+      "within_5pct": 0.7967464065362934,
       "worst": [
         {
           "net": "CK1_B_N",
-          "within_5pct": 0.7846420268929045,
+          "within_5pct": 0.7903311423599525,
           "z_max": 178.1576666678496,
-          "z_mean": 77.34072328854724,
-          "z_min": 35.34692174628772
+          "z_mean": 76.13118042561516,
+          "z_min": 25.345840256669874
         },
         {
           "net": "CK1_A_N",
-          "within_5pct": 0.7706846124359116,
+          "within_5pct": 0.7764811425259448,
           "z_max": 178.1576666678496,
-          "z_mean": 77.32399390802576,
-          "z_min": 35.34692174628772
+          "z_mean": 76.09109477643032,
+          "z_min": 25.345840256669874
+        },
+        {
+          "net": "CK1_B_P",
+          "within_5pct": 0.8037961027352007,
+          "z_max": 88.11252679999598,
+          "z_mean": 74.12310625149358,
+          "z_min": 25.345840256669874
+        },
+        {
+          "net": "CK1_A_P",
+          "within_5pct": 0.7893828238158017,
+          "z_max": 88.11252679999598,
+          "z_mean": 74.21029411990303,
+          "z_min": 25.345840256669874
         },
         {
           "net": "CK0_A_P",
-          "within_5pct": 0.803995570728614,
+          "within_5pct": 0.809644857978071,
           "z_max": 190.647949621516,
-          "z_mean": 76.91989864087482,
-          "z_min": 35.34692174628772
-        },
-        {
-          "net": "CK0_B_P",
-          "within_5pct": 0.8085674636580694,
-          "z_max": 190.647949621516,
-          "z_mean": 76.51186766066436,
-          "z_min": 35.34692174628772
-        },
-        {
-          "net": "CK0_B_N",
-          "within_5pct": 0.7883339227145078,
-          "z_max": 109.24959857426963,
-          "z_mean": 76.07717576257004,
-          "z_min": 35.34692174628772
+          "z_mean": 75.71896606021126,
+          "z_min": 25.345840256669874
         }
       ]
     },
@@ -109,36 +109,36 @@
           "net": "DQ25_B",
           "within_5pct": 0.7119192669812168,
           "z_max": 238.34864687644514,
-          "z_mean": 47.73903589130414,
-          "z_min": 17.980441959562018
+          "z_mean": 44.314357789477825,
+          "z_min": 12.994445945145422
         },
         {
           "net": "DQ9_A",
           "within_5pct": 0.6983402193035012,
           "z_max": 238.34864687644514,
-          "z_mean": 46.26564026642681,
-          "z_min": 17.980441959562018
-        },
-        {
-          "net": "DQ25_A",
-          "within_5pct": 0.7443206754622125,
-          "z_max": 238.34864687644514,
-          "z_mean": 45.52893740629039,
-          "z_min": 17.980441959562018
-        },
-        {
-          "net": "DQ29_A",
-          "within_5pct": 0.7358713865710348,
-          "z_max": 238.34864687644514,
-          "z_mean": 45.120525542075406,
-          "z_min": 17.980441959562018
+          "z_mean": 42.88603726730194,
+          "z_min": 12.994445945145422
         },
         {
           "net": "DQ29_B",
           "within_5pct": 0.7776824605828526,
           "z_max": 238.34864687644514,
-          "z_mean": 45.09413560689231,
-          "z_min": 17.980441959562018
+          "z_mean": 42.3363283615416,
+          "z_min": 12.994445945145422
+        },
+        {
+          "net": "DQ19_A",
+          "within_5pct": 0.8011150852300307,
+          "z_max": 63.00449015716578,
+          "z_mean": 37.788311792216426,
+          "z_min": 12.994445945145422
+        },
+        {
+          "net": "DQ19_B",
+          "within_5pct": 0.7679883326782361,
+          "z_max": 63.00449015716578,
+          "z_mean": 37.8792273548858,
+          "z_min": 12.994445945145422
         }
       ]
     },
@@ -150,42 +150,42 @@
       "rough_formula_mm": 0,
       "target_ohm": 75,
       "target_source": "user",
-      "within_5pct": 0.7339136952674514,
+      "within_5pct": 0.7441672597053224,
       "worst": [
         {
+          "net": "DQS3_A_P",
+          "within_5pct": 0.7456902168253263,
+          "z_max": 191.87247591905134,
+          "z_mean": 70.77991918526938,
+          "z_min": 25.345840256669874
+        },
+        {
           "net": "DQS2_A_N",
-          "within_5pct": 0.6784214357138802,
+          "within_5pct": 0.6928277166830938,
           "z_max": 476.6972937528903,
-          "z_mean": 83.94974485731213,
-          "z_min": 35.34692174628772
+          "z_mean": 78.91296285359947,
+          "z_min": 25.345840256669874
         },
         {
-          "net": "DQS0_A_N",
-          "within_5pct": 0.7143471129971457,
-          "z_max": 476.6972937528903,
-          "z_mean": 82.58883275152114,
-          "z_min": 35.34692174628772
+          "net": "DQS1_B_P",
+          "within_5pct": 0.7913864820800038,
+          "z_max": 191.87247591905134,
+          "z_mean": 71.12469772805746,
+          "z_min": 25.345840256669874
         },
         {
-          "net": "DQS3_A_N",
-          "within_5pct": 0.6755037860556835,
-          "z_max": 476.6972937528903,
-          "z_mean": 82.57429762866961,
-          "z_min": 35.34692174628772
+          "net": "DQS0_B_P",
+          "within_5pct": 0.7988094884034777,
+          "z_max": 191.87247591905134,
+          "z_mean": 71.16373161715076,
+          "z_min": 25.345840256669874
         },
         {
-          "net": "DQS2_B_N",
-          "within_5pct": 0.7159529605748972,
-          "z_max": 476.6972937528903,
-          "z_mean": 82.48131755064867,
-          "z_min": 35.34692174628772
-        },
-        {
-          "net": "DQS1_A_N",
-          "within_5pct": 0.6916890530112768,
-          "z_max": 476.6972937528903,
-          "z_mean": 82.31565822236672,
-          "z_min": 35.34692174628772
+          "net": "DQS2_A_P",
+          "within_5pct": 0.7396081801148654,
+          "z_max": 191.87247591905134,
+          "z_mean": 71.18238749368157,
+          "z_min": 25.345840256669874
         }
       ]
     }
@@ -198,13 +198,13 @@
     "warnings": []
   },
   "field_solver": {
-    "cross_sections": 826,
-    "cross_sections_field": 599,
+    "cross_sections": 824,
+    "cross_sections_field": 592,
     "target_length_coverage_pct": 100
   },
   "file": "/home/ale/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kicad_pcb",
   "layers": 10,
-  "models": "Impedance from Forstén's 2D field solver for 599 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
+  "models": "Impedance from Forstén's 2D field solver for 592 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
   "stackup": [
     {
       "cu_um": 35,
@@ -314,12 +314,12 @@
   "stackup_from_file": true,
   "warnings": [],
   "field_solver_run": {
-    "planned": 599,
-    "from_cache": 599,
-    "solved_now": 0,
+    "planned": 592,
+    "from_cache": 589,
+    "solved_now": 3,
     "failed_now": 0,
     "not_solved": 0,
-    "seconds": 0,
+    "seconds": 8.9,
     "cache": "/home/ale/.cache/kisi/field-cache.json"
   }
 }

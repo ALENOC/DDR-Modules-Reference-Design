@@ -123,9 +123,17 @@ def _planes(board, point):
             zone.SetPadConnection(P.ZONE_CONNECTION_FULL)
             outline = zone.Outline()
             outline.NewOutline()
-            # Outer reference GND planes extend to y=28.55 mm (0.10 mm above J1
-            # gold finger tops at 28.65 mm) to minimize the unreferenced J1 stub.
-            y_bot = 28.55 if layer in (P.In1_Cu, P.In8_Cu) else 27.8
+            # Outer reference GND planes (In1/In8) extend under the J1 breakout
+            # but stop 0.50 mm short of the closest Edge.Cuts point. The J1-side
+            # outline is beveled (DDR5 UDIMM): the ends sit at y=30.75 mm local
+            # (80.75 mm board) and only the centre spans reach y=31.25 mm local
+            # (81.25 mm board). The limiting edge over the full-width plane is the
+            # beveled end at 30.75 mm, so the plane stops at 30.75 - 0.50 = 30.25 mm
+            # local (80.25 mm board) -> 0.50 mm copper-to-edge at the bevel and
+            # 1.00 mm at the centre. All F.Cu/B.Cu J1 breakout risers (y <= 29.83 mm
+            # local) stay fully referenced, so the DQS NEXT fix is preserved.
+            # Inner planes (In5 GND, VDD/VDDQ/VPP) stay at 27.8 mm.
+            y_bot = 30.25 if layer in (P.In1_Cu, P.In8_Cu) else 27.8
             for xy in ((0, 0), (D.CARD_W, 0), (D.CARD_W, y_bot), (0, y_bot)):
                 corner = point(*xy)
                 outline.Append(corner.x, corner.y)
