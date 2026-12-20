@@ -20,6 +20,8 @@ HW = D.HERE.parent / "hardware"
 ORIGIN = (50.0, 50.0)
 STOCK_FP = Path(os.environ.get("KICAD10_FOOTPRINT_DIR", "/usr/share/kicad/footprints"))
 LAYER_NAMES = ("F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "In5.Cu", "In6.Cu", "In7.Cu", "In8.Cu", "B.Cu")
+# 1.25 mm finished board, inside the JESD308 UDIMM 1.27 mm +/- 0.10 mm spec:
+# copper 2x0.035 + 8x0.017 = 0.206 mm, dielectrics sum to 1.044 mm.
 DIELECTRIC_MM = (0.052, 0.075, 0.115, 0.185, 0.190, 0.185, 0.115, 0.075, 0.052)
 
 

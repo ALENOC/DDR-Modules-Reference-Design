@@ -28,5 +28,5 @@ Above ~200 MHz the profile is dominated by the lumped cavity/ESL anti-resonance 
 
 ## Weak points
 
-The PMIC (U17) sits at design x=67.0; the farthest DRAM loads are U1 (58.4 mm), U9 (58.4 mm), U8 (54.5 mm), U16 (54.5 mm). U1/U9 (Channel A, rank 0/1) are the weak points: their local decaps must supply the transient current across the longest plane spreading path, so the effective mounting + spreading inductance there is the highest on the module. Channel B U8/U16 are the next-farthest loads.
+The PMIC (U17) sits at design x=67.0; the farthest DRAM loads are U1 (58.1 mm), U9 (58.1 mm), U8 (54.1 mm), U16 (54.1 mm). U1/U9 (Channel A, rank 0/1) are the weak points: their local decaps must supply the transient current across the longest plane spreading path, so the effective mounting + spreading inductance there is the highest on the module. Channel B U8/U16 are the next-farthest loads.
 

@@ -241,7 +241,9 @@ class FineGrid:
         a joint, only endpoint coincidence (and pads/vias)."""
         net = self.board.FindNet(name)
         code = net.GetNetCode()
-        starts = [cell for _, cells in tree for cell in cells]
+        # sorted(): anchor cells come from sets, so plain iteration order
+        # would vary with PYTHONHASHSEED and break rebuild determinism.
+        starts = sorted(cell for _, cells in tree for cell in cells)
         if not starts or not targets:
             return False
         for margin in margins:
@@ -292,8 +294,8 @@ class FineGrid:
             for c in cells:
                 if c not in target_map:
                     target_map[c] = pos
-        starts = list(start_map.keys())
-        targets = list(target_map.keys())
+        starts = sorted(start_map.keys())
+        targets = sorted(target_map.keys())
         if not starts or not targets:
             return False
         for margin in margins:
@@ -1095,7 +1097,7 @@ def _stitch_component_to_via(board, grid, net, comp_anchors, multi_layer=False, 
         for c in cells:
             if c not in start_map:
                 start_map[c] = pos
-    starts = list(start_map.keys())
+    starts = sorted(start_map.keys())
     if not starts:
         return False
     xs = [c[1] * STEP for c in starts]
@@ -1488,7 +1490,7 @@ def surgery_pair(board, origin, net, tree, target_pos, target_cells, checkpoint,
     # the net being repaired keeps its own copper passable: a power net's
     # gap must be able to start and end on its existing rail
     other_power = [c for c in power_codes if c != code]
-    starts = [c for _, cells in tree for c in cells]
+    starts = sorted(c for _, cells in tree for c in cells)
     ripped = []
     ripped_keys = set()
     ripped_info = []  # (key, class, netname, ends, is_stub) captured pre-removal
@@ -1647,7 +1649,7 @@ def _surgery_plane_component(board, origin, netname, comp_anchors, checkpoint,
                  for n in board.GetNetsByName().values()}
     power_codes = [net_codes[k] for k in POWER_NETS if k in net_codes]
     other_power = [c for c in power_codes if c != code]
-    starts = [c for _, cells in comp_anchors for c in cells]
+    starts = sorted(c for _, cells in comp_anchors for c in cells)
     if not starts:
         return False, _load_board(checkpoint)
 

@@ -16,6 +16,8 @@ kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all 
 python3 repair_routes.py
 # Length-tuning pass: insert 45-degree multi-lobe accordion serpentines (DRC-gated).
 python3 tune_lengths.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
+# Deterministic UUIDs for every item so rebuilds are byte-stable.
+python3 normalize_uuids.py "$project.kicad_pcb"
 # Final verification reports.
 kicad-cli sch erc --severity-all -o ../docs/erc.rpt "$project.kicad_sch"
 kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all \

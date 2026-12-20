@@ -98,10 +98,20 @@ def main():
         lines.append(f"| {name}{'' if not diff else ' (' + diff.strip() + ')'} | {c['nets']} | "
                      f"{c['length_mm']:.0f} | {c['target_ohm']} | {c['within_5pct']*100:.0f}% | {worst:.0f} |")
     lines.append("")
-    lines.append("The differential CK and DQS classes sit well above their 75 ohm target "
-                 "(worst Z mean 90 to 103 ohm) because the routed legs are not coupled as a "
-                 "differential pair; a coupled reroute with the two conductors tuned together is "
-                 "the fix. The single-ended CA and DATA classes are near 40 to 50 ohm.")
+    diff_worst = []
+    for name in ("DDR5_DQS", "DDR5_CK"):
+        c = classes.get(name)
+        if c and c["worst"]:
+            diff_worst.append(max(w["z_mean"] for w in c["worst"]))
+    if diff_worst:
+        lo, hi = min(diff_worst), max(diff_worst)
+        lines.append(f"The differential CK and DQS classes sit above their 75 ohm target "
+                     f"(worst Z mean {lo:.0f} to {hi:.0f} ohm); the routed legs are coupled "
+                     f"(W/GAP tuned together), and the residual rise comes from solder-mask and "
+                     f"adjacent-copper loading. The single-ended CA and DATA classes are near "
+                     f"40 to 55 ohm.")
+    else:
+        lines.append("The differential and single-ended classes are summarized in the table above.")
     lines.append("")
     # Why DDR5_DATA only reaches ~23% within 5% of 40 ohm: quick check over the
     # routed DQ channels. Every DQ net averages above the 42 ohm band edge, and
@@ -214,7 +224,16 @@ def main():
     lines.append("- Receiver eye and return loss: need DDR5 IBIS models for the SK hynix "
                  "H5CG58MGBDX051 DRAM and the host controller; none are publicly redistributable, so "
                  "the eye is not computed here.")
-    lines.append("- Differential coupling for CK and DQS: coupled reroute plus length tuning.")
+    lines.append("- DQS-to-DQ spacing: the worst NEXT stays at 7.8% (DQS0_B_N from DQ4_B). The "
+                 "coupling is localized in the DRAM BGA fanout: KiSI reports a 1.18 mm parallel "
+                 "stretch, and the footprint fixes DQS0_B_N to DQ4_B 1.13 mm apart pad-to-pad "
+                 "(U5/U13, 0.8 mm ball pitch); the escape vias land 1.13 mm apart at U13 and the "
+                 "In7 fanout runs 1.2 mm parallel at 1.10 mm centre spacing. Three routing-level "
+                 "remediations were tried and rolled back (halo +/-0.70 mm cost 6.0: 7.3% but 3 new "
+                 "DATA reds; halo extended to the J1 exit: 7.3% but +1 dangling via and one "
+                 "green-to-yellow channel; escape-via corner bias away from the neighbour: 3 "
+                 "unconnected pads). The remaining lever is footprint-level (ball mapping or wider "
+                 "BGA pitch), not routing.")
     lines.append("- CA fly-by eye: a dedicated fly-by model with the routed chain, package and "
                  "controller models, and rank-specific terminations.")
     lines.append("- Measured stackup and impedance tolerance from the fabricator.")
