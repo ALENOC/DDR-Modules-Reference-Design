@@ -43,7 +43,9 @@ def read_nets():
                  for k in sorted(expected.keys() | actual_connected.keys())
                  if expected.get(k) != actual_connected.get(k)]
         raise ValueError(f"Schematic netlist differs from design: {diffs[:20]}")
-    return actual
+    # Deterministic iteration order: kicad-cli netlist emission order is not
+    # guaranteed stable across runs, so sort by (ref, pin) before returning.
+    return {key: actual[key] for key in sorted(actual)}
 
 
 def position(x, y):

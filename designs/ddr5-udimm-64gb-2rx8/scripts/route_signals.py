@@ -304,7 +304,7 @@ def _lane_protection(grid, reserved, skip_net, i0, i1):
     ny, nx = grid.via_owner.shape
     block_mask = np.zeros(grid.owner.shape, dtype=bool)
     via_block = np.zeros((ny, nx), dtype=bool)
-    for other_net, other_j in reserved.items():
+    for other_net, other_j in sorted(reserved.items()):
         if other_net == skip_net:
             continue
         block_mask[1, max(0, other_j - 2):min(ny, other_j + 3), i0:i1] = True
@@ -1579,7 +1579,7 @@ def _build_qfn_keepout(grid, corridors, pending_pads, *, skip_pads=(), skip_net=
     skip_set = set(skip_pads)
     own_cells = []
 
-    for (ref, pin), (netname, layer, strip, cells) in corridors.items():
+    for (ref, pin), (netname, layer, strip, cells) in sorted(corridors.items()):
         is_own = (ref, pin) in skip_set or (skip_net is not None and netname == skip_net)
         if is_own:
             own_cells.extend(cells)
@@ -1882,7 +1882,7 @@ def _route_global_dram_nets(grid, failures):
             else:
                 dram_terminals.extend(group)
 
-        pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in part.pins.items() if net == name]
+        pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in sorted(part.pins.items()) if net == name]
         non_dram = [
             (pos_map.get((ref, pin)), grid.terminals[ref, pin])
             for ref, pin in pins_for_net
@@ -2098,7 +2098,7 @@ def _route_pmic_local_island(grid, stitched, anchored_by_fp_net, failures):
         ref = part.ref
         if ref.startswith("U") and ref[1:].isdigit() and 1 <= int(ref[1:]) <= 16:
             continue
-        for pin, name in part.pins.items():
+        for pin, name in sorted(part.pins.items()):
             if _is_already_handled_net(name):
                 continue
             cells = grid.terminals.get((ref, pin))
@@ -2118,7 +2118,7 @@ def _route_pmic_local_island(grid, stitched, anchored_by_fp_net, failures):
         return (span, len(terms), name)
 
     def mark_net_done(netname):
-        for k, (n, _, _, _) in corridors.items():
+        for k, (n, _, _, _) in sorted(corridors.items()):
             if n == netname:
                 pending_pads.discard(k)
 
@@ -2146,7 +2146,7 @@ def _route_pmic_local_island(grid, stitched, anchored_by_fp_net, failures):
 
     # Pass 3a: local-only U17 <-> U18 I2C buses (LSCL, LSDA)
     for name in LOCAL_SIDEBAND_BUSES:
-        pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in part.pins.items() if net == name]
+        pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in sorted(part.pins.items()) if net == name]
         terminals = [
             (pos_map.get((ref, pin)), grid.terminals[ref, pin])
             for ref, pin in pins_for_net
@@ -2173,12 +2173,12 @@ def _route_pmic_j1_and_remaining(grid, stitched, anchored_by_fp_net,
     (HSA, HSDA, PWR_EN, PWR_GOOD, HSCL), J1 PMIC/hub rails (VIN_BULK, VDDSPD),
     and Stage B plane stitching for any remaining non-DRAM passive pads."""
     def mark_net_done(netname):
-        for k, (n, _, _, _) in corridors.items():
+        for k, (n, _, _, _) in sorted(corridors.items()):
             if n == netname:
                 pending_pads.discard(k)
 
     for name in J1_SIDEBAND_BUSES:
-        pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in part.pins.items() if net == name]
+        pins_for_net = [(part.ref, pin) for part in D.PARTS for pin, net in sorted(part.pins.items()) if net == name]
         terminals = [
             (pos_map.get((ref, pin)), grid.terminals[ref, pin])
             for ref, pin in pins_for_net
