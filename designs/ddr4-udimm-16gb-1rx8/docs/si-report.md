@@ -33,15 +33,15 @@ The generic CA and CK eye verdicts are excluded from board sign-off.
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| A1 | ALERT_N | 0.14 | 0.05 |
-| A6 | A4 | 0.13 | 0.02 |
-| A4 | BG0 | 0.12 | 0.02 |
-| A10 | ACT_N | 0.12 | 0.02 |
-| A7 | A1 | 0.11 | 0.05 |
-| ACT_N | CKE0 | 0.11 | 0.02 |
-| BA1 | A12 | 0.10 | 0.01 |
-| BG0 | A4 | 0.10 | 0.01 |
-| A16_RAS_N | CS0_N | 0.10 | 0.01 |
-| A12 | BA1 | 0.09 | 0.01 |
-| A2 | PAR | 0.09 | 0.02 |
-| ALERT_N | A1 | 0.09 | 0.01 |
+| A1 | ALERT_N | 14.1 | 4.7 |
+| A6 | A4 | 12.9 | 1.9 |
+| A4 | BG0 | 11.7 | 1.8 |
+| A10 | ACT_N | 11.6 | 1.8 |
+| A7 | A1 | 11.5 | 4.9 |
+| ACT_N | CKE0 | 10.6 | 1.9 |
+| BA1 | A12 | 10.5 | 1.0 |
+| BG0 | A4 | 10.4 | 1.3 |
+| A16_RAS_N | CS0_N | 9.7 | 1.1 |
+| A12 | BA1 | 9.5 | 0.7 |
+| A2 | PAR | 9.5 | 2.4 |
+| ALERT_N | A1 | 9.5 | 0.8 |

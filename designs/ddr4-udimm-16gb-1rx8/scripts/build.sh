@@ -34,8 +34,9 @@ kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all 
   --format json -o "$ROUTE_DRC" "$PCB"
 python3 "$SCRIPTS/clean_tracks.py" "$PCB" "$PCB" --unused-vias "$ROUTE_DRC"
 python3 "$SCRIPTS/remove_silkscreen.py" "$PCB" "$PCB"
+python3 "$SCRIPTS/fill_zones.py" "$PCB"
 kicad-cli sch erc --exit-code-violations --severity-all -o ../docs/erc.rpt "$HW/$PRJ.kicad_sch"
-kicad-cli pcb drc --exit-code-violations --refill-zones --save-board --schematic-parity --severity-all -o ../docs/drc.rpt "$PCB"
+kicad-cli pcb drc --exit-code-violations --schematic-parity --severity-all -o ../docs/drc.rpt "$PCB"
 grep -E "^\*\* Found|^\[" ../docs/drc.rpt | sed 's/:.*//' | sort | uniq -c
 
 python3 "$SCRIPTS/gen_spd.py"

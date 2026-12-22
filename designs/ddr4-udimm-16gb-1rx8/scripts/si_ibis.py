@@ -318,7 +318,7 @@ def dq_p2p_eye(len_mm, z_ohm, r_drv, rise_ps, r_odt, c_pin, c_comp, rate, v_high
             isi = np.array([p[i0 + m * spu] for m in range(-30, 31) if m and 0 <= i0 + m * spu < len(p)])
             hs.append(p[i0] - np.sum(np.abs(isi)))
     hs = np.array(hs)
-    ac_mv = 100 if rate < 1.5e9 else 90
+    ac_mv = 100 if rate < 3.0e9 else 90
     return float(np.max(hs)), float(np.sum(hs >= 2 * ac_mv / 1000.0)) / spu
 
 
@@ -465,15 +465,16 @@ def main():
     odt60_typ = ibis["odt60_r"][0]
     rise_dq_typ = ibis["dq_rise_ps"][0]
 
+    # data runs at the full transfer rate, twice the command/address rate
     dq_checks = []
-    for rate in (1.333e9, 1.6e9):
+    for rate in (2.666e9, 3.2e9):
         for label, r_drv, r_odt, z0, length in (
             ("Write (Host 34R -> DRAM ODT40, worst Z)", 34.0, odt40_typ, dq_z_min, dq_len_max),
             ("Write (Host 34R -> DRAM ODT60, high Z)", 34.0, odt60_typ, dq_z_max, dq_len_max),
             ("Read (IBIS DQ34 -> Host ODT40)", ron_typ, 40.0, dq_z_max, dq_len_max),
         ):
             eh, ew = dq_p2p_eye(length, z0, r_drv, rise_dq_typ, r_odt, c_dq_pin, c_dq_odt40, rate)
-            dq_checks.append((round(2e-6 * rate), label, eh * 1000, ew))
+            dq_checks.append((round(1e-6 * rate), label, eh * 1000, ew))
 
     os.makedirs(DOCS, exist_ok=True)
     md = [

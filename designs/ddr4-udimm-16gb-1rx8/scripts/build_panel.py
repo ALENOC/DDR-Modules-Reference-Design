@@ -14,9 +14,7 @@ Panel geometry (151.35 x 71.50 mm):
 
 from collections import defaultdict
 import os
-import subprocess
 import sys
-import tempfile
 
 import pcbnew
 
@@ -24,6 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import design as D  # noqa: E402
+import fill_zones  # noqa: E402
+import project  # noqa: E402
 
 ROOT = os.path.dirname(D.HERE)
 HW = os.path.join(ROOT, "hardware")
@@ -319,11 +319,13 @@ def build_panel():
     _add_fab_label(panel, "UNIT 2 (0 DEG)", 22.675, 39.15, size_mm=0.8)
 
     pcbnew.SaveBoard(PANEL_PCB, panel)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        subprocess.run([
-            "kicad-cli", "pcb", "drc", "--refill-zones", "--save-board",
-            "--format", "json", "-o", os.path.join(tmpdir, "drc.json"), PANEL_PCB,
-        ], check=True)
+    # the rules of the module, with the references of the two units on the panel
+    rules = project.DRU
+    for side in "AB":
+        rules = rules.replace(f"{side}.Reference == 'J1'", f"({side}.Reference == 'J1_1' || {side}.Reference == 'J1_2')")
+    with open(os.path.splitext(PANEL_PCB)[0] + ".kicad_dru", "w") as f:
+        f.write(rules)
+    fill_zones.fill(PANEL_PCB)
     print(f"panel PCB saved to {PANEL_PCB}")
     return PANEL_PCB
 

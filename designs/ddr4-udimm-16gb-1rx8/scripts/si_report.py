@@ -129,7 +129,7 @@ def main():
             "## Worst crosstalk (KiSI scan)", "",
             "| Victim | worst aggressor | NEXT % | FEXT % |", "|---|---|---|---|"]
     for x in cur["xtalk"]:
-        out.append(f"| {x['net']} | {x['aggressor']} | {x['next']:.2f} | {x['fext']:.2f} |")
+        out.append(f"| {x['net']} | {x['aggressor']} | {100 * x['next']:.1f} | {100 * x['fext']:.1f} |")
     with open(os.path.join(DOCS, "si-report.md"), "w") as f:
         f.write("\n".join(out) + "\n")
     print("\n".join(out))

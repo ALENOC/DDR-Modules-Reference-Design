@@ -77,8 +77,8 @@ right-side contact positions and the 11.2 mm DRAM pitch required for 10.3 x 11 m
 packages. KiSI reports zero via return-path warnings, 8/8 green DQS pairs (76 to 78
 ohm differential, 0.0 to 1.0 ps intra-pair skew, 26.6 to 32.1 dB return loss),
 72/72 green DQ/DM lanes (36.4 to 43.8 ohm, zero yellow/red, intra-byte length
-spread matched to 0.24 to 1.70 mm), and worst crosstalk of 0.14 % NEXT / 0.05 %
-FEXT. The generic CA/CK profile shows failures with its receiver termination model;
+spread matched to 0.24 to 1.70 mm), and worst crosstalk of 14 % NEXT / 5 %
+FEXT (command/address nets, 35 ps edge, all neighbours summed). The generic CA/CK profile shows failures with its receiver termination model;
 the fly-by check represents the actual far-end termination. PDN screening passes
 `100 kHz–100 MHz` targets (`13.5 mOhm` peak on `VDD` vs `50 mOhm`, `60.1 mOhm` peak
 on `VTT` vs `85 mOhm`), and IBIS/corner screening passes DDR4-2666 and DDR4-3200
@@ -98,6 +98,10 @@ See the [fly-by eye and timing plots](docs/si-flyby.md), the
 assembly and qualification on the intended platform.
 
 ## Overclocking headroom
+
+The eyes below leave out crosstalk. Taking the 14 % peak off a command/address eye on both sides costs about 180 mV at
+`1.20 V` and 200 mV at `1.35 V`. At `1.35 V` the IBIS eyes up to DDR4-4400 then stay only just above the 180 mV screen. At
+`1.20 V` that holds for DDR4-3200, while the rates above it and the conservative `1.45 pF` eyes fall below.
 
 Simulated PCB channel headroom above JEDEC DDR4-3200 (`AS4C2G8D4A-62BCN` IBIS 5.0 / Micron Rev. F
 package + die corner, plus `1.45 pF` conservative lumped check; `2 x AC90 = 180 mV` screen):

@@ -108,21 +108,24 @@ def write_pro():
 
 DRU = """(version 1)
 
+# Every value carries its unit and conditions use A.Reference / B.Reference: KiCad
+# drops the whole file without a message when one rule does not parse.
+
 # Copper to card edge. The board setup minimum is 0 so that the contacts can be
 # exempted below; every other copper item keeps 0.25 mm.
 (rule "copper to edge"
-  (constraint edge_clearance (min 0.25)))
+  (constraint edge_clearance (min 0.25mm)))
 
 # Gold contacts stop 0.15 mm short of the card edge; the fab bevels the edge.
 (rule "contacts to edge"
-  (constraint edge_clearance (min 0.1))
-  (condition "A.Parent.Reference == 'J1'"))
+  (constraint edge_clearance (min 0.1mm))
+  (condition "A.Reference == 'J1' || B.Reference == 'J1'"))
 
 # Copper pours keep 0.3 mm away from the contacts.
 (rule "pour to contacts"
   (layer outer)
-  (constraint clearance (min 0.3))
-  (condition "A.Type == 'Zone' && B.Parent.Reference == 'J1'"))
+  (constraint clearance (min 0.3mm))
+  (condition "A.Type == 'Zone' && B.Reference == 'J1'"))
 """
 
 

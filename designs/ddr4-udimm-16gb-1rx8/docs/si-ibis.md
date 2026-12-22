@@ -39,11 +39,11 @@ datasheet capacitance/ODT bounds for all compatible 16 Gb x8 replacements listed
 
 | Speed | Scenario | Eye height | Eye width at 2 x AC | Verdict |
 | --- | --- | ---: | ---: | --- |
-| DDR4-2666 | Write (Host 34R -> DRAM ODT40, worst Z) | 558 mV | 0.95 UI | pass |
-| DDR4-2666 | Write (Host 34R -> DRAM ODT60, high Z) | 653 mV | 0.97 UI | pass |
-| DDR4-2666 | Read (IBIS DQ34 -> Host ODT40) | 623 mV | 0.95 UI | pass |
-| DDR4-3200 | Write (Host 34R -> DRAM ODT40, worst Z) | 552 mV | 0.94 UI | pass |
-| DDR4-3200 | Write (Host 34R -> DRAM ODT60, high Z) | 656 mV | 0.96 UI | pass |
-| DDR4-3200 | Read (IBIS DQ34 -> Host ODT40) | 630 mV | 0.96 UI | pass |
+| DDR4-2666 | Write (Host 34R -> DRAM ODT40, worst Z) | 553 mV | 0.90 UI | pass |
+| DDR4-2666 | Write (Host 34R -> DRAM ODT60, high Z) | 653 mV | 0.93 UI | pass |
+| DDR4-2666 | Read (IBIS DQ34 -> Host ODT40) | 632 mV | 0.90 UI | pass |
+| DDR4-3200 | Write (Host 34R -> DRAM ODT40, worst Z) | 544 mV | 0.88 UI | pass |
+| DDR4-3200 | Write (Host 34R -> DRAM ODT60, high Z) | 643 mV | 0.92 UI | pass |
+| DDR4-3200 | Read (IBIS DQ34 -> Host ODT40) | 627 mV | 0.92 UI | pass |
 
 ![IBIS and multi-vendor corner comparison](images/si-ibis-corners.svg)
