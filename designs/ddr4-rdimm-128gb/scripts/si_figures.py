@@ -260,13 +260,6 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     data = json.load(open(args.sections))
-    for rate, name in (("DDR4-2666", "si-eye-2666.svg"), ("DDR4-2933", "si-eye-2933.svg"),
-                       ("DDR4-3200", "si-eye-3200.svg")):
-        net, at, h = eye_figure(data, rate, os.path.join(args.out, name))
-        if net is None:
-            print(f"{name}: no complete chain, placeholder written")
-        else:
-            print(f"{name}: {net} at {at}, worst case eye {h * 1000:.0f} mV")
     r = dqs_figure(args.si_dir, os.path.join(args.out, "si-dqs-skew.svg"))
     print("si-dqs-skew.svg: " + ("no KiSI check results" if r is None else f"current {r[0]:.2f} to {r[1]:.2f} ps"))
 

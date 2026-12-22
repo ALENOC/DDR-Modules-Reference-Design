@@ -42,9 +42,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import design as D  # noqa: E402
 import gen_pcb  # noqa: E402
 
-LAYERS = {P.F_Cu: "F.Cu", P.In2_Cu: "In2.Cu", P.In3_Cu: "In3.Cu",
-          P.In5_Cu: "In5.Cu", P.In6_Cu: "In6.Cu", P.In8_Cu: "In8.Cu",
-          P.In9_Cu: "In9.Cu", P.B_Cu: "B.Cu"}
+LAYERS = {P.F_Cu: "F.Cu", P.In2_Cu: "In2.Cu", P.In4_Cu: "In4.Cu",
+          P.In6_Cu: "In6.Cu", P.In7_Cu: "In7.Cu", P.In9_Cu: "In9.Cu",
+          P.In11_Cu: "In11.Cu", P.B_Cu: "B.Cu"}
 TOL = 1000          # nm: a point on a track body closer than this splits the track
 STUB_MIN = 0.5      # mm: shared copper shorter than this is the joint at a via rim
 STUB_LONG = 2.0     # mm: stubs longer than this are listed by main()
@@ -199,8 +199,12 @@ def default_chains():
 
 
 def load_chains(path):
-    """routed_chains.json -> {"net/side" or "Y0_P": [(ref, ball), ...]}."""
+    """routed_chains.json -> {"net/side" or "Y0_P": [(ref, ball), ...]}.
+    route.py writes the wrapped shape {"chains": {...}, "stubs": {...}}; a flat
+    mapping is also accepted."""
     raw = json.load(open(path))
+    if isinstance(raw, dict) and "chains" in raw:
+        raw = raw["chains"]
     return {k: [tuple(v.split("|", 1)) for v in vs] for k, vs in raw.items()}
 
 

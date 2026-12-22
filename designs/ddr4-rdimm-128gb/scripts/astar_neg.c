@@ -3,12 +3,20 @@
  * layer, layer changes through vias, per cell entry cost, per cell via cost.
  *
  * Node index = layer * (wx * wy) + y * wx + x.
+ *
+ * via9 per cell: bit 0 allows a change to or from In9/B (layers 6, 7), bit 1
+ * marks a cell within reach of a GND via; a change between a layer over In1
+ * GND (F, In2: 0, 1) and one over In7 GND (In6, In8: 4, 5) away from such a
+ * cell pays gg_pen on top of the via cost. src_g (may be NULL) is the start
+ * cost of each source node.
  * Build: gcc -O2 -shared -fPIC -o astar_neg.so astar_neg.c
  */
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define VIA_GAP 8.0f   /* cells: 0.40 mm, the same net hole centre spacing */
 
 typedef struct { float f; int32_t n; } item;
 
@@ -53,7 +61,8 @@ int astar(int nl, int wx, int wy, const uint8_t *hard, const float *cost,
           const uint8_t *via_ok, const float *vcost, const float *dircost,
           const uint8_t *via9, const float *pcost,
           const int32_t *src, int nsrc, const int32_t *tgt, int ntgt,
-          int32_t *out, int max_out, long max_expand) {
+          int32_t *out, int max_out, long max_expand,
+          const float *src_g, float gg_pen) {
     long N = (long)wx * wy, T = N * nl;
     float *g = malloc(T * sizeof(float));
     int32_t *came = malloc(T * sizeof(int32_t));
@@ -76,10 +85,10 @@ int astar(int nl, int wx, int wy, const uint8_t *hard, const float *cost,
         int32_t s = src[k];
         flag[s] |= 2;
         if (flag[s] & 1) continue;
-        g[s] = 0.0f;
+        g[s] = src_g ? src_g[k] : 0.0f;
         came[s] = -1;
         int r = s % N;
-        push(&h, H(r % wx, r / wx), s);
+        push(&h, g[s] + H(r % wx, r / wx), s);
     }
     static const int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1};
     static const int DY[8] = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -113,15 +122,38 @@ int astar(int nl, int wx, int wy, const uint8_t *hard, const float *cost,
                 push(&h, ng + H(nx, ny), (int32_t)nn);
             }
         }
-        if (via_ok[r]) {
+        /* with the GND to GND penalty on: no second layer change within
+           VIA_GAP cells of the last one on this path (two changes at one spot,
+           or a cell apart, dodge the penalty and make co-located or too close
+           holes of the same net) */
+        int recent = 0;
+        if (gg_pen > 0.0f && via_ok[r]) {
+            int32_t p = node;
+            int steps = 0;
+            while (came[p] >= 0 && steps < 32) {
+                int32_t q = came[p];
+                long rp = p % N, rq = q % N;
+                if (rp == rq) {
+                    float ddx = (float)(x - (int)(rp % wx)), ddy = (float)(y - (int)(rp / wx));
+                    if (ddx * ddx + ddy * ddy < VIA_GAP * VIA_GAP) recent = 1;
+                    break;
+                }
+                p = q;
+                steps++;
+            }
+        }
+        if (via_ok[r] && !recent) {
             float vc = vcost[r];
             for (int l2 = 0; l2 < nl; l2++) {
                 if (l2 == li) continue;
                 /* In9 (6) and B.Cu (7) transitions only where via9 allows */
-                if (!via9[r] && (l2 >= 6 || li >= 6)) continue;
+                if (!(via9[r] & 1) && (l2 >= 6 || li >= 6)) continue;
                 long nn = l2 * N + r;
                 if (!hard[nn] || (flag[nn] & 4)) continue;
                 float ng = gc + vc + pcost[li * nl + l2] + cost[nn];
+                if (!(via9[r] & 2) && ((li <= 1 && (l2 == 4 || l2 == 5)) ||
+                                       (l2 <= 1 && (li == 4 || li == 5))))
+                    ng += gg_pen;
                 if (ng < g[nn]) {
                     g[nn] = ng;
                     came[nn] = node;

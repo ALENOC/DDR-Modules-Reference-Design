@@ -1,7 +1,7 @@
 """Grid router for the DDR4 RDIMM 128GB board.
 
 A deterministic A* router on a 0.05 mm grid over the eight signal layers of
-the 12 copper stackup (F.Cu, In2.Cu, In3.Cu, In5.Cu, In6.Cu, In8.Cu, In9.Cu,
+the 12 copper stackup (F.Cu, In2.Cu, In4.Cu, In6.Cu, In7.Cu, In9.Cu, In11.Cu,
 B.Cu; In1/In7 GND and In4/In10 VDD are planes). Written for this card, not as
 a general autorouter:
 
@@ -48,11 +48,13 @@ OX, OY = gen_pcb.OX, gen_pcb.OY
 # twelve layer card: In1/In7 GND and In4/In10 VDD are planes; the eight signal
 # layers below carry the routing. LAYERS holds them in stack order; the
 # indices below refer to this list, not to the KiCad layer enum.
-LAYERS = [P.F_Cu, P.In2_Cu, P.In3_Cu, P.In5_Cu, P.In6_Cu, P.In8_Cu, P.In9_Cu,
+LAYERS = [P.F_Cu, P.In2_Cu, P.In4_Cu, P.In6_Cu, P.In7_Cu, P.In9_Cu, P.In11_Cu,
           P.B_Cu]
 INNER = [1, 2, 3, 4, 5, 6]       # the chains live on the inner signal layers
 CLR = 0.10                       # copper clearance (net classes)
 TW = 0.10                        # routed track width
+TW_CLK = 0.127                   # routed width of the clock pairs (project.DDR_CLK:
+                                 # coupled Zdiff 80-83 ohm vs the 82 ohm termination)
 # exact via-to-via spacing rules (centre distance): 0.425 = 0.075 hole radius
 # + 0.20 hole clearance + 0.15 pad radius for vias of different nets;
 # 0.40 = 0.25 hole to hole + 0.15 hole diameter for vias of the same net.
@@ -73,7 +75,7 @@ STAMP = 0.04
 VIA_COST = 12.0
 NEG_OUTER = 0.4          # extra cost per cell on the outer coppers in the negotiated pass
 NEG_TIME_CAP = 2400.0    # seconds, negotiation loop
-NEG_MAX_IT = 160
+NEG_MAX_IT = int(os.environ.get("RDIMM_NEG_MAXIT", "160"))  # dry-run cap (RDIMM_NEG_MAXIT)
 NEG_WIDE_AFTER = 8       # consecutive conflicting iterations before a hop is re-routed in the wide box
 SWAP_MAX_TEAR = 6        # maximum number of committed hops torn up for one open hop
 SWAP_HALO = 4            # cells of 0.05 mm, conflict distance of the swap repair
@@ -95,28 +97,69 @@ DETOUR_CA = None
 if os.environ.get("RDIMM_DETOUR_CA"):
     DETOUR_CA = tuple(float(v) for v in os.environ["RDIMM_DETOUR_CA"].split(","))
 CA_NET = re.compile(r"Q[AB]_|QRST|QPAR")
+# the same for the data nets (DQ/DQS lanes, si_audit check 4) and the clock
+# pairs (check 5), and RDIMM_WIDE_CAP=1 keeps the cap on the wide box retry of
+# a long standing conflict (otherwise that retry runs uncapped)
+DETOUR_DATA = DETOUR_CLK = None
+if os.environ.get("RDIMM_DETOUR_DATA"):
+    DETOUR_DATA = tuple(float(v) for v in os.environ["RDIMM_DETOUR_DATA"].split(","))
+if os.environ.get("RDIMM_DETOUR_CLK"):
+    DETOUR_CLK = tuple(float(v) for v in os.environ["RDIMM_DETOUR_CLK"].split(","))
+WIDE_CAP = os.environ.get("RDIMM_WIDE_CAP", "0") == "1"
+DATA_NET = re.compile(r"DQS?\d|CB\d")
+CLK_NET = re.compile(r"Y\d_[PN]$")
 PREF_COST = 0.5          # DQ lane pair: extra cost per cell off the preferred layers
 # SI and EMI rules (task 3e): costs in cell-step units (one cell = 0.05 mm)
 W_VOID = 2.0             # per cell of a track over a void of its reference plane
-W_BROAD = 1.0            # per cell with another net's track within 0.1 mm on the adjacent layer of its pair
+W_BROAD = float(os.environ.get("RDIMM_W_BROAD", "1.0"))   # per cell with another net's track within 0.1 mm on the adjacent layer of its pair
 W_OWN = float(os.environ.get("RDIMM_W_OWN", "0.0"))  # per cell within 0.3 mm of another hop of the same net (opt in)
 OWN_JOIN = 0.5           # mm, disc around each hop end where that cost is off (the hops join there)
 W_CP = 0.5               # per cell with another net's track within 0.3 mm centre spacing, same layer
-PAIR_PEN = 0.9           # per cell outside the corridor of the P hop (clock N hops)
-PAIR_REACH = 0.55        # mm, clock pair corridor half width (centre distance to P)
+PAIR_PEN = 0.9           # per cell outside the corridor of the P hop (DQS N hops)
+PAIR_REACH = 0.55        # mm, DQS pair corridor half width (centre distance to P)
+# Clock pairs Y0..Y3 travel as a real coupled pair: the corridor is tightened to
+# 0.25 mm (at 0.55 the N leg ran up to 0.55 mm from P and 97 % of Y0 stayed
+# uncoupled; si_audit check 5 counts samples within 0.40 mm as coupled) and the
+# out-of-corridor penalty is raised to 1.2 so soft retries still hug the P leg.
+# DQS keeps the old 0.55/0.9 so its convergence does not change.
+PAIR_PEN_CLK = 1.2
+PAIR_REACH_CLK = 0.25
 PAIR_JOIN = 1.2          # mm, disc around each N endpoint that stays open inside the
                          # hard pair corridor (the N via sits about 0.8 mm from the P via)
 PAIR_FIX_TOL = 0.25      # mm, P/N length difference per hop that triggers the pair leg repair
 PAIR_LEG_BUDGET_S = 900   # seconds, time budget of the pair leg repair
 PAIR_LEG_GAIN = 0.3        # mm, smallest P/N difference drop a rerouted leg must bring
+PAIR_PAIR_DIRECT = 5.0     # mm, gap below which shortening one leg is tried
+                           # alone; above it both legs are re-negotiated P-first
+                           # (run 1: no single-leg reroute closed a >= 5 mm gap)
 VIA_GND_VDD = 6.0        # extra cost of a via between a GND and a VDD referenced layer
 VIA_TO_VPP = 4.0         # extra cost of a via to or from In9/B (allowed in courtyards only)
+# si_audit check 2: a change between a layer over In1 GND (F, In2) and one over
+# In7 GND (In6, In8) needs a GND via within 1.0 mm. With RDIMM_GG=1 such a
+# change away from the GND vias of the placed board costs GG_PEN (negotiated
+# pass, cell units; one via cost in the single net A*), and so does a hop end
+# on the other group at a via whose fixed fan-out copper sits on one group.
+GG_ON = os.environ.get("RDIMM_GG", "0") == "1"
+GG_PEN = float(os.environ.get("RDIMM_GG_PEN", "60")) if GG_ON else 0.0
+GG_REACH = 0.95          # mm, GND via centre to signal via centre (the audit allows 1.0)
+# RDIMM_RELAX_REPAIR=1: the open repair stages after the negotiation (rip-up
+# rounds, swap repair, tree attach, open rescue) run with the GND to GND
+# penalty and the opt-in detour caps off, so closing an open is as free as in
+# the plain router; only the hops those stages touch lose the preferences.
+RELAX_REPAIR = os.environ.get("RDIMM_RELAX_REPAIR", "0") == "1"
+_RELAX_SAVED = []
 BAND9 = 0.35             # mm, In9/B keep-out each side of a VPP/VTT boundary of In10
 ESC_PASSIVE = 1.2        # mm, escape disc around a B.Cu passive pad (In9/B via allowed)
 ESC_J1 = 3.5             # mm, escape band above the J1 B.Cu fingers
 CAP_REL, CAP_ABS = 1.3, 3.0     # detour cap: max(1.3 x straight, straight + 3 mm)
-REF_OF = [1, 1, 4, 4, 7, 7, 10, 10]   # reference plane (In index) of each LAYERS entry
+REF_OF = [1, 1, 3, 5, 8, 8, 10, 12]   # reference plane (In index) of each LAYERS entry
 EDGE_CLR = 0.25
+EDGE_IN = 0.35           # inner track centre to Edge.Cuts: the 0.25 copper rule
+                         # plus the widest track half (TW_CLK/2 = 0.0635) plus
+                         # slack - run 1 kept centres at 0.25, so the 0.127 clock
+                         # copper landed 0.1865 from the edge (7 edge violations)
+EDGE_STRIP_MM = 2.5      # mm, width of the edge strip where the plane fill
+                         # outline keep-out applies to inner track centres
 EDGE_OUT = 0.58          # outer signal track centre to card edge: 0.5 mm + half track + slack
 # contact band: the pour/via keep-out over the gold fingers. No via may be
 # placed inside it (KiCad rule area), so a track leaves a finger pad upwards
@@ -245,7 +288,16 @@ class Board:
         for i in range(nl.GetNetCount()):
             ni = nl.GetNetItem(i)
             self.nets[ni.GetNetname()] = ni
+        # Two via-barrel keep-out variants (Option 1, two blocked masks). occ
+        # carries the 0.325 mm signal value every 0.10 mm net needs from a barrel;
+        # occ_clk carries the 0.3385 mm clock value the 0.127 mm DDR_CLK pairs
+        # need from ANY barrel (verify line 623: req = width/2 + ihalf, so a
+        # 0.127 track needs 0.0635 + 0.275 = 0.3385, a 0.10 track 0.05 + 0.275 =
+        # 0.325). Tracks/pads are identical in both; only the existing-via discs
+        # differ. The Router builds blocked / blocked_clk and picks per net, so
+        # the clock A* can never route 0.0135 mm short of a signal barrel.
         self.occ = [np.zeros((NY, NX), dtype=bool) for _ in LAYERS]
+        self.occ_clk = [np.zeros((NY, NX), dtype=bool) for _ in LAYERS]
         self.net_of = [np.zeros((NY, NX), dtype=np.int16) for _ in LAYERS]
         # wider keep-out discs for the A* via test (see _add)
         self.via_keep = [np.zeros((NY, NX), dtype=bool) for _ in LAYERS]
@@ -263,13 +315,15 @@ class Board:
         ys = (np.arange(y0, y1 + 1) * GRID + OY)[:, None]
         return xs, ys, x0, y0
 
-    def _apply(self, li, x0, y0, m, netcode, via):
+    def _apply(self, li, x0, y0, m, netcode, via, occ_dst=None):
         if via:
             self.via_keep[li][y0:y0 + m.shape[0], x0:x0 + m.shape[1]] |= m
         else:
-            reg = self.occ[li][y0:y0 + m.shape[0], x0:x0 + m.shape[1]]
+            dst = self.occ if occ_dst is None else occ_dst
+            reg = dst[li][y0:y0 + m.shape[0], x0:x0 + m.shape[1]]
             reg |= m
-            if netcode is not None:
+            # net_of is the shared netcode map; stamp it only on the signal pass
+            if netcode is not None and occ_dst is None:
                 nreg = self.net_of[li][y0:y0 + m.shape[0], x0:x0 + m.shape[1]]
                 nreg[:] = np.where(m, netcode, nreg)
 
@@ -281,21 +335,31 @@ class Board:
         # enough to leak the emit-time clearance check by a few microns.
         r = INFL + width / 2 + STAMP
         if hole_r is not None:
-            # Existing via barrel: the binding rule for a 0.1 mm track is the hole
-            # clearance (drill radius + 0.20 + half track), exactly 0.325 mm for a
-            # 0.15 mm drill. The generic stamp would put the keep-out at 0.34 mm
-            # and close the lane that runs midway between two rows of fan-out vias
-            # (0.325 mm from each); a cell exactly at the rule distance is legal.
-            r = max(INFL + width / 2, hole_r + 0.20 + TW / 2 - 1e-6)
+            # Existing via barrel: the binding rule for a track is the hole
+            # clearance (drill radius + 0.20 + half track). occ keeps the 0.325 mm
+            # 0.10-track value, occ_clk the 0.3385 mm 0.127-track value the clock
+            # needs from ANY barrel (verify line 623 keys off the routed width).
+            # Run 1 kept every barrel at 0.325 and emitted the clock 0.0135 short
+            # (199 hole_clearance DRC); run 2 widened EVERY barrel to 0.3385 and
+            # stalled the CA/QB fan-out at ~90-95 conflicts. Two masks let the
+            # Router give the clock the 0.3385 barrel and the 0.10 nets the 0.325
+            # lane width, exactly like K_TT_CLK / K_TV_CLK.
+            r_sig = max(INFL + width / 2, hole_r + 0.20 + TW / 2 - 1e-6)
+            r_clk = max(INFL + width / 2, hole_r + 0.20 + TW_CLK / 2 - 1e-6)
         # A new via is a disc of radius VIA_D/2, not a track centre: its keep-out
         # against this item is wider (via radius + clearance + item half width).
         # occ/blocked stay track sized for track routing; via_keep carries the
         # wider disc so the A* via test does not drop a via onto foreign copper.
         rv = VIA_D / 2 + CLR + width / 2 + STAMP
         for a, c in zip(pts_mm, pts_mm[1:]):
-            for rad, via in ((r, False), (rv, True)):
-                if hole_r is not None and via:
-                    continue
+            # (radius, occ destination, is-via) stamps for this segment. A track
+            # or pad stamps both occ and occ_clk identically plus the via_keep
+            # disc; an existing via stamps occ at 0.325 and occ_clk at 0.3385.
+            if hole_r is None:
+                stamps = ((r, None, False), (rv, None, True))
+            else:
+                stamps = ((r_sig, None, False), (r_clk, self.occ_clk, False))
+            for rad, dst, via in stamps:
                 R = int(math.ceil(rad / GRID))
                 x0, x1, y0, y1 = (min(mm2c(a[0]), mm2c(c[0])) - R,
                                   max(mm2c(a[0]), mm2c(c[0])) + R,
@@ -313,7 +377,11 @@ class Board:
                     t = np.clip(t, 0.0, 1.0)
                     d2 = (xs - (a[0] + t * dx)) ** 2 + (ys - (a[1] + t * dy)) ** 2
                 self._apply(li, x0, y0, d2 <= rad * rad + 1e-12,
-                            netcode, via)
+                            netcode, via, occ_dst=dst)
+                if hole_r is None and not via:
+                    # track/pad keep-out is identical in both masks; mirror it
+                    self._apply(li, x0, y0, d2 <= rad * rad + 1e-12,
+                                netcode, False, occ_dst=self.occ_clk)
 
     def _add_viakeep(self, li, pts_mm, width):
         rv = VIA_D / 2 + CLR + width / 2 + STAMP
@@ -610,7 +678,7 @@ def vtt_link_mask(b):
     ys = (np.arange(NY) * GRID + OY)[:, None]
     xs = (np.arange(NX) * GRID + OX)[None, :]
     for z in b.Zones():
-        if z.GetNetname() != "VTT" or not z.IsOnLayer(P.In10_Cu):
+        if z.GetNetname() != "VTT" or not z.IsOnLayer(P.In12_Cu):
             continue
         o = z.Outline()
         for k in range(o.OutlineCount()):
@@ -689,7 +757,7 @@ def vtt_region_mask(b):
     ys = (np.arange(NY) * GRID + OY)[:, None]
     xs = (np.arange(NX) * GRID + OX)[None, :]
     for z in b.Zones():
-        if z.GetNetname() != "VTT" or not z.IsOnLayer(P.In10_Cu):
+        if z.GetNetname() != "VTT" or not z.IsOnLayer(P.In12_Cu):
             continue
         o = z.Outline()
         for k in range(o.OutlineCount()):
@@ -704,6 +772,86 @@ def vtt_region_mask(b):
                 par ^= cond & (xs < xint)
             inside |= par
     return inside
+
+
+def gg_relax(on):
+    """Switch the SI preferences off (on=True) for an open repair stage, or
+    back to their configured values."""
+    global GG_PEN, DETOUR_CA, DETOUR_DATA, DETOUR_CLK, WIDE_CAP
+    if on:
+        _RELAX_SAVED.append((GG_PEN, DETOUR_CA, DETOUR_DATA, DETOUR_CLK, WIDE_CAP))
+        GG_PEN, DETOUR_CA, DETOUR_DATA, DETOUR_CLK, WIDE_CAP = 0.0, None, None, None, False
+        print("relaxed repair: GND to GND penalty and detour caps off", flush=True)
+    elif _RELAX_SAVED:
+        GG_PEN, DETOUR_CA, DETOUR_DATA, DETOUR_CLK, WIDE_CAP = _RELAX_SAVED.pop()
+        print("relaxed repair: preferences back on", flush=True)
+
+
+def gg_masks(board, v9):
+    """(gg_ok, gg_attach) for si_audit check 2. gg_ok: cells within GG_REACH
+    of a GND via of the board (all True when RDIMM_GG is off). gg_attach:
+    via cell (y, x) -> signal layer indices a hop should not end on there,
+    because the fixed fan-out copper of the via sits on the other GND group
+    and no GND via is in reach."""
+    ok = np.ones((NY, NX), dtype=bool)
+    if not GG_ON:
+        return ok, {}
+    # the routers of the repair passes are rebuilt over the same board: keep
+    # the result while the board holds the same vias
+    n_via = sum(1 for t in board.b.Tracks() if t.Type() == P.PCB_VIA_T)
+    cache = getattr(board, "_gg_cache", None)
+    if cache is not None and cache[0] == n_via:
+        return cache[1], cache[2]
+    ok[:] = False
+    rr = int(math.ceil(GG_REACH / GRID))
+    yy, xx = np.ogrid[-rr:rr + 1, -rr:rr + 1]
+    disc = (yy * yy + xx * xx) * GRID * GRID <= GG_REACH * GG_REACH
+    sig_vias = []
+    for t in board.b.Tracks():
+        if t.Type() != P.PCB_VIA_T:
+            continue
+        x, y = t.GetPosition().x / 1e6, t.GetPosition().y / 1e6
+        if t.GetNetname() == "GND":
+            cx, cy = mm2c(x), mm2c(y)
+            ya, yb, xa, xb = cy - rr, cy + rr + 1, cx - rr, cx + rr + 1
+            dy0, dx0 = max(0, -ya), max(0, -xa)
+            ya, xa = max(ya, 0), max(xa, 0)
+            yb, xb = min(yb, NY), min(xb, NX)
+            if ya < yb and xa < xb:
+                ok[ya:yb, xa:xb] |= disc[dy0:dy0 + yb - ya, dx0:dx0 + xb - xa]
+        elif t.GetNetname() and t.GetNetname() not in gen_pcb.SUPPLY_NETS:
+            sig_vias.append((t.GetNetname(), x, y))
+    fixed = _fixed_ends(board)
+    rad = VIA_D / 2 + 0.06
+    attach = {}
+    for net, x, y in sig_vias:
+        cx, cy = mm2c(x), mm2c(y)
+        fl = {li for li, ex, ey in fixed.get(net, ()) if math.hypot(ex - x, ey - y) <= rad}
+        ban = set()
+        if not ok[cy, cx]:
+            if fl & GG_A:
+                ban |= GG_B
+            if fl & GG_B:
+                ban |= GG_A
+            # a B.Cu stub alone (VPP reference): hops on both GND groups would
+            # meet at the via (In2 next to In6/In8), keep them off F/In2. With
+            # an F.Cu stub too (front and back ball on one via) In6/In8 are
+            # already out and In2 sits next to F.
+            if fl & {6, 7} and not fl & GG_A:
+                ban |= GG_A
+        if not v9[cy, cx] and fl:
+            # outside the courtyards and pad escapes no change to or from
+            # In9/B: a hop end there stays in the reference group of the stub
+            if fl & {6, 7}:
+                ban |= set(range(6))
+            else:
+                ban |= {6, 7}
+        if ban:
+            attach[(cy, cx)] = frozenset(ban)
+    print("gg masks: %d cells in reach of a GND via, %d fan-out vias with a banned end group"
+          % (int(ok.sum()), len(attach)), flush=True)
+    board._gg_cache = (n_via, ok, attach)
+    return ok, attach
 
 
 def si_masks(b):
@@ -741,7 +889,7 @@ def ref_void_masks(path):
     from PIL import Image, ImageDraw
     fb = P.LoadBoard(path)
     P.ZONE_FILLER(fb).Fill(fb.Zones())
-    lid = {1: P.In1_Cu, 4: P.In4_Cu, 7: P.In7_Cu, 10: P.In10_Cu}
+    lid = {1: P.In1_Cu, 3: P.In3_Cu, 5: P.In5_Cu, 8: P.In8_Cu, 10: P.In10_Cu, 12: P.In12_Cu}
     cover = {}
     for k, lay in lid.items():
         img = Image.new("L", (NX, NY), 0)
@@ -835,6 +983,7 @@ class Router:
         # In9/B: keep-out band at every VPP/VTT boundary of In10 (no track may
         # cross it), and the only places where a via may change to or from them
         self.band9, self.via9, self.field = si_masks(board.b)
+        self.gg_ok, self.gg_attach = gg_masks(board, self.via9)
         # outer signal copper keeps 0.5 mm (plus half a track and slack) from the card edge,
         # except at the J1 fingers and their exits (si_audit check 8b)
         wide = edge_free(board, EDGE_OUT)
@@ -849,6 +998,35 @@ class Router:
             self.blocked[li] = self.blocked[li] | (~wide & ~fz)
         for li in (6, 7):
             self.blocked[li] = self.blocked[li] | self.band9
+        # inner signal layers: track centres stay EDGE_IN (0.35 mm) from the
+        # card edge - the 0.25 copper rule plus the widest track half
+        # (TW_CLK/2 = 0.0635) plus slack; run 1 kept centres at 0.25 and the
+        # 0.127 clock copper landed 0.1865 from the edge (DQ7_2/SA2 at the
+        # right notch). Inner copper also stays reach=0.37 clear of the plane
+        # fill outline near the edge: the live DRU trims every pour 0.5 mm
+        # from the milled edge, and a centre over the trim void would fail
+        # check 1 (bevel void runs) or check 8a. Only the strip within
+        # EDGE_STRIP_MM of the outline is blocked, so the wide inner voids
+        # (the In10 VTT cutouts) stay open for short crossings - plane_repair
+        # handles those; the J1 escape band stays open as on the outer layers.
+        inner_free = edge_free(board, EDGE_IN)
+        for li in range(1, len(LAYERS) - 1):
+            self.blocked[li] = self.blocked[li] | ~inner_free
+        if VOID_MASKS is not None:
+            strips = fill_edge_blocks(VOID_MASKS, reach=0.37, close_mm=1.0)
+            near = ~edge_free(board, EDGE_STRIP_MM)
+            for li in range(1, len(LAYERS) - 1):
+                self.blocked[li] = self.blocked[li] | (strips[li] & near & ~fz)
+
+        # Clock variant of the obstacle grid (Option 1). occ_clk carries the same
+        # tracks/pads/edge as occ but every existing-via disc at the 0.3385 mm
+        # clock value, so blocked_clk = blocked | occ_clk adds exactly the extra
+        # clock barrel rings (occ_clk >= occ, blocked >= occ). The A* uses
+        # blocked_clk for the 8 CLOCK_NETS and blocked for everything else, in
+        # the primary negotiation and in every repair / pair_leg_reroute stage,
+        # so a clock hop can never be routed 0.0135 mm short of a signal barrel.
+        self.blocked_clk = [self.blocked[li] | board.occ_clk[li]
+                            for li in range(len(LAYERS))]
 
         # exact-geometry copper index for the emit-time clearance check
         self.copper = CopperIndex()
@@ -921,6 +1099,9 @@ class Router:
         y1 = min(NY - 1, max(ay, by) + int(pad_y / GRID))
         h, w = y1 - y0 + 1, x1 - x0 + 1
         code = self.netcode(net)
+        # clock pairs route at TW_CLK (0.127) and need the 0.3385 mm barrel
+        # keep-out; every other net routes at TW (0.10) with the 0.325 mm value
+        blk = self.blocked_clk if net in CLOCK_NETS else self.blocked
         # free cells inside the search box only: no foreign copper, inside
         # the edge margin, and not own copper (own copper of this net is
         # passable when relax). The endpoint release opens a disc around each
@@ -935,7 +1116,7 @@ class Router:
             if relax:
                 own = own & (noc != code)
             othernet = (noc != 0) & (noc != code)
-            fr = ~(self.blocked[li][y0:y1 + 1, x0:x1 + 1] | own)
+            fr = ~(blk[li][y0:y1 + 1, x0:x1 + 1] | own)
             # the clearance halo applies to pad endpoints only (explicit
             # release radius): around a fan-out via in a BGA field it would
             # close every escape the exact check accepts
@@ -949,12 +1130,16 @@ class Router:
         g = np.full((len(lset), h, w), INF)
         came = {}
         heap = []
+        ban_a = self.gg_attach.get((ay, ax), ())
+        ban_b = self.gg_attach.get((by, bx), ())
+        gg_pen = VIA_COST if (GG_ON and GG_PEN > 0) else 0.0
         for k in range(len(lset)):
             if start_layer is not None and lset[k] != start_layer:
                 continue
             if free[k][ay - y0, ax - x0]:
-                g[k, ay - y0, ax - x0] = 0.0
-                heapq.heappush(heap, (GRID * (abs(ay - by) + abs(ax - bx)), k, ay, ax))
+                g0 = gg_pen if lset[k] in ban_a else 0.0
+                g[k, ay - y0, ax - x0] = g0
+                heapq.heappush(heap, (g0 + GRID * (abs(ay - by) + abs(ax - bx)), k, ay, ax))
         found = None
         closed = set()
         n_exp = 0
@@ -980,6 +1165,8 @@ class Router:
                 step = (math.sqrt(2.0) if diag else 1.0) * GRID \
                     * DIRCOST[lset[k]][2 if diag else (1 if dy else 0)]
                 ng = g[k, y - y0, x - x0] + step
+                if ban_b and (ny, nx) == (by, bx) and lset[k] in ban_b:
+                    ng += gg_pen
                 if ng < g[k, ny - y0, nx - x0] - 1e-9:
                     g[k, ny - y0, nx - x0] = ng
                     came[(k, ny, nx)] = (k, y, x)
@@ -992,12 +1179,18 @@ class Router:
             if y >= band_y:
                 continue
             if not (self.via_any[y, x] or self.own_any[y, x]):
-                base = g[k, y - y0, x - x0] + VIA_COST
+                base0 = g[k, y - y0, x - x0] + VIA_COST
                 for k2 in range(len(lset)):
                     if k2 == k:
                         continue
                     if (lset[k] >= 6 or lset[k2] >= 6) and not self.via9[y, x]:
                         continue
+                    base = base0
+                    if gg_pen and not self.gg_ok[y, x] and (
+                            (lset[k] in GG_A and lset[k2] in GG_B) or (lset[k] in GG_B and lset[k2] in GG_A)):
+                        base += gg_pen
+                    if ban_b and (y, x) == (by, bx) and lset[k2] in ban_b:
+                        base += gg_pen
                     if base < g[k2, y - y0, x - x0] - 1e-9:
                         g[k2, y - y0, x - x0] = base
                         came[(k2, y, x)] = ("via", k2, k, y, x)
@@ -1029,12 +1222,17 @@ class Router:
         path is a through via: its barrel is copper on every signal layer, so
         the via keep-out is stamped on all of them."""
         code = self.netcode(net)
+        # the ring follows the routed width of the net: the clock pairs carry
+        # TW_CLK, so their copper is wider than the default TW and the stamp
+        # must model the real half width (run 1 stamped 0.10 while emit wrote
+        # 0.127, leaving every clock hop 0.0135 mm short of the rules)
+        w = tw_of(net)
         # 0.2 mm centre distance to any later track of another net: copper
         # clearance 0.1 plus both track half widths, plus the stamp slack
-        cells = disk((INFL + TW / 2 + STAMP) / GRID)
+        cells = disk((INFL + w / 2 + STAMP) / GRID)
         # the same track copper as a new via disc sees it: via radius + clearance
         # + track half width, wider than the track-vs-track ring above
-        vcells_t = disk((VIA_D / 2 + CLR + TW / 2 + STAMP) / GRID)
+        vcells_t = disk((VIA_D / 2 + CLR + w / 2 + STAMP) / GRID)
         for li, y, x in path:
             for dy, dx in cells:
                 yy, xx = y + dy, x + dx
@@ -1120,8 +1318,12 @@ class Router:
         if len(run) >= 2:
             runs.append((run_layer, self.simplify_pts(run)))
         worst = (1e9, None)
+        # the committing net's own routed width: the clock pairs carry TW_CLK,
+        # so verifying them at TW would under-rate their half width by 0.0135
+        # and let a too-close clock through to the emit-time (drc_gate) check
+        w_own = tw_of(net)
         for li_l, rp in runs:
-            m, it = self.copper.verify(LAYERS.index(li_l), rp, code, TW)
+            m, it = self.copper.verify(LAYERS.index(li_l), rp, code, w_own)
             if m < worst[0]:
                 worst = (m, it)
         for yc, xc in via_cells:
@@ -1147,7 +1349,7 @@ class Router:
         self.commit(net, path)
         self.stamp(path, net)
         for li_l, rp in runs:
-            self.copper.add_run(LAYERS.index(li_l), rp, code, TW)
+            self.copper.add_run(LAYERS.index(li_l), rp, code, tw_of(net))
         for yc, xc in via_cells:
             self.copper.add_via(0, (c2mm(xc), c2mm(yc)), code)
         self.commit_log.append((net, path, seg_idx))
@@ -1177,7 +1379,7 @@ class Router:
         self.commit(net, path)
         self.stamp(path, net)
         for li_l, rp in runs:
-            self.copper.add_run(LAYERS.index(li_l), rp, code, TW)
+            self.copper.add_run(LAYERS.index(li_l), rp, code, tw_of(net))
         for yc, xc in via_cells:
             self.copper.add_via(0, (c2mm(xc), c2mm(yc)), code)
         self.commit_log.append((net, path, seg_idx))
@@ -1209,6 +1411,14 @@ RELAX_NETS = {"QVREFCA", "VREFCA"}
 SINGLE_REF_SKIP = True                          # nets on one part need no track
 CLOCK_NETS = {f"Y{k}_{s}" for k in range(4) for s in "PN"}
 CHAIN_NETS = set(D.CA_FLYBY) | CLOCK_NETS       # fly-by chains, protected from rip-up
+
+
+def tw_of(net):
+    """Routed track width of a net: the clock pairs carry TW_CLK (project.DDR_CLK
+    0.127 mm), everything else the default TW. The fan-out and the J1 escapes
+    keep TW: a width step there is legal copper and keeps the 0.8 mm staggered
+    fan-out sites as placed."""
+    return TW_CLK if net in CLOCK_NETS else TW
 PASSIVE_RELEASE = 0.9                           # endpoint release radius, 0402 pad
 SPD_NETS = {"SA0", "SA1", "SA2", "SCL", "SDA", "VDDSPD"}
 
@@ -1251,6 +1461,144 @@ def j1_pad_sites(board):
     return {pin: v for (ref, pin), v in pad_sites(board.b).items() if ref == "J1"}
 
 
+# J1 signal finger escapes (RDIMM_J1_ESC=1): every signal finger gets a fixed
+# track out of the contact band and a through via on one of two rows above it,
+# and its chains end on that via (any layer) instead of on the finger pad. The
+# finger exits stop competing for the outer layers over the band.
+J1_ESC = os.environ.get("RDIMM_J1_ESC", "0") == "1"
+J1_ESC_DY = 0.45         # mm, second via row above the landing row
+J1_ESC_SITES = {}        # ("J1", pin) -> (x, y) board mm of the escape via
+ESC_VIA_CLR = 0.28       # mm, via centre to other copper edge (hole clearance 0.2 + drill/2 + slack)
+ESC_TRK_CLR = 0.11       # mm, track edge to other copper edge
+
+
+def _esc_pt_seg(p, a, c):
+    dx, dy = c[0] - a[0], c[1] - a[1]
+    ll = dx * dx + dy * dy
+    t = 0.0 if ll == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll))
+    return math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1])
+
+
+def _esc_seg_seg(a, b, c, d):
+    def cross(o, p, q):
+        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+    d1, d2 = cross(c, d, a), cross(c, d, b)
+    d3, d4 = cross(a, b, c), cross(a, b, d)
+    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)):
+        return 0.0
+    return min(_esc_pt_seg(a, c, d), _esc_pt_seg(b, c, d), _esc_pt_seg(c, a, b), _esc_pt_seg(d, a, b))
+
+
+def _esc_box_seg(bb, a, c):
+    """Distance from segment a-c to an axis aligned box (x0, y0, x1, y1)."""
+    x0, y0, x1, y1 = bb
+    inside = lambda p: x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+    if inside(a) or inside(c):
+        return 0.0
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return min(_esc_seg_seg(a, c, corners[k], corners[(k + 1) % 4]) for k in range(4))
+
+
+def j1_signal_escapes(board):
+    """Fixed escapes of the J1 signal fingers (see J1_ESC). The landing row of
+    the plane fingers sits OY + VIA_BAND_Y - 0.35; a front signal finger takes
+    the spot straight above it on that row when free, every other signal
+    finger a spot half a pitch to the side on the row J1_ESC_DY higher, with
+    a 45 degree jog just above the finger. Spots and tracks that do not clear
+    the copper already on the board are skipped (that finger keeps its pad
+    endpoint). Returns {("J1", pin): (x, y)}."""
+    if not J1_ESC:
+        return {}
+    j1 = next(f for f in board.b.Footprints() if f.GetReference() == "J1")
+    nets = D.net_pins()
+    vy0 = OY + VIA_BAND_Y - 0.35
+    vy1 = vy0 - J1_ESC_DY
+    hw = TW / 2
+    vr = VIA_D / 2
+    vias, segs, boxes = [], [], []
+    for t in board.b.Tracks():
+        n = t.GetNetname()
+        if t.Type() == P.PCB_VIA_T:
+            vias.append((t.GetPosition().x / 1e6, t.GetPosition().y / 1e6, n))
+        elif t.GetLayer() in LAYERS:
+            segs.append((t.GetLayer(), (t.GetStart().x / 1e6, t.GetStart().y / 1e6),
+                         (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6), t.GetWidth() / 2e6, n))
+    for fp in board.b.Footprints():
+        for pad in fp.Pads():
+            bb = pad.GetBoundingBox()
+            box = (bb.GetLeft() / 1e6, bb.GetTop() / 1e6, bb.GetRight() / 1e6, bb.GetBottom() / 1e6)
+            lays = [l for l in LAYERS if pad.IsOnLayer(l)]
+            boxes.append((box, lays, pad.GetNetname()))
+
+    def via_ok(x, y, net):
+        for vx, vy, vn in vias:
+            d = math.hypot(vx - x, vy - y)
+            if d < (VIA_SPACE_SAME if vn == net else VIA_SPACE_OTHER) + 0.02:
+                return False
+        for lay, a, c, w, n in segs:
+            if n != net and _esc_pt_seg((x, y), a, c) - w < ESC_VIA_CLR:
+                return False
+        for box, lays, n in boxes:
+            if n != net and lays and _esc_box_seg(box, (x, y), (x, y)) < ESC_VIA_CLR:
+                return False
+        return True
+
+    def track_ok(lay, pts, net, own_pad):
+        for a, c in zip(pts, pts[1:]):
+            for vx, vy, vn in vias:
+                if vn != net and _esc_pt_seg((vx, vy), a, c) - hw < ESC_VIA_CLR:
+                    return False
+            for l2, p, q, w, n in segs:
+                if l2 == lay and n != net and _esc_seg_seg(a, c, p, q) - hw - w < ESC_TRK_CLR:
+                    return False
+            for box, lays, n in boxes:
+                if lay in lays and n != net and box is not own_pad and _esc_box_seg(box, a, c) - hw < ESC_TRK_CLR:
+                    return False
+        return True
+
+    fingers = []
+    for pad in j1.Pads():
+        net = pad.GetNetname()
+        if not net or net in POWER_SKIP or net.startswith("unconnected"):
+            continue
+        refs = {r for r, _ in nets.get(net, [])}
+        if refs <= {"J1"}:
+            continue
+        lay = P.F_Cu if pad.IsOnLayer(P.F_Cu) else P.B_Cu
+        bb = pad.GetBoundingBox()
+        box = (bb.GetLeft() / 1e6, bb.GetTop() / 1e6, bb.GetRight() / 1e6, bb.GetBottom() / 1e6)
+        own = next(b_ for b_ in boxes if b_[0] == box and b_[2] == net)[0]
+        fingers.append((0 if lay == P.F_Cu else 1, pad.GetPosition().x / 1e6, pad.GetPadName(),
+                        pad.GetPosition().y / 1e6, box[1], lay, net, pad, own))
+    fingers.sort(key=lambda f: (f[0], f[1]))
+    out = {}
+    half = 0.425
+    for side, x, pin, yc, top, lay, net, pad, own in fingers:
+        cands = []
+        straight = ((x, vy0), [(x, yc), (x, vy0)])
+        right = ((x + half, vy1), [(x, yc), (x, top), (x + half, top - half), (x + half, vy1)])
+        left = ((x - half, vy1), [(x, yc), (x, top), (x - half, top - half), (x - half, vy1)])
+        cands = [straight, right, left] if side == 0 else [right, left, straight]
+        for (vx, vy), pts in cands:
+            if not via_ok(vx, vy, net) or not track_ok(lay, pts, net, own):
+                continue
+            ni = board.nets[net]
+            for a, c in zip(pts, pts[1:]):
+                t = P.PCB_TRACK(board.b)
+                t.SetStart(P.VECTOR2I(int(round(a[0] * 1e6)), int(round(a[1] * 1e6))))
+                t.SetEnd(P.VECTOR2I(int(round(c[0] * 1e6)), int(round(c[1] * 1e6))))
+                t.SetLayer(lay)
+                t.SetWidth(int(round(TW * 1e6)))
+                t.SetNet(ni)
+                board.b.Add(t)
+                segs.append((lay, a, c, hw, net))
+            add_via(board.b, ni, (vx, vy))
+            vias.append((vx, vy, net))
+            out[("J1", pin)] = (vx, vy)
+            break
+    return out
+
+
 def _endpoint(ref, pin, fanout, pads):
     """(x, y, layer, release) of one chain endpoint. A fan-out via site is
     reachable on any signal layer (layer None); a pad (finger, passive,
@@ -1259,6 +1607,9 @@ def _endpoint(ref, pin, fanout, pads):
     wins over the pad and the chain ends on a via reachable on any layer."""
     if ref.startswith("R") and (ref, pin) in fanout:
         vx, vy = fanout[(ref, pin)]
+        return (vx, vy, None, None)
+    if ref == "J1" and (ref, pin) in J1_ESC_SITES:
+        vx, vy = J1_ESC_SITES[(ref, pin)]
         return (vx, vy, None, None)
     site = pads.get((ref, pin))
     if site is not None:
@@ -1342,6 +1693,16 @@ def plan_nets(fanout, pads):
                       if all(r in by for r in o)]
             add(net, "SPD", "", min(orders, key=_len) if orders else
                 [p for p in net_order(net, pins) if p[0] in ("J1", "U1")])
+            if net == "VDDSPD":
+                # the VDDSPD decoupling caps join the tree as one chain each
+                # from their anchor pad (gen_pcb places C66 at U15 pin 8 and
+                # C67/C68 at U1 ball N12), the same pattern QVREFCA uses for
+                # its caps; without this the caps stay unconnected (run 1)
+                for i, (cref, _cv) in enumerate(D.VDDSPD_CAPS):
+                    anchor = ("U15", "8") if i == 0 else ("U1", "N12")
+                    if (_endpoint(*anchor, fanout, pads) is not None
+                            and _endpoint(cref, "1", fanout, pads) is not None):
+                        add(net, "SPD", "cap", [anchor, (cref, "1")])
         elif dq_lane(net) is not None and "J1" in refs:
             add(net, "DATA", "", net_order(net, pins))
         elif refs == {"J1", "U1"}:
@@ -1411,12 +1772,13 @@ def emit(board, router):
     n_tracks = 0
     for layer, pts, net in router.routes:
         ni = board.nets[net]
+        w = int(round(tw_of(net) * 1e6))
         for a, c in zip(pts, pts[1:]):
             t = P.PCB_TRACK(b)
             t.SetStart(P.VECTOR2I(int(round(a[0] * 1e6)), int(round(a[1] * 1e6))))
             t.SetEnd(P.VECTOR2I(int(round(c[0] * 1e6)), int(round(c[1] * 1e6))))
             t.SetLayer(layer)
-            t.SetWidth(int(round(TW * 1e6)))
+            t.SetWidth(w)
             t.SetNet(ni)
             b.Add(t)
             n_tracks += 1
@@ -1601,13 +1963,19 @@ def path_near_ok(router, net, path):
 
 
 def pair_leg_reroute(router, rebuild, segs, partner, open_idx, budget=PAIR_LEG_BUDGET_S):
-    """Clock pair length repair, one hop at a time. For every clock hop whose
-    P and N lengths differ by more than PAIR_FIX_TOL, the leg further above
-    its straight endpoint distance (the detoured one) is removed and routed
-    again with a wide search on a router rebuilt without it. The new path is
-    kept only when the P/N difference drops by PAIR_LEG_GAIN or more;
-    otherwise the old path goes back, which always fits because nothing else
-    changed. Returns the router to use from here on."""
+    """Clock pair length repair, worst hop first, with a balanced budget per
+    pair. For every clock hop whose P and N lengths differ by more than
+    PAIR_FIX_TOL: a gap below PAIR_PAIR_DIRECT is closed by shortening the
+    detoured leg alone (the cheap move that worked for every hop <= 4 mm in
+    run 1); a larger gap rips up BOTH legs and re-negotiates them P-first, so
+    the N leg follows the new P path through the hard pair corridor - one leg
+    shortened alone cannot close a multi-mm gap (run 1: every hop >= 5 mm
+    stayed open, Y2/Y3 ended at 24.41 mm). Each pair Y0..Y3 gets budget/4
+    seconds so a pair with many moderate hops cannot exhaust the budget before
+    the other pairs are tried. A new path is kept only when the P/N difference
+    drops by PAIR_LEG_GAIN or more; otherwise the old paths go back, which
+    always fits because nothing else changed. Returns the router to use from
+    here on."""
     t0 = time.time()
     # fan-out dogbone length at each clock via (the generated board holds only
     # fan-out copper): the audit measures a hop up to the far DRAM ball, so
@@ -1638,53 +2006,87 @@ def pair_leg_reroute(router, rebuild, segs, partner, open_idx, budget=PAIR_LEG_B
             cand.append((abs(d0), i, pi))
     cand.sort(reverse=True)
     n_ok = 0
+    spent = {}                       # seconds used per clock pair
+    pair_budget = budget / 4.0       # one balanced share for each of Y0..Y3
     for (_ad, i, pi) in cand:
         if time.time() - t0 > budget:
             print("pair leg: budget reached", flush=True)
             break
+        pk = segs[i][0][:2]
+        if spent.get(pk, 0.0) >= pair_budget:
+            continue                 # this pair's share is used up
         path_of = {bi: bp for (_bn, bp, bi) in router.commit_log if bi is not None}
         lp, ln = path_len_mm(path_of[pi]) + far(pi), path_len_mm(path_of[i]) + far(i)
         d0 = lp - ln
         if abs(d0) <= PAIR_FIX_TOL:
             continue
-
-        def excess(k, ln_):
-            s = segs[k]
-            return ln_ - math.hypot(s[1][0] - s[2][0], s[1][1] - s[2][1])
-        # reroute the long leg when it is the detoured one, else try the other
-        legs = sorted(((excess(pi, lp), pi, i), (excess(i, ln), i, pi)), reverse=True)
         done = False
-        for (_ex, k, other) in legs:
-            if done:
-                break
-            want_shorter = (path_len_mm(path_of[k]) + far(k)
-                            > path_len_mm(path_of[other]) + far(other))
-            if not want_shorter:
-                continue            # only shortening a long leg can close the gap here
-            rt = rebuild(router, {k})
-            s = segs[k]
-            p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
-                                 layers=ALL_SIG, relax=True, pad_x=18.0, pad_y=14.0,
-                                 max_expand=2000000, start_layer=s[3], end_layer=s[4],
-                                 radius_a=s[5], radius_b=s[6])
-            lo = path_len_mm(path_of[other]) + far(other)
-            if p is not None:
-                d1 = abs(path_len_mm(p) + far(k) - lo)
-                gain = d1 <= abs(d0) - PAIR_LEG_GAIN or (d1 <= PAIR_FIX_TOL < abs(d0))
-                if gain and not path_near_ok(rt, s[0], p):
-                    print("pair leg %s hop %d: rejected, same net near contact" % (s[0], k),
-                          flush=True)
-                    continue
-                if gain and rt.commit_checked(s[0], p, k)[0]:
-                    router = rt
-                    n_ok += 1
-                    done = True
-                    print("pair leg %s hop %d: %.2f -> %.2f mm" % (s[0], k, abs(d0), d1),
-                          flush=True)
-                    continue
-            # nothing better: the rebuilt router is dropped, the old one stays
-            print("pair leg %s hop %d: no gain (%s)" % (s[0], k,
-                  "no path" if p is None else "%.2f mm" % abs(path_len_mm(p) + far(k) - lo)),
+        if abs(d0) < PAIR_PAIR_DIRECT:
+            # small gap: shorten the detoured leg alone
+            def excess(k, ln_):
+                s = segs[k]
+                return ln_ - math.hypot(s[1][0] - s[2][0], s[1][1] - s[2][1])
+            legs = sorted(((excess(pi, lp), pi, i), (excess(i, ln), i, pi)), reverse=True)
+            t_a = time.time()
+            for (_ex, k, other) in legs:
+                if done:
+                    break
+                want_shorter = (path_len_mm(path_of[k]) + far(k)
+                                > path_len_mm(path_of[other]) + far(other))
+                if not want_shorter:
+                    continue        # only shortening a long leg can close the gap here
+                rt = rebuild(router, {k})
+                s = segs[k]
+                p = rt.route_segment(s[0], (s[1][0], s[1][1]), (s[2][0], s[2][1]),
+                                     layers=ALL_SIG, relax=True, pad_x=18.0, pad_y=14.0,
+                                     max_expand=2000000, start_layer=s[3], end_layer=s[4],
+                                     radius_a=s[5], radius_b=s[6])
+                lo = path_len_mm(path_of[other]) + far(other)
+                if p is not None:
+                    d1 = abs(path_len_mm(p) + far(k) - lo)
+                    gain = d1 <= abs(d0) - PAIR_LEG_GAIN or (d1 <= PAIR_FIX_TOL < abs(d0))
+                    if gain and not path_near_ok(rt, s[0], p):
+                        print("pair leg %s hop %d: rejected, same net near contact" % (s[0], k),
+                              flush=True)
+                        continue
+                    if gain and rt.commit_checked(s[0], p, k)[0]:
+                        router = rt
+                        n_ok += 1
+                        done = True
+                        print("pair leg %s hop %d: %.2f -> %.2f mm" % (s[0], k, abs(d0), d1),
+                              flush=True)
+                        continue
+                # nothing better: the rebuilt router is dropped, the old one stays
+                print("pair leg %s hop %d: no gain (%s)" % (s[0], k,
+                      "no path" if p is None else "%.2f mm" % abs(path_len_mm(p) + far(k) - lo)),
+                      flush=True)
+            spent[pk] = spent.get(pk, 0.0) + (time.time() - t_a)
+        if done or abs(d0) < PAIR_PAIR_DIRECT:
+            continue
+        # large gap: both legs out, P first, N follows through the hard pair
+        # corridor; the negotiated pair closes geometric gaps one leg cannot
+        t_a = time.time()
+        rt2 = rebuild(router, {pi, i})
+        st2 = {"routed": 0, "open": 0, "rejected": 0}
+        still = run_negotiation(rt2, segs, [pi, i], {pi: i, i: pi}, st2, t_a)
+        spent[pk] = spent.get(pk, 0.0) + (time.time() - t_a)
+        if still:
+            print("pair leg %s hop %d (paired): open %s"
+                  % (segs[i][0], i, ", ".join(segs[k][0] for k in sorted(still))), flush=True)
+            continue
+        po = {bi: bp for (_bn, bp, bi) in rt2.commit_log if bi is not None}
+        if pi not in po or i not in po:
+            print("pair leg %s hop %d (paired): hop missing" % (segs[i][0], i), flush=True)
+            continue
+        d1 = abs(path_len_mm(po[pi]) + far(pi) - path_len_mm(po[i]) - far(i))
+        gain = d1 <= abs(d0) - PAIR_LEG_GAIN or d1 <= PAIR_FIX_TOL
+        if gain:
+            router = rt2
+            n_ok += 1
+            print("pair leg %s/%s hop %d (paired): %.2f -> %.2f mm"
+                  % (segs[i][0], segs[pi][0], i, abs(d0), d1), flush=True)
+        else:
+            print("pair leg %s hop %d (paired): no gain (%.2f mm)" % (segs[i][0], i, d1),
                   flush=True)
     print("pair leg: %d of %d hops improved, %.0fs" % (n_ok, len(cand), time.time() - t0),
           flush=True)
@@ -2689,7 +3091,9 @@ def straighten_routes(router, nets=None):
             continue
         li = LAYERS.index(layer)
         code = router.netcode(net)
-        blocked = router.blocked[li]
+        # clock runs straighten against the 0.3385 mm barrel mask, others the
+        # 0.325 mm one, so a straightened clock jump stays clear of signal vias
+        blocked = router.blocked_clk[li] if net in CLOCK_NETS else router.blocked[li]
         n = len(pts)
         add_dirs(layer, net, pts, -1)
         dirs = ends.setdefault((layer, net), {})
@@ -2710,7 +3114,7 @@ def straighten_routes(router, nets=None):
         run_segs[(layer, net)][k] = list(zip(out, out[1:]))
         if len(out) < n:
             router.routes[k] = (layer, out, net)
-            router.copper.add_run(li, out, code, TW)
+            router.copper.add_run(li, out, code, tw_of(net))
             guard.remove(li, pts, net)
             guard.add(li, out, net)
             n_mod += 1
@@ -2789,7 +3193,7 @@ def _sliver_guard(board, router, orig_routes, rounds=3):
                         t.SetStart(P.VECTOR2I(int(round(a[0] * 1e6)), int(round(a[1] * 1e6))))
                         t.SetEnd(P.VECTOR2I(int(round(c[0] * 1e6)), int(round(c[1] * 1e6))))
                         t.SetLayer(lid)
-                        t.SetWidth(int(round(TW * 1e6)))
+                        t.SetWidth(int(round(tw_of(net) * 1e6)))
                         t.SetNetCode(code)
                         b.Add(t)
                     router.routes[k] = orig_routes[k]
@@ -2974,13 +3378,17 @@ def drop_single_layer_vias(b):
         if len(lays) != 1 or len(near) < 2:
             continue
         lay = lays.pop()
+        try:
+            w = int(round(tw_of(v.GetNetname()) * 1e6))
+        except Exception:
+            w = int(round(TW * 1e6))
         for l, x, y in near:
             if (x, y) != (c.x, c.y):
                 t = P.PCB_TRACK(b)
                 t.SetStart(P.VECTOR2I(x, y))
                 t.SetEnd(P.VECTOR2I(c.x, c.y))
                 t.SetLayer(lay)
-                t.SetWidth(int(round(TW * 1e6)))
+                t.SetWidth(w)
                 t.SetNet(v.GetNet())
                 b.Add(t)
         b.Delete(v)
@@ -3113,7 +3521,7 @@ def report_landings(board, landed):
     """Print the plane-net landing vias and, for VPP and VTT, the In10 zone
     (highest priority) whose outline holds the via: VTT fingers must sit in
     the VTT island, VPP fingers in the VPP area."""
-    zs = [z for z in board.b.Zones() if z.IsOnLayer(P.In10_Cu)]
+    zs = [z for z in board.b.Zones() if z.IsOnLayer(P.In12_Cu)]
     for net, pin, x, y in landed:
         if net in ("VPP", "VTT"):
             pt = P.VECTOR2I(int(round(x * 1e6)), int(round(y * 1e6)))
@@ -3245,6 +3653,11 @@ def j1_power_landings(board, pads, verbose=False):
     print("J1 power landings: %d tracks, %d vias" % (n_tracks, n_vias), flush=True)
     if verbose:
         report_landings(board, landed)
+    if J1_ESC:
+        esc = j1_signal_escapes(board)
+        J1_ESC_SITES.update(esc)
+        if verbose:
+            print("J1 signal escapes: %d fingers on a fixed via" % len(esc), flush=True)
 
 
 def run_negotiation(router, segs, ids, partner, stats, t0, fam=None):
@@ -3275,6 +3688,10 @@ def run_negotiation(router, segs, ids, partner, stats, t0, fam=None):
         dr_, da_, dc_ = DETOUR_REL, DETOUR_ABS, None
         if DETOUR_CA is not None and CA_NET.match(seg[0]):
             dr_, da_, dc_ = DETOUR_CA
+        elif DETOUR_DATA is not None and DATA_NET.match(seg[0]):
+            dr_, da_, dc_ = DETOUR_DATA
+        elif DETOUR_CLK is not None and CLK_NET.match(seg[0]):
+            dr_, da_, dc_ = DETOUR_CLK
         soft = None if sl_ is None else max(dr_ * sl_, sl_ + da_)
         neg.remove(i)
         kw = dict(soft_cap=soft, soft_cost=dc_, pair_path=pair_path, pair_hop=pair_hop, si=si_on, pref=pref)
@@ -3287,7 +3704,9 @@ def run_negotiation(router, segs, ids, partner, stats, t0, fam=None):
         if path is None and streak.get(i, 0) >= NEG_WIDE_AFTER:
             # long standing conflict: try the wide box with no detour cap first
             path = neg.route_hop(i, seg, pf, 18.0, 14.0, max_expand=8_000_000,
-                                 soft_cap=None, pair_path=pair_path, pair_hop=pair_hop,
+                                 soft_cap=soft if WIDE_CAP else None,
+                                 soft_cost=dc_ if WIDE_CAP else None,
+                                 pair_path=pair_path, pair_hop=pair_hop,
                                  si=si_on, pref=pref)
         if layers is not None and path is None:
             path = neg.route_hop(i, seg, pf, PAD[0], PAD[1], layers=layers, **kw)
@@ -3435,10 +3854,12 @@ def main():
     # masks and copper index see them
     j1_power_landings(board, pads, verbose=True)
     board._rasterise()
-    router = Router(board, fanout)
     global VOID_MASKS
     tv = time.time()
+    # the void masks exist before the first Router: its edge keep-out blocks
+    # inner track centres near the plane fill outline (checks 1 and 8a)
     VOID_MASKS = ref_void_masks(path)
+    router = Router(board, fanout)
     print("reference plane voids: %s cells per layer, %.0fs"
           % ([int((VOID_MASKS[l] & ~router.field).sum()) for l in range(len(LAYERS))],
              time.time() - tv), flush=True)
@@ -3615,10 +4036,22 @@ def main():
         if i in neg_open:
             open_idx.append(i)
     if "--neg-only" in sys.argv:
+        bynet = {}
+        for i in neg_open:
+            nm = segs[i][0]
+            bynet[nm] = bynet.get(nm, 0) + 1
+        print("NEG-ONLY stop: %d open hops across %d nets (repair/tune/emit skipped)"
+              % (len(neg_open), len(bynet)), flush=True)
+        for nm in sorted(bynet, key=lambda n: (-bynet[n], n)):
+            print("  open net %-12s %d hops" % (nm, bynet[nm]), flush=True)
         return 0
     print("negotiated CA/clock pass done: %d hops, routed=%d open=%d %.0fs"
           % (len(neg_ids), stats["routed"] - ca_routed0, len(open_idx) - ca_open0,
              time.time() - t0), flush=True)
+    relaxed = False
+    if open_idx and RELAX_REPAIR and GG_ON:
+        gg_relax(True)
+        relaxed = True
     # Remaining chains (ZQ and pull-up stubs, the register reference tree,
     # the rest of VREFCA) run the same chain-order, length-capped pass without
     # negotiation.
@@ -4070,7 +4503,13 @@ def main():
 
     if open_idx and os.environ.get("RDIMM_NO_RESCUE") is None:
         open_idx = list(open_idx)
+        if RELAX_REPAIR and GG_ON and not relaxed:
+            gg_relax(True)
+            relaxed = True
         router = open_rescue(router, rebuild, segs, open_idx)
+    if relaxed:
+        gg_relax(False)
+        relaxed = False
     router = pair_leg_reroute(router, rebuild, segs, partner, open_idx)
     if os.environ.get("RDIMM_NO_CA_SHORTEN") is None:
         try:
@@ -4080,8 +4519,12 @@ def main():
             traceback.print_exc()
             print("ca shorten: skipped after error %r" % (ex,), flush=True)
     router = return_path_reroute(router, rebuild, segs, open_idx)
-    router = plane_repair(router, rebuild, segs, open_idx, hw_path)
+    # broadside first: it moves hops too, and plane_repair must see the final
+    # router paths (run 1 checked before broadside, so a hop broadside moved
+    # into an In10 VTT cutout void - QB_BG0 1.35 mm, DQS14_N 1.16 mm - was
+    # never re-checked against the plane state)
     router = broadside_repair(router, rebuild, segs, open_idx)
+    router = plane_repair(router, rebuild, segs, open_idx, hw_path)
 
     # SPD bus: U15 is a node of the SPD chain plan (J1, U15, U1), so its
     # links route with the rest of the tree families.

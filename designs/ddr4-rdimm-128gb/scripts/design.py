@@ -625,6 +625,7 @@ VTT_CAPS = []      # (ref, value, intended card end "L"/"R")
 VPP_CAPS = []      # (ref, value)
 QVREFCA_CAPS = []  # (ref, value)
 VREFCA_CAPS = []   # (ref, value)
+VDDSPD_CAPS = []   # (ref, value) -- 2x 100n at U15 pin 8 / U1 ball N12 + 1x 1u bulk
 
 
 def _add_c(group, value, net, end=None):
@@ -644,6 +645,11 @@ for _v in ("1u",) * 4:
 for _v in ("100n",) * 2:
     _add_c(QVREFCA_CAPS, _v, "QVREFCA")
 _add_c(VREFCA_CAPS, "100n", "VREFCA")
+# VDDSPD (the SPD/register 3.3 V rail): one 100 n at the EEPROM (U15 pin 8),
+# one 100 n at the register ball N12, one 1 u bulk -- gen_pcb places them at
+# those anchors before routing, the router ties the pads into the VDDSPD tree.
+for _v in ("100n", "100n", "1u"):
+    _add_c(VDDSPD_CAPS, _v, "VDDSPD")
 
 BY_REF = {p.ref: p for p in PARTS}
 

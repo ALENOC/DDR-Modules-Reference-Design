@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ddrgen.kicad import num, q
+from ddrgen.models3d import URI
 from ddrgen.pinouts import ddr4_x4_3DS as X4
 from ddrgen.pinouts import ddr4_rcd02_253 as RCD02
 
@@ -22,7 +23,8 @@ DRAM = "FBGA-78_8x12mm_P0.8mm"
 RCD = "FBGA-253_8x13.5mm_P0.5x0.65mm"
 PAD = 0.40
 RCD_PAD = 0.20
-OUT = "/home/ale/Projects/DDR-Modules-Reference-Designs/common/kicad/footprints/ddr_modules.pretty"
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                   "kicad", "footprints", "ddr_modules.pretty")
 
 
 def write_footprint(path, name, table, descr, pad_size=PAD):
@@ -55,7 +57,8 @@ def write_footprint(path, name, table, descr, pad_size=PAD):
         out.append(f'  (pad {q(ball)} smd circle (at {num(x)} {num(y)}) '
                    f'(size {num(pad_size)} {num(pad_size)}) '
                    '(layers "F.Cu" "F.Mask" "F.Paste"))')
-    out.append(")")
+    out += [f'  (model "{URI}{name}.step"',
+            '    (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))', ")"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(out) + "\n")
     return path

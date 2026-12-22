@@ -1,6 +1,8 @@
 # Build byproducts of build.sh: regenerated on every run, never published
 scripts/route.log
-docs/drc.rpt
 docs/drc_pre.rpt
 hardware/ddr4-rdimm-128gb-drc.json
-spd/
+# Experiments and saved states of the router, kept locally
+scripts/checks/*
+!scripts/checks/drc_gate_v2.sh
+hardware/*.lck

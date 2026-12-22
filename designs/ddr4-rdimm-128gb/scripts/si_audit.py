@@ -42,13 +42,14 @@ import si_flyby as SF  # noqa: E402
 DOCS = os.path.join(os.path.dirname(D.HERE), "docs")
 OX, OY = G.OX, G.OY
 SIG = SF.SIGNAL_LAYERS
-LID = {"F.Cu": P.F_Cu, "In1.Cu": P.In1_Cu, "In2.Cu": P.In2_Cu, "In3.Cu": P.In3_Cu,
-       "In4.Cu": P.In4_Cu, "In5.Cu": P.In5_Cu, "In6.Cu": P.In6_Cu, "In7.Cu": P.In7_Cu,
-       "In8.Cu": P.In8_Cu, "In9.Cu": P.In9_Cu, "In10.Cu": P.In10_Cu, "B.Cu": P.B_Cu}
+LID = {"F.Cu": P.F_Cu, "In1.Cu": P.In1_Cu, "In2.Cu": P.In2_Cu, "In3.Cu": P.In3_Cu, "In4.Cu": P.In4_Cu,
+       "In5.Cu": P.In5_Cu, "In6.Cu": P.In6_Cu, "In7.Cu": P.In7_Cu, "In8.Cu": P.In8_Cu,
+       "In9.Cu": P.In9_Cu, "In10.Cu": P.In10_Cu, "In11.Cu": P.In11_Cu, "In12.Cu": P.In12_Cu, "B.Cu": P.B_Cu}
 LNAME = {v: k for k, v in LID.items()}
 REF = SF.REF_PLANE
-PLANE_NET = {"In1.Cu": "GND", "In4.Cu": "VDD", "In7.Cu": "GND", "In10.Cu": "VPP"}
+PLANE_NET = {"In1.Cu": "GND", "In3.Cu": "GND", "In5.Cu": "VDD", "In8.Cu": "GND", "In10.Cu": "GND", "In12.Cu": "VPP"}
 SUPPLY = set(G.SUPPLY_NETS)
+GND_PLANES = ("In1.Cu", "In3.Cu", "In8.Cu", "In10.Cu")
 STEP = 0.1          # mm, track sampling step
 
 
@@ -383,7 +384,7 @@ def check1(b):
     for lay, n, pair, x, y in crossings:
         e = agg.setdefault((lay, n), {"count": 0, "pair": pair, "at": (x, y)})
         e["count"] += 1
-    expected = {k: v for k, v in agg.items() if k[0] in ("In9.Cu", "B.Cu") and set(v["pair"]) == {"VPP", "VTT"}}
+    expected = {k: v for k, v in agg.items() if k[0] in ("In11.Cu", "B.Cu") and set(v["pair"]) == {"VPP", "VTT"}}
     unexpected = {k: v for k, v in agg.items() if k not in expected}
     r.fail(bool(agg) or bool(voids))
     r.value = (f"{len(agg)} net/layer pairs cross a plane boundary ({sum(v['count'] for v in agg.values())} crossings; "
@@ -473,10 +474,10 @@ def check2(b):
             if ra == rb:
                 continue
             row = {"net": net, "from": la, "to": lb, "x": x, "y": y}
-            if "In10.Cu" in (ra, rb):
+            if "In12.Cu" in (ra, rb):
                 row["ok"] = allowed9(x, y)
                 v9.append(row)
-            elif ra in ("In1.Cu", "In7.Cu") and rb in ("In1.Cu", "In7.Cu"):
+            elif ra in GND_PLANES and rb in GND_PLANES:
                 row["dist"] = (float(np.hypot(gnd[:, 0] - x, gnd[:, 1] - y).min()) if len(gnd) else math.inf)
                 gg.append(row)
             else:
@@ -942,7 +943,7 @@ def check6(b, kisi_dir):
     over = {k: v for k, v in out_worst.items() if v[0] > 5.0}
     # broadside
     broad = []
-    for la, lb in (("In2.Cu", "In3.Cu"), ("In5.Cu", "In6.Cu"), ("In8.Cu", "In9.Cu")):
+    for la, lb in (("In6.Cu", "In7.Cu"),):
         sa, sb = [], []
         for lay, lst in ((la, sa), (lb, sb)):
             T = b.tracks[lay]

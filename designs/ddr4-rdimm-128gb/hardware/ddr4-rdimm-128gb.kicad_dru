@@ -2,24 +2,34 @@
 
 # Every value carries its unit: KiCad discards the whole file when a number has
 # no unit suffix, and the rules below then silently stop applying.
+# Conditions may only use A.<field> / B.<field> of the two items: A.Parent.*
+# and A.Parent.Reference1 are not valid KiCad 10 condition syntax and a single
+# invalid condition kills the WHOLE file silently (verified: the pre-fix file
+# here applied nothing; with A.Reference the rules load and fire).
 
-# Copper to card edge. The board setup minimum is 0 so that the contacts can be
-# exempted below; every other copper item keeps 0.25 mm.
+# Copper to card edge. The board setup minimum stays 0: the baseline check is
+# independent of these rules and would flag the J1 fingers (0.135 mm from the
+# edge) that the exemption below covers -- with the setup minimum raised to
+# 0.25 the same fingers produce 135 violations instead of 1 (verified on the
+# routed board). The rule below carries the 0.25 mm for every other item.
 (rule "copper to edge"
   (constraint edge_clearance (min 0.25mm)))
 
-# The J1 gold fingers run to 0.15 mm from the bottom edge by design.
+# The J1 gold fingers run to 0.135 mm from the bottom edge by design.
 (rule "contacts to edge"
   (constraint edge_clearance (min 0.1mm))
-  (condition "A.Parent.Reference == 'J1' || B.Parent.Reference == 'J1'"))
+  (condition "A.Reference == 'J1' || B.Reference == 'J1'"))
 
-# Outer pours keep 0.3 mm away from the gold fingers.
+# Outer pours keep 0.2 mm away from the gold fingers: the pours trim 0.5 mm
+# from the edge (rule below), so they sit ~0.25 mm from the fingers.
 (rule "pour to contacts"
   (layer outer)
-  (constraint clearance (min 0.3mm))
-  (condition "A.Type == 'Zone' && B.Parent.Reference == 'J1'"))
+  (constraint clearance (min 0.2mm))
+  (condition "A.Type == 'Zone' && B.Reference == 'J1'"))
 
-# Copper pours keep 0.3 mm away from the card edge outline.
+# Copper pours keep 0.5 mm away from the card edge outline (DDR5-style DFM):
+# the zone fill trims to this value, which also keeps the inner GND planes
+# >= 0.50 mm from the bevel.
 (rule "pour to edge"
-  (constraint edge_clearance (min 0.3mm))
+  (constraint edge_clearance (min 0.5mm))
   (condition "A.Type == 'Zone' || B.Type == 'Zone'"))

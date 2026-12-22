@@ -8,23 +8,14 @@ Raw KiSI output: [si/](si/).
 Pre-production simulation only: no measured stackup, no IBIS models, no jitter or
 crosstalk in the eyes. It does not replace measurements on a built module.
 
-## First routing pass (baseline)
-
-| Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
-|---|---|---|---|---|---|---|
-| DDR_DATA | 18 | 0 / 6 / 12 | 51 to 56 | 0.03 to 1.00 | 1.0 to 23.0 | - |
-| DDR_STROBE | 27 | 0 / 13 / 14 | 94 to 185 | 0.00 to 1.00 | 0.3 to 52.9 | 8.5 to 384.0 |
-| DDR_CMD | 48 | 1 / 32 / 15 | 34 to 164 | 0.00 to 1.00 | 1.2 to 43.7 | - |
-| DDR_CLK | 3 | 0 / 1 / 2 | 105 to 106 | 0.00 to 0.99 | 8.7 to 42.4 | 0.0 to 0.0 |
-
 ## Current routing
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
-| DDR_DATA | 18 | 0 / 6 / 12 | 51 to 56 | 0.03 to 1.00 | 1.0 to 23.0 | - |
-| DDR_STROBE | 27 | 0 / 13 / 14 | 94 to 185 | 0.00 to 1.00 | 0.3 to 52.9 | 8.5 to 384.2 |
-| DDR_CMD | 48 | 1 / 32 / 15 | 34 to 164 | 0.00 to 1.00 | 1.2 to 43.7 | - |
-| DDR_CLK | 3 | 0 / 1 / 2 | 105 to 109 | 0.00 to 0.99 | 1.4 to 42.4 | 0.0 to 0.0 |
+| DDR_DATA | 72 | 13 / 59 / 0 | 38 to 52 | 0.41 to 0.69 | 8.0 to 30.4 | - |
+| DDR_STROBE | 18 | 7 / 11 / 0 | 77 to 98 | 0.71 to 0.99 | 8.8 to 23.4 | 8.1 to 146.3 |
+| DDR_CMD | 99 | 22 / 14 / 63 | 38 to 50 | 0.00 to 1.00 | 2.7 to 240.0 | - |
+| DDR_CLK | 5 | 1 / 3 / 1 | 75 to 82 | 0.00 to 0.82 | 3.3 to 22.0 | 2.7 to 898.5 |
 
 ## DQS intra-pair skew
 
@@ -34,23 +25,26 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 
 The generic KiSI CA profile applies 39 ohm plus 1.2 pF at every DRAM.
 The board uses high-impedance CA inputs and one far-end 39 ohm termination
-to VTT per signal. Use the [fly-by eye results](si-flyby.md#routed-board-ca-result)
-for CA and the differential clock check in the same report for CK0.
+to VTT per signal. Use the [fly-by eyes](si-flyby.md) and the [speed study](overclocking.md)
+for the command/address chains and the clocks.
 The generic CA and CK eye verdicts are excluded from board sign-off.
 
 ## Worst crosstalk (KiSI scan)
 
+At the 150 ps edge of the register, all aggressors of a victim summed. Tracks on adjacent layers are
+not part of this scan, see [si-crosstalk.md](si-crosstalk.md).
+
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| CKE0 | CS1_0 | 0.62 | 0.44 |
-| DA6 | CS1_1 | 0.55 | 0.12 |
-| DBG0 | DBA0 | 0.47 | 0.06 |
-| RESET_n | CKE0 | 0.46 | 0.09 |
-| DBA0 | DBG0 | 0.46 | 0.06 |
-| CS1_0 | CKE0 | 0.46 | 0.38 |
-| DA7 | CKE0 | 0.43 | 0.17 |
-| DA9 | CKE0 | 0.40 | 0.13 |
-| DBA1 | DA14 | 0.37 | 0.16 |
-| ALERT_n | DA8 | 0.37 | 0.11 |
-| CKE1 | ACT_n | 0.37 | 0.08 |
-| DA5 | DA4 | 0.35 | 0.11 |
+| DA17 | DA13 | 8.2 | 0.3 |
+| DC1 | DA17 | 6.3 | 0.3 |
+| DA13 | DA17 | 5.4 | 0.2 |
+| DODT0 | DA15 | 3.5 | 0.1 |
+| DC2 | SA2 | 3.2 | 0.1 |
+| QB_A0 | QB_CKE1 | 3.1 | 2.8 |
+| QB_CKE1 | QB_A0 | 2.5 | 2.6 |
+| DC0 | DC1 | 2.5 | 0.1 |
+| DA15 | DODT0 | 2.1 | 0.0 |
+| QA_A9 | QA_CS0_n | 2.0 | 1.4 |
+| QA_PAR | QA_A2 | 1.9 | 0.2 |
+| QA_A2 | QRST_n | 1.8 | 0.3 |

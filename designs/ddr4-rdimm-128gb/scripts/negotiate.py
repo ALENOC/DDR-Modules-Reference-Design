@@ -41,7 +41,8 @@ def _load():
     lib = ctypes.CDLL(_LIB)
     P = ctypes.c_void_p
     lib.astar.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, P, P, P, P, P, P, P,
-                          P, ctypes.c_int, P, ctypes.c_int, P, ctypes.c_int, ctypes.c_long]
+                          P, ctypes.c_int, P, ctypes.c_int, P, ctypes.c_int, ctypes.c_long,
+                          P, ctypes.c_float]
     lib.astar.restype = ctypes.c_int
     _lib = lib
     return lib
@@ -55,11 +56,33 @@ def _kernel(d2max):
 
 
 K_TT = _kernel(15)      # track to track: centre distance < 4 cells
+# The clock pairs route at TW_CLK (0.127, half 0.0635) while everything else is
+# TW (0.10, half 0.05). A clock track needs 0.0635 + 0.0635 + CLR 0.10 = 0.227 mm
+# of centre distance from another clock track (clock-vs-clock), and 0.0635 +
+# 0.05 + CLR 0.10 = 0.2135 mm from a foreign 0.10 track. The width-blind K_TT
+# enforces only 0.20 mm. kernel(18) freed sqrt(20) = 4.47 cells (0.2236), still
+# 0.0034 short of the 0.227 clock-vs-clock rule -- the Option-1 dry-run landed
+# five clock-vs-clock rejects at -0.0034 (conf=0). kernel(21) marks up to
+# sqrt(21) = 4.58 cells and frees sqrt(25) = 5 cells (0.25 mm), clearing 0.227
+# with margin; applied only to the 8 DDR_CLK nets so signal-vs-signal K_TT (and
+# the CA/QB fan-out lanes) are untouched and the plateau does not return.
+K_TT_CLK = _kernel(21)  # clock track to track: centre distance < 5 cells (0.25 mm)
 K_TV = _kernel(42)      # track to via: < 6.5 cells
+# The clock pairs route at TW_CLK (0.127, half 0.0635), so a clock track needs
+# 0.0635 + via-barrel 0.275 = 0.3385 mm from a foreign via -- more than the
+# 0.3354 mm the width-blind K_TV (kernel 42, max sqrt(42)=6.48 cells=0.324,
+# min unmarked sqrt(49)=7 cells=0.35) leaves for a 0.10 net. Run 2 landed many
+# clock hops 0.0031 short of a negotiated via and the exact check rejected them.
+# _kernel(45) marks up to sqrt(45)=6.71 cells (0.3354) and frees sqrt(49)=7
+# cells (0.35), so clock copper pushes foreign copper out to >= 0.35 mm and the
+# negotiated clock geometry clears the 0.3385 exact check. Applied only to the
+# DDR_CLK nets (exactly like K_TT_CLK); all other 0.10 mm nets keep K_TV so the
+# via footprint is not over-widened for them.
+K_TV_CLK = _kernel(45)  # clock track to via: < 7 cells (min unmarked 0.35 mm)
 K_VV = _kernel(72)      # via to via: < 8.5 cells
 K_BR = _kernel(4)       # broadside: another net within 0.1 mm on the adjacent layer
 K_CP = _kernel(36)      # same layer coupling: centre distance up to 0.3 mm
-PARTNER_L = {1: 2, 2: 1, 3: 4, 4: 3, 5: 6, 6: 5}   # In2/In3, In5/In6, In8/In9
+PARTNER_L = {3: 4, 4: 3}   # In6/In7, the only signal layers without a plane between them
 
 
 class Route:
@@ -85,7 +108,7 @@ class Neg:
             for l in range(self.NL):
                 self.void[l] = R.W_VOID * (R.VOID_MASKS[l] & ~router.field)
         self.pcost = np.zeros((self.NL, self.NL), np.float32)
-        gnd, vdd, vpp = (0, 1, 4, 5), (2, 3), (6, 7)
+        gnd, vdd, vpp = (0, 1, 2, 4, 5, 6), (3,), (7,)
         for a in range(self.NL):
             for b in range(self.NL):
                 if a == b:
@@ -99,7 +122,10 @@ class Neg:
                     v += R.VIA_TO_VPP
                 self.pcost[a, b] = v
         self.pcost = np.ascontiguousarray(self.pcost.reshape(-1))
-        self.via9 = np.ascontiguousarray(router.via9.astype(np.uint8))
+        # bit 0: In9/B changes allowed; bit 1: within reach of a GND via (no
+        # penalty on a change between the two GND referenced layer groups)
+        self.via9 = np.ascontiguousarray(router.via9.astype(np.uint8) |
+                                         (router.gg_ok.astype(np.uint8) << 1))
         self.routes = {}
         self.by_net = {}
         self.dircost = np.array(R.DIRCOST, np.float32).reshape(-1)
@@ -127,16 +153,23 @@ class Neg:
         r.vias = np.array(sorted(set(vias)), dtype=np.int64).reshape(-1, 2)
         allc = np.unique(np.concatenate([v for v in r.tracks.values()]), axis=0)
         # track footprint on its own layer, via footprint on every layer
+        # clock copper needs the wider via kernel (K_TV_CLK) so foreign copper
+        # is negotiated clear of the 0.3385 mm clock-to-via rule; other nets
+        # keep K_TV so their via footprint is not over-widened.
+        ktv = K_TV_CLK if net in self.R.CLOCK_NETS else K_TV
         if len(r.vias):
-            vf = self._foot(r.vias[:, 0], r.vias[:, 1], K_TV)
+            vf = self._foot(r.vias[:, 0], r.vias[:, 1], ktv)
         else:
             vf = None
         r.tr = {}
+        # width-aware track footprint: clock copper (TW_CLK) needs the wider
+        # kernel so foreign tracks are negotiated clear of the 0.2135 mm rule
+        ktt = K_TT_CLK if net in self.R.CLOCK_NETS else K_TT
         for l in range(self.NL):
             parts = []
             if l in r.tracks:
                 t = r.tracks[l]
-                parts.append(self._foot(t[:, 0], t[:, 1], K_TT))
+                parts.append(self._foot(t[:, 0], t[:, 1], ktt))
             if vf is not None:
                 parts.append(vf)
             if parts:
@@ -146,7 +179,7 @@ class Neg:
             if l in PARTNER_L:
                 r.ov[l] = self._foot(t[:, 0], t[:, 1], K_BR)
             r.cp[l] = self._foot(t[:, 0], t[:, 1], K_CP)
-        r.vt = self._foot(allc[:, 0], allc[:, 1], K_TV)
+        r.vt = self._foot(allc[:, 0], allc[:, 1], ktv)
         r.vv = self._foot(r.vias[:, 0], r.vias[:, 1], K_VV) if len(r.vias) else None
         return r
 
@@ -206,13 +239,18 @@ class Neg:
         h, w = y1 - y0 + 1, x1 - x0 + 1
         NL = self.NL
         sl = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+        # clock pairs route at TW_CLK (0.127) and need the 0.3385 mm barrel
+        # keep-out (blocked_clk); every other net routes at TW (0.10) with the
+        # 0.325 mm value (blocked). Same per-net split as K_TT_CLK / K_TV_CLK, so
+        # a negotiated clock hop cannot land 0.0135 mm short of a signal barrel.
+        blk = router.blocked_clk if net in self.R.CLOCK_NETS else router.blocked
         # static obstacles: board copper and the router's committed foreign copper
         hard = np.empty((NL, h, w), np.uint8)
         noc_all = np.empty((NL, h, w), np.int16)
         for l in range(NL):
             noc = board.net_of[l][sl]
             noc_all[l] = noc
-            blocked = router.blocked[l][sl] | (router.own[l][sl] & (noc != code))
+            blocked = blk[l][sl] | (router.own[l][sl] & (noc != code))
             hard[l] = ~blocked
         # clearance halo for pad endpoints only (explicit release radius)
         for (ex, ey, rr, hl) in ((ax, ay, ra if ra is not None else 0.45,
@@ -279,7 +317,10 @@ class Neg:
             cost += R.W_OWN * om
         if pair_path is not None:
             cor = np.zeros((NL, h, w), bool)
-            rr = int(R.PAIR_REACH / R.GRID)
+            # clock pairs Y0..Y3 travel coupled: tight corridor + strong pull;
+            # DQS keeps the old reach/penalty so its convergence does not change
+            clk = seg[0] in R.CLOCK_NETS
+            rr = int((R.PAIR_REACH_CLK if clk else R.PAIR_REACH) / R.GRID)
             kk = _kernel(rr * rr)
             for l, pyx in pair_path.items():
                 ys = pyx[:, 0] - y0
@@ -288,7 +329,7 @@ class Neg:
                 xx = (xs[:, None] + kk[None, :, 1]).ravel()
                 ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
                 cor[l, yy[ok], xx[ok]] = True
-            cost += R.PAIR_PEN * (~cor)
+            cost += (R.PAIR_PEN_CLK if clk else R.PAIR_PEN) * (~cor)
             if pair_hard:
                 # hard corridor: keep only the corridor cells plus a join disc
                 # around each N endpoint, so the first attempt stays next to P
@@ -321,16 +362,24 @@ class Neg:
         vcost = np.ascontiguousarray(R.VIA_COST * (1.0 + histv) * (1.0 + pf * vocc),
                                      dtype=np.float32)
         N = h * w
-        src, tgt = [], []
+        src, tgt, src_g = [], [], []
+        ban_a = router.gg_attach.get((ay, ax), ())
+        ban_b = router.gg_attach.get((by, bx), ())
         for l in range(NL):
             if (sa is None or l == sa) and hard[l, ay - y0, ax - x0]:
                 src.append(l * N + (ay - y0) * w + (ax - x0))
+                src_g.append(R.GG_PEN if l in ban_a else 0.0)
             if (sc is None or l == sc) and hard[l, by - y0, bx - x0]:
                 tgt.append(l * N + (by - y0) * w + (bx - x0))
+                if l in ban_b:
+                    # arriving on this layer makes a GND to GND change at the
+                    # fixed fan-out copper of the via
+                    cost[l, by - y0, bx - x0] += R.GG_PEN
         if not src or not tgt:
             return None
         src = np.array(src, np.int32)
         tgt = np.array(tgt, np.int32)
+        src_g = np.ascontiguousarray(src_g, dtype=np.float32)
         v9 = np.ascontiguousarray(self.via9[sl])
         out = np.zeros(400_000, np.int32)
         lib = _load()
@@ -339,7 +388,7 @@ class Neg:
                       v9.ctypes.data, self.pcost.ctypes.data,
                       src.ctypes.data,
                       len(src), tgt.ctypes.data, len(tgt), out.ctypes.data, len(out),
-                      max_expand)
+                      max_expand, src_g.ctypes.data, ctypes.c_float(R.GG_PEN))
         if n <= 0:
             return None
         path = []

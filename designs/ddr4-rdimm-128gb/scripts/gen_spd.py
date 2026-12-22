@@ -13,8 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import design as D  # noqa: E402
 import project  # noqa: E402
 
-sys.path.insert(0, project.DDRGEN)
-from spd.ddr4_rcd import encode_rcd02_spd, check_rcd02, describe_rcd02  # noqa: E402
+from ddrgen.spd.ddr4_rcd import MT40A8G4_3S2, check_rcd02, describe_rcd02, encode_rcd02_spd  # noqa: E402
 
 OUT = os.path.join(project.SPD)
 
@@ -37,9 +36,9 @@ def main():
     img = encode_rcd02_spd(die_gbit, width, ranks, dies,
                            row_bits=row_bits, col_bits=col_bits, bus_width=bus_width,
                            ecc=True, module_date=date, module_serial=1,
-                           module_part=D.VENDORS[D.VENDOR]["module"],
+                           module_part="DMRD-R128G2S4R-3200",
                            module_rev=int(D.REVISION.replace(".", "")) & 0xFF,
-                           rank1_mirrored=True)
+                           rank1_mirrored=True, timings=MT40A8G4_3S2)
     errs = check_rcd02(img)
     if errs:
         raise SystemExit(errs)

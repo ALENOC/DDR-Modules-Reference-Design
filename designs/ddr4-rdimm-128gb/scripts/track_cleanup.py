@@ -588,6 +588,42 @@ def smooth_chains(b, maxdev=0.1, win=60, short=0.075):
     return old_n, new_n
 
 
+def dedupe_vias(b, space=0.40):
+    """Same-net through vias closer than the hole to hole spacing (co-located
+    or a grid step apart, left by two layer changes of one path at one spot):
+    the later one is deleted and the track ends on it move to the kept via.
+    Returns the number of vias removed."""
+    vias = [t for t in b.GetTracks() if t.Type() == P.PCB_VIA_T]
+    by_net = defaultdict(list)
+    for v in vias:
+        by_net[v.GetNetname()].append(v)
+    ends = defaultdict(list)
+    for t in b.GetTracks():
+        if t.Type() == P.PCB_TRACE_T:
+            ends[t.GetNetname()].append(t)
+    removed = 0
+    for net, vs in by_net.items():
+        if not net or len(vs) < 2:
+            continue
+        kept = []
+        for v in vs:
+            p = mm(v.GetPosition())
+            twin = next((k for k in kept if math.hypot(mm(k.GetPosition())[0] - p[0],
+                                                       mm(k.GetPosition())[1] - p[1]) < space - 1e-6), None)
+            if twin is None:
+                kept.append(v)
+                continue
+            q = twin.GetPosition()
+            for t in ends[net]:
+                for get, put in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
+                    e = mm(get())
+                    if math.hypot(e[0] - p[0], e[1] - p[1]) < 0.01:
+                        put(P.VECTOR2I(q.x, q.y))
+            b.Delete(v)
+            removed += 1
+    return removed
+
+
 def cleanup(b):
     tips = uturn_tips(b)
     m = merge_overlaps(b)
@@ -618,7 +654,9 @@ def cleanup(b):
 
 if __name__ == "__main__":
     brd = P.LoadBoard(sys.argv[1])
-    if "--smooth-only" in sys.argv:
+    if "--dedupe-vias" in sys.argv:
+        print("dedupe vias: %d removed" % dedupe_vias(brd), flush=True)
+    elif "--smooth-only" in sys.argv:
         smooth_chains(brd)
         for t in [t for t in brd.GetTracks() if t.Type() == P.PCB_TRACE_T and t.GetLength() < 1]:
             brd.Delete(t)

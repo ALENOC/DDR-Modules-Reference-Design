@@ -32,22 +32,22 @@ def delvia(net, x, y):
             b.Delete(t); return
     raise SystemExit("missing via")
 # QA_C1: In3 lands on the second via, the first via and its In8 link go
-w, ni = dele('QA_C1', P.In3_Cu, (30.35, 15.65), (30.35, 18.4))
-add(P.In3_Cu, ni, w, [(30.65, 16.0), (30.35, 16.3), (30.35, 18.4)])
-dele('QA_C1', P.In8_Cu, (30.35, 15.75), (30.8, 16.2))
-dele('QA_C1', P.In8_Cu, (30.35, 15.75), (30.35, 15.65))
+w, ni = dele('QA_C1', P.In4_Cu, (30.35, 15.65), (30.35, 18.4))
+add(P.In4_Cu, ni, w, [(30.65, 16.0), (30.35, 16.3), (30.35, 18.4)])
+dele('QA_C1', P.In9_Cu, (30.35, 15.75), (30.8, 16.2))
+dele('QA_C1', P.In9_Cu, (30.35, 15.75), (30.35, 15.65))
 delvia('QA_C1', 30.35, 15.65)
 # SA1: leave the via cluster straight down before turning west
 chain = [(126.85, 27.9), (126.8, 27.95), (126.8, 28.0), (126.7, 28.1), (126.65, 28.1), (126.6, 28.15),
          (126.55, 28.15), (126.35, 28.35), (126.3, 28.35), (126.25, 28.4), (79.85, 28.4)]
 for p, q in zip(chain, chain[1:]):
-    w, ni = dele('SA1', P.In8_Cu, p, q)
-add(P.In8_Cu, ni, w, [(126.85, 27.9), (126.85, 28.35), (126.8, 28.4), (79.85, 28.4)])
+    w, ni = dele('SA1', P.In9_Cu, p, q)
+add(P.In9_Cu, ni, w, [(126.85, 27.9), (126.85, 28.35), (126.8, 28.4), (79.85, 28.4)])
 # DQS0_N: away from the In4 fill cut, same length
 chain = [(1.5, 16.85), (1.5, 16.65), (1.55, 16.6), (1.55, 16.55), (1.65, 16.45), (1.65, 16.4), (1.7, 16.35),
          (1.7, 16.25), (1.75, 16.2), (1.75, 16.0), (1.8, 15.95), (1.8, 15.45), (2.8, 14.45)]
 for p, q in zip(chain, chain[1:]):
-    w, ni = dele('DQS0_N', P.In3_Cu, p, q)
-add(P.In3_Cu, ni, w, [(1.5, 16.85), (2.0, 16.35), (2.0, 15.25), (2.8, 14.45)])
+    w, ni = dele('DQS0_N', P.In4_Cu, p, q)
+add(P.In4_Cu, ni, w, [(1.5, 16.85), (2.0, 16.35), (2.0, 15.25), (2.8, 14.45)])
 P.SaveBoard(sys.argv[2], b)
 print("manual fix saved")

@@ -16,7 +16,7 @@ Model (all assumptions are listed in the report):
     3DS datasheet Table 17, m3ds.txt line 1475) plus the package capacitance (Table
     16, lines 1404 and 1408), plus a ball/pad capacitance;
   * 0.3 pF per via, no CA ODT;
-  * driver: FB.Driver defaults (34 ohm, 150 ps edge), see the DRIVER note;
+  * driver: 34 ohm, 150 ps edge on the module, no host trace, see make_driver;
   * worst case (peak distortion) eye, no jitter, no crosstalk, no equalisation.
 """
 
@@ -40,11 +40,11 @@ C0_MM_PS = 0.299792458          # mm per ps in vacuum
 RHO_CU = 1.72e-8
 
 # ---------------------------------------------------------------- stackup
-SIGNAL_LAYERS = ["F.Cu", "In2.Cu", "In3.Cu", "In5.Cu", "In6.Cu", "In8.Cu", "In9.Cu", "B.Cu"]
-PLANES = ["In1.Cu", "In4.Cu", "In7.Cu", "In10.Cu"]
+SIGNAL_LAYERS = ["F.Cu", "In2.Cu", "In4.Cu", "In6.Cu", "In7.Cu", "In9.Cu", "In11.Cu", "B.Cu"]
+PLANES = ["In1.Cu", "In3.Cu", "In5.Cu", "In8.Cu", "In10.Cu", "In12.Cu"]
 # plane nets as the stackup names them (gen_pcb.patch_stackup) and the nearest plane
-REF_PLANE = {"F.Cu": "In1.Cu", "In2.Cu": "In1.Cu", "In3.Cu": "In4.Cu", "In5.Cu": "In4.Cu",
-             "In6.Cu": "In7.Cu", "In8.Cu": "In7.Cu", "In9.Cu": "In10.Cu", "B.Cu": "In10.Cu"}
+REF_PLANE = {"F.Cu": "In1.Cu", "In2.Cu": "In3.Cu", "In4.Cu": "In5.Cu", "In6.Cu": "In5.Cu",
+             "In7.Cu": "In8.Cu", "In9.Cu": "In8.Cu", "In11.Cu": "In10.Cu", "B.Cu": "In12.Cu"}
 TRACK_W = 0.10   # mm, the routed width of every signal class (project.CLASSES)
 
 
@@ -100,7 +100,7 @@ def stackup_models(width=TRACK_W, rows=None):
     for lay in SIGNAL_LAYERS:
         t = byname[lay]["t"]
         if lay in ("F.Cu", "B.Cu"):
-            plane = "In1.Cu" if lay == "F.Cu" else "In10.Cu"
+            plane = "In1.Cu" if lay == "F.Cu" else "In12.Cu"
             h, er = _between(rows, lay, plane)
             z0 = 87.0 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * width + t))
             er_eff = (er + 1) / 2 + (er - 1) / 2 / math.sqrt(1 + 12 * h / width)
@@ -156,7 +156,8 @@ CTRL_SIGNALS = ("CS0_n", "CS1_n", "CKE0", "CKE1", "ODT0", "ODT1", "C0", "C1")
 V_TT = 0.6
 R_TERM = 39.0
 R_CK_LEG = 41.0       # 82 ohm across P/N = 41 ohm per leg to the odd-mode virtual ground
-CK_THRESHOLD = 0.150  # V, differential swing the clock must reach (assumed VIHdiff/VILdiff)
+T_DVAC = 120e-12      # s, time above VIHdiff(AC) for slew rates over 4 V/ns, DDR4 data sheets
+CK_THRESHOLD = 0.180  # V, VIHdiff(AC) = 2 x (VIH(AC) - VREF) from DDR4-2933 up, 0.200 below
 AC_VREF_LEVELS = True
 
 
@@ -170,14 +171,12 @@ def c_dram_pf(net, rate):
     return r["ci"] + (CPKG_CTRL if is_ctrl(net) else CPKG_ADD)
 
 
-def make_driver():
-    """RCD02 output driver. No output impedance or edge rate is given in the
-    DDR4RCD02 text available here (docs/JESD82-31A.01.txt is the ball table and the
-    feature list only; the Renesas 4RCD0232K sheet gives full swing CMOS outputs
-    with programmable strength but no ohm value), so the FB.Driver defaults stay:
-    34 ohm, 150 ps edge, 1.2 V swing. The 45 ohm / 500 ps 'motherboard' segment of
-    FB.Driver is part of that default object and is kept."""
-    return FB.Driver()
+def make_driver(v_high=1.2):
+    """RCD02 output driver. The register sits on the module, so there is no host trace in
+    front of it: only 20 ps of 45 ohm package line without loss. The JESD82-31A.01 text and
+    the Renesas 4RCD0232K sheet give full swing CMOS outputs with programmable strength but
+    no ohm value: 34 ohm and a 150 ps edge are assumptions."""
+    return FB.Driver(v_high=v_high, mb_z0=45.0, mb_delay_ps=20.0, mb_loss_db_nyq=0.0)
 
 
 def stubs_of(br):
@@ -407,13 +406,13 @@ def write_outputs(out, data, sim, extra):
         "- Clock load: CCK 0.7 pF (line 1469) plus package 0.7 pF plus 0.15 pF.",
         "- Terminations: CA 39 ohm to VTT 0.6 V at pad 1 of the resistor; clock 82 ohm across P/N, modelled as 41 ohm per leg to the",
         "  odd-mode virtual ground.",
-        "- DRIVER: no RCD02 output impedance or edge rate is stated in docs/JESD82-31A.01.txt or the Renesas",
-        "  4RCD0232K sheet (full swing CMOS outputs with programmable strength, no ohm value). The FB.Driver defaults are",
-        "  used: 34 ohm, 150 ps (20 to 80 %), 1.2 V swing, plus the FB.Driver 45 ohm / 500 ps motherboard segment",
-        "  (kept as the spec says; it does not exist between the register and the chain on this module).",
+        "- Driver: 34 ohm, 150 ps edge (20 to 80 %), 1.2 V swing, 20 ps of package line, no host trace. Neither the JESD82-31A.01",
+        "  text nor the Renesas 4RCD0232K sheet gives an output impedance, so these are assumptions.",
+        "- These are 1N eyes: one bit per clock. Chains that fail here cannot run at one command per clock,",
+        "  see [overclocking.md](overclocking.md) for the 2N windows and for crosstalk, which is not part of these eyes.",
         "- AC level: 100 mV (2666), 90 mV (2933, 3200). Pass: eye height >= 2 x AC and width >= 0.5 UI at that height.",
         "  This is a worst case peak distortion screen without jitter or crosstalk.",
-        "- Clock: pass if the differential amplitude is >= 150 mV (assumed VIHdiff/VILdiff) for the whole half period centre.", "",
+        "- Clock: pass if the differential amplitude reaches 180 mV, VIHdiff(AC), and stays above it for tDVAC = 120 ps.", "",
         "## Command/address eyes (worst per family)", "",
         "| Family | Rate | Chains | Worst eye height | Worst chain | Min width at 2 x AC | Widest-loss chain | Loaded Z (min to max) | Chains passing |",
         "|---|---|---|---|---|---|---|---|---|"]
@@ -426,14 +425,14 @@ def write_outputs(out, data, sim, extra):
     zs = [r["z_unloaded"] for r in sim["ca"]]
     lines += ["", "Loaded line impedance against the 39 ohm termination (the routed runs with every DRAM input and via spread",
               "over the chain): unloaded Z0 %s ohm." % (f"{min(zs):.1f} to {max(zs):.1f}" if zs else "n/a"), ""]
-    lines += ["## Clock pairs", "", "| Clock | Rate | Worst differential amplitude | Min share of half period above 150 mV | Worst DRAM | Verdict |",
+    lines += ["## Clock pairs", "", "| Clock | Rate | Worst differential amplitude | Min share of half period above 180 mV | Worst DRAM | Verdict |",
               "|---|---|---|---|---|---|"]
     for c in sim["clk"]:
         if c["open"]:
             lines.append(f"| {c['clock']} | | open (skipped) | | | |")
             continue
         for rate, v in c["rates"].items():
-            ok = v["amp_min"] >= CK_THRESHOLD and v["frac_min"] >= 0.5
+            ok = v["amp_min"] >= CK_THRESHOLD and v["frac_min"] / RATES[rate]["ca"] >= T_DVAC
             lines.append(f"| {c['clock']} | {rate} | {v['amp_min'] * 1000:.0f} mV | {v['frac_min']:.2f} | "
                          f"{v['worst_dram']} | {'pass' if ok else 'FAIL'} |")
     a = extra["alert"]

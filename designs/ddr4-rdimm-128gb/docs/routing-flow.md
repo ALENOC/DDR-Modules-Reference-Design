@@ -1,0 +1,22 @@
+# How the board was routed
+
+`build.sh` places the parts and routes all 1357 hops with a negotiated router (`route.py`, `negotiate.py`). The board in
+`hardware/` went on from there with passes that start from the finished board and keep a step only when every moved
+track passes the exact clearance check. Each pass was merged and checked with a fresh KiCad DRC run.
+
+| Pass | Script | What it changed |
+| --- | --- | --- |
+| Close the last open hop | `ca_optimize.py --open` | QB_A16 |
+| Shorten command/address detours | `ca_optimize.py --first` | hops that ran up to 40 mm instead of 13 mm |
+| Shorten stubs | `ca_optimize.py --unstub` | copper shared by the way into a DRAM and the way out |
+| Visit the two DRAMs of a column in the better order | `ca_optimize.py --swap` | QA_C0 and QB_C1, 98 mm less copper |
+| Give the detours to nets with timing to spare | `ca_slack.py`, `ca_optimize.py --slack` | QA_A0, QA_A12 |
+| Match P and N of the clock pairs | `ca_optimize.py --clock` | Y0 to Y3 |
+
+| Two more ground planes | `to14.py` | 12 to 14 layers, the eight signal layers keep their copper |
+| Move nets away from parallel and facing neighbours, rebuild QA_A12 and QB_A14, shorten the clock legs and the late nets | local scripts, not in the repository | largest crosstalk sum of a net from 77 % to about 14 % of a swing |
+| Ground vias next to layer changes | `gnd_stitch.py` | 36 vias |
+
+These passes depend on the board they start from and were run one after the other by hand, so the KiCad board file is
+the source of the routing, not the output of one command. `hardware/routed_chains.json` holds the order in which every
+chain visits the DRAMs. `build.sh` refuses to overwrite the board unless `REROUTE=1` is set.

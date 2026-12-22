@@ -8,8 +8,11 @@
       "profile": "ddr4_dq",
       "source": {
         "kind": "design",
-        "note": "KiSI ddr4_dq profile target (40 ohm single ended, common DDR4 module practice); JEDEC raw card value to be confirmed"
-      }
+        "note": "KiSI ddr4_dq profile target (40 ohm single ended, common DDR4 module practice); JEDEC raw card value to be confirmed | nets patterns realigned to post-reorg naming (DQ?_*, DQS*, Y?_?+CK0_*, QA_*/QB_*/DA*...)."
+      },
+      "nets": [
+        "DQ?_*"
+      ]
     },
     "DDR_CMD": {
       "target_ohm": 40,
@@ -17,8 +20,22 @@
       "profile": "ddr4_ca",
       "source": {
         "kind": "design",
-        "note": "KiSI ddr4_ca profile target (40 ohm single ended); JEDEC raw card value to be confirmed"
-      }
+        "note": "KiSI ddr4_ca profile target (40 ohm single ended); JEDEC raw card value to be confirmed | nets patterns realigned to post-reorg naming (DQ?_*, DQS*, Y?_?+CK0_*, QA_*/QB_*/DA*...)."
+      },
+      "nets": [
+        "QA_*",
+        "QB_*",
+        "DA*",
+        "DBA*",
+        "DBG*",
+        "DCKE*",
+        "DCS*",
+        "DODT*",
+        "DC*",
+        "DACT_n",
+        "DPAR",
+        "RESET_n"
+      ]
     },
     "DDR_STROBE": {
       "target_ohm": 80,
@@ -26,8 +43,11 @@
       "profile": "ddr4_clk",
       "source": {
         "kind": "design",
-        "note": "KiSI ddr4_clk profile target (80 ohm differential)"
-      }
+        "note": "KiSI ddr4_clk profile target (80 ohm differential) | nets patterns realigned to post-reorg naming (DQ?_*, DQS*, Y?_?+CK0_*, QA_*/QB_*/DA*...)."
+      },
+      "nets": [
+        "DQS*"
+      ]
     },
     "DDR_CLK": {
       "target_ohm": 80,
@@ -35,8 +55,12 @@
       "profile": "ddr4_clk",
       "source": {
         "kind": "design",
-        "note": "KiSI ddr4_clk profile target (80 ohm differential)"
-      }
+        "note": "KiSI ddr4_clk profile target (80 ohm differential) | nets patterns realigned to post-reorg naming (DQ?_*, DQS*, Y?_?+CK0_*, QA_*/QB_*/DA*...)."
+      },
+      "nets": [
+        "Y?_?",
+        "CK0_*"
+      ]
     }
   },
   "connector_ends": {

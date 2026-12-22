@@ -5,8 +5,8 @@ edge, the two DRAM ranks sit back to back in nine byte-lane columns, the
 single 4RCD0232K register stands in the central bay and the SPD EEPROM with
 its power flags sit at the right end. Every BGA ball that is not a power ball
 gets a fan-out via through the interstitial sites of the package grid, and the
-whole board is written as a 12 layer stackup (8 signal layers for routing,
-In1/In7 GND, In4 VDD and In10 VPP/VTT planes) with impedance controlled widths.
+whole board is written as a 14 layer stackup (8 signal layers for routing,
+In1/In3/In8/In10 GND, In5 VDD and In12 VPP/VTT planes) with impedance controlled widths.
 
 All placement and ball positions come from design.py (chip_center, rcd_center,
 ball_xy, rcd_ball_xy), so the board, the schematic and the netlist check agree
@@ -109,7 +109,7 @@ def load_schematic_netlist():
 # ------------------------------------------------------------------ builder
 
 class Builder:
-    """The board itself: an empty 12 layer board, its nets, and the primitives
+    """The board itself: an empty 14 layer board, its nets, and the primitives
     that get added to it. Nets are created up front from design.py so the
     footprint pad loop can look them up by name."""
 
@@ -117,7 +117,7 @@ class Builder:
         self.b = P.CreateEmptyBoard()
         # 12 copper layers: KiCad 10.0.8 cannot reload an odd copper layer
         # count, so the 11-layer plan becomes 12 (8 signal, 4 planes).
-        self.b.SetCopperLayerCount(12)
+        self.b.SetCopperLayerCount(14)
         ds = self.b.GetDesignSettings()
         ds.SetBoardThickness(mm(1.40))
         self.nets = {}
@@ -1475,6 +1475,37 @@ def place_passives(bd):
                         box=(59.5, 2.8, 80.5, 9.0), dirs="any", dists=(0.7, 0.8, 0.65, 0.9, 1.0))
         put(part, res, "VPP cap")
 
+    # ---- h) VDDSPD decoupling (si audit F2: the rail had zero caps): 100 n
+    # at U15 pin 8 (SPD EEPROM), 100 n at register ball N12, 1 u bulk beside
+    # the N12 one. Pad 2 gets the GND via, pad 1 stays on the surface and the
+    # router stitches it into the VDDSPD tree (J1 contact / U1.N12 / U15.8).
+    # No VTT-rectangle exclusion here (unlike block f): both anchors sit
+    # inside U1 / U15 courtyards and beside dense fan-out, and filtering the
+    # VTT rects leaves zero candidates. A GND via over the In10 VTT pour is
+    # DRC-safe -- the zone fill backs off foreign-net vias -- and the committed
+    # board already carries 93 of them inside the VTT rectangles. The U15
+    # anchor is read from the placed footprint so it survives placement
+    # changes; the N12 ball position comes from design.py.
+    u15_8 = None
+    for fp in bd.b.GetFootprints():
+        if fp.GetReference() == "U15":
+            for pad in fp.Pads():
+                if pad.GetPadName() == "8":
+                    q = pad.GetPosition()
+                    u15_8 = (round(q.x / 1e6 - OX, 3), round(q.y / 1e6 - OY, 3))
+    n12 = D.rcd_ball_xy("N12")
+    for i, (ref, val) in enumerate(D.VDDSPD_CAPS):
+        part = D.BY_REF[ref]
+        ax, ay = u15_8 if i == 0 else n12
+        res = None
+        for rmax in (1.5, 2.5, 4.0, 6.0, 8.0):
+            cands = _disc_points(ax, ay, 0.0, rmax)
+            res = pl.search(part, False, cands, (90, 270, 0, 180), vias={"2": "GND"},
+                            dirs="any", dists=(0.65, 0.8, 0.95))
+            if res:
+                break
+        put(part, res, "VDDSPD cap")
+
     print("CA far-end terminations placed: %d / 64" % len(term_table))
     print("%-5s %-9s %8s %7s %s %s" % ("ref", "net", "x", "y", "side", "face"))
     for ref, net, x, y, side, face in sorted(term_table, key=lambda r: (r[4], r[5], r[3])):
@@ -1637,9 +1668,53 @@ def edge_fence(bd, pitch=3.0, finger_clear=1.0):
     holes. A candidate is searched on a small ring around the ideal spot."""
     edges = []
     for d in bd.b.GetDrawings():
-        if d.GetLayer() == P.Edge_Cuts:
-            a, c = d.GetStart(), d.GetEnd()
-            edges.append((a.x / 1e6 - OX, a.y / 1e6 - OY, c.x / 1e6 - OX, c.y / 1e6 - OY))
+        if d.GetLayer() != P.Edge_Cuts:
+            continue
+        a, c = d.GetStart(), d.GetEnd()
+        if d.GetShape() == P.SHAPE_T_ARC:
+            # Tessellate the arc into chords of at most 0.25 mm. Treating an arc
+            # as its straight chord underestimates proximity near the bulge: the
+            # key notch arc (centre (KEY_CENTER_X, ktop + r), r = 0.75) let a
+            # fence via sit 0.094 mm from the milled edge -- a real DFM defect
+            # the fab exposes. seg_d/edge_d/inside all read `edges`, so the
+            # densification fixes the candidate search, the free() guard and the
+            # inside test at once. The sweep direction is the one whose midpoint
+            # agrees with the arc's own midpoint.
+            ctr = d.GetCenter()
+            r = d.GetRadius() / 1e6
+            cx, cy = ctr.x / 1e6 - OX, ctr.y / 1e6 - OY
+            ax, ay = a.x / 1e6 - OX, a.y / 1e6 - OY
+            bx, by = c.x / 1e6 - OX, c.y / 1e6 - OY
+            th0 = math.atan2(ay - cy, ax - cx)
+            th1 = math.atan2(by - cy, bx - cx)
+            try:
+                mid = d.GetArcMid()
+                mx, my = mid.x / 1e6 - OX, mid.y / 1e6 - OY
+            except Exception:
+                mx = my = None
+            best = None
+            for sgn in (1.0, -1.0):
+                dth = (th1 - th0) * sgn
+                while dth < 0:
+                    dth += 2 * math.pi
+                if mx is None:
+                    err = 0.0
+                else:
+                    thm = th0 + sgn * dth / 2
+                    err = math.hypot(cx + r * math.cos(thm) - mx,
+                                     cy + r * math.sin(thm) - my)
+                if best is None or err < best[0]:
+                    best = (err, sgn, dth)
+            sgn, dth = best[1], best[2]
+            n = max(2, int(math.ceil(r * dth / 0.25)))
+            pts = [(cx + r * math.cos(th0 + sgn * dth * k / n),
+                    cy + r * math.sin(th0 + sgn * dth * k / n))
+                   for k in range(n + 1)]
+            for p, q in zip(pts, pts[1:]):
+                edges.append((p[0], p[1], q[0], q[1]))
+        else:
+            edges.append((a.x / 1e6 - OX, a.y / 1e6 - OY,
+                          c.x / 1e6 - OX, c.y / 1e6 - OY))
     pts_f = [(pad.GetPosition().x / 1e6 - OX, pad.GetPosition().y / 1e6 - OY)
              for fp in bd.b.GetFootprints() if fp.GetReference() == "J1" for pad in fp.Pads()]
     fy = min(y for _, y in pts_f) - finger_clear
@@ -1733,12 +1808,14 @@ def zones(bd):
     and In10 is VPP over the whole card (priority 0) with the VTT rectangles of
     VTT_REGIONS cut out of it (priority 1)."""
     bd.zone(P.In1_Cu, "GND", 0, 0, W, H, 0, "GND plane")
-    bd.zone(P.In4_Cu, "VDD", 0, 0, W, H, 0, "VDD plane")
-    bd.zone(P.In7_Cu, "GND", 0, 0, W, H, 2, "GND plane 2")
-    bd.zone(P.In10_Cu, "VPP", 0, 0, W, H, 0, "VPP plane")
+    bd.zone(P.In5_Cu, "VDD", 0, 0, W, H, 0, "VDD plane")
+    bd.zone(P.In3_Cu, "GND", 0, 0, W, H, 0, "GND plane 3")
+    bd.zone(P.In8_Cu, "GND", 0, 0, W, H, 2, "GND plane 8")
+    bd.zone(P.In10_Cu, "GND", 0, 0, W, H, 0, "GND plane 10")
+    bd.zone(P.In12_Cu, "VPP", 0, 0, W, H, 0, "VPP plane")
     # the touching rectangles are one VTT zone (separate zones of one net that
     # touch or overlap raise zones_intersect): the outlines are unioned
-    zv = bd.zone(P.In10_Cu, "VTT", *VTT_REGIONS["left_strip"], 1, "VTT rail")
+    zv = bd.zone(P.In12_Cu, "VTT", *VTT_REGIONS["left_strip"], 1, "VTT rail")
     ol = zv.Outline()
     for name, (x0, y0, x1, y1) in VTT_REGIONS.items():
         if name == "left_strip":
@@ -1762,36 +1839,52 @@ def zones(bd):
 
 
 # 12 copper layers, 1.40 mm board: eight signal layers (F, In2, In3, In5, In6,
-# In8, In9, B) carry the routing; In1/In7 GND, In4 VDD and In10 VPP/VTT are the planes,
+# In8, In9, B) carry the routing; In1/In3/In8/In10 GND, In5 VDD and In12 VPP/VTT are the planes,
 # so every signal layer has a plane reference on one side. KiCad 10.0.8 cannot
 # reload an odd copper layer count, hence 12 and not the 11 of the plan.
 # Dielectric sum 1.178 mm + copper 0.222 mm = 1.400 mm.
+LAYER_NAMES = (('In1.Cu" signal', 'In1.Cu" power "GND"'),
+               ('In2.Cu" signal', 'In2.Cu" signal "SIG2"'),
+               ('In3.Cu" signal', 'In3.Cu" power "GND3"'),
+               ('In4.Cu" signal', 'In4.Cu" signal "SIG4"'),
+               ('In5.Cu" signal', 'In5.Cu" power "VDD"'),
+               ('In6.Cu" signal', 'In6.Cu" signal "SIG6"'),
+               ('In7.Cu" signal', 'In7.Cu" signal "SIG7"'),
+               ('In8.Cu" signal', 'In8.Cu" power "GND8"'),
+               ('In9.Cu" signal', 'In9.Cu" signal "SIG9"'),
+               ('In10.Cu" signal', 'In10.Cu" power "GND10"'),
+               ('In11.Cu" signal', 'In11.Cu" signal "SIG11"'),
+               ('In12.Cu" signal', 'In12.Cu" power "VPP"'))
 STACKUP = """    (stackup
       (layer "F.SilkS" (type "Top Silk Screen"))
       (layer "F.Paste" (type "Top Solder Paste"))
       (layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
       (layer "F.Cu" (type "copper") (thickness 0.035))
-      (layer "dielectric 1" (type "prepreg") (thickness 0.1) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
+      (layer "dielectric 1" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In1.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 2" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In2.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 3" (type "prepreg") (thickness 0.1) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
+      (layer "dielectric 3" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In3.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 4" (type "core") (thickness 0.115) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+      (layer "dielectric 4" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In4.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 5" (type "prepreg") (thickness 0.115) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
+      (layer "dielectric 5" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In5.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 6" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In6.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 7" (type "prepreg") (thickness 0.115) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
+      (layer "dielectric 7" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In7.Cu" (type "copper") (thickness 0.0152))
       (layer "dielectric 8" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In8.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 9" (type "prepreg") (thickness 0.115) (material "PP 215") (epsilon_r 4.3) (loss_tangent 0.02))
+      (layer "dielectric 9" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "In9.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 10" (type "core") (thickness 0.115) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+      (layer "dielectric 10" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
       (layer "In10.Cu" (type "copper") (thickness 0.0152))
-      (layer "dielectric 11" (type "prepreg") (thickness 0.103) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
+      (layer "dielectric 11" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
+      (layer "In11.Cu" (type "copper") (thickness 0.0152))
+      (layer "dielectric 12" (type "core") (thickness 0.1) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+      (layer "In12.Cu" (type "copper") (thickness 0.0152))
+      (layer "dielectric 13" (type "prepreg") (thickness 0.075) (material "PP 1080") (epsilon_r 4.2) (loss_tangent 0.02))
       (layer "B.Cu" (type "copper") (thickness 0.035))
       (layer "B.Mask" (type "Bottom Solder Mask") (thickness 0.01))
       (layer "B.Paste" (type "Bottom Solder Paste"))
@@ -1804,22 +1897,13 @@ STACKUP = """    (stackup
 
 
 def patch_stackup(path):
-    """Replace the empty stackup section with the 12-layer RDIMM stackup and
+    """Replace the empty stackup section with the 14-layer RDIMM stackup and
     name the inner layers after what they carry."""
     s = open(path).read()
     s = re.sub(r"\n\s*\(stackup.*?\n\s*\)\n(?=\s*\(pad_to_mask_clearance|\s*\(allow_soldermask|\s*\(tenting|\s*\(pcbplotparams|\s*\(aux_axis)",
                "\n", s, flags=re.S)
     s = s.replace("(setup\n", "(setup\n" + STACKUP, 1)
-    for old, new in (('In1.Cu" signal', 'In1.Cu" power "GND"'),
-                     ('In2.Cu" signal', 'In2.Cu" signal "SIG2"'),
-                     ('In3.Cu" signal', 'In3.Cu" signal "SIG3"'),
-                     ('In4.Cu" signal', 'In4.Cu" power "VDD"'),
-                     ('In5.Cu" signal', 'In5.Cu" signal "SIG5"'),
-                     ('In6.Cu" signal', 'In6.Cu" signal "SIG6"'),
-                     ('In7.Cu" signal', 'In7.Cu" power "GND2"'),
-                     ('In8.Cu" signal', 'In8.Cu" signal "SIG8"'),
-                     ('In9.Cu" signal', 'In9.Cu" signal "SIG9"'),
-                     ('In10.Cu" signal', 'In10.Cu" power "VPP"')):
+    for old, new in LAYER_NAMES:
         s = s.replace(old, new, 1)
     open(path, "w").write(s)
 

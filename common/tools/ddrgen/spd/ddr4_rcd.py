@@ -8,6 +8,8 @@ Builds the 512-byte EE1004 image for registered DIMMs with 3DS x4 memory
 import datetime
 import math
 
+from .ddr4 import Ddr4Timings
+
 MTB = 125  # ps
 DENSITY_CODE = {0.25: 0, 0.5: 1, 1: 2, 2: 3, 4: 4, 8: 5, 16: 6, 32: 7, 12: 8, 24: 9}
 ROW_BITS = {12: 0, 13: 1, 14: 2, 15: 3, 16: 4, 17: 5, 18: 6}
@@ -58,6 +60,46 @@ REGISTER_RCD02 = 0x19       # byte 131: DDR4RCD02, 2 rows of DRAMs, 1 register
 REGISTER_MFR = (0x80, 0xB3)  # bytes 133/134: JEP106, Renesas/IDT, bank 1
 
 
+# Speed grade -3S2 of the MT40A8G4 (32 Gb 4H 3DS x4): DDR4-3200 at CL 26, from the Micron
+# MTA144ASQ16G72PSZ module data sheet, Table 1. Refresh, activate and write recovery
+# times are the JESD79-4 values of the 8 Gb die (same logic rank, x4 page size).
+MT40A8G4_3S2 = Ddr4Timings(
+    tck_min_ps=625, tck_max_ps=1600, cas_latencies=(14, 16, 18, 20, 22, 24, 26, 28),
+    taa_ps=16250, trcd_ps=13750, trp_ps=13750, tras_ps=32000, trc_ps=45750,
+    trfc1_ps=350000, trfc2_ps=260000, trfc4_ps=160000, tfaw_ps=10000,
+    trrd_s_ps=2500, trrd_l_ps=4900, tccd_l_ps=5000)
+
+
+def put_timings(s, t):
+    """Timing fields of the base block (bytes 17-45 and the fine corrections)."""
+    def put(idx, ftb_idx, ps):
+        m, f = mtb_ftb(ps)
+        assert m <= 0xFF
+        s[idx], s[ftb_idx] = m, f
+
+    put(18, 125, t.tck_min_ps)
+    put(19, 124, t.tck_max_ps)
+    cl = sum(1 << (c - 7) for c in t.cas_latencies)
+    s[20:24] = cl.to_bytes(4, "little")
+    put(24, 123, t.taa_ps)
+    put(25, 122, t.trcd_ps)
+    put(26, 121, t.trp_ps)
+    tras = math.ceil(t.tras_ps / MTB)
+    trc, s[120] = mtb_ftb(t.trc_ps)
+    s[27] = ((trc >> 8) << 4) | (tras >> 8)
+    s[28], s[29] = tras & 0xFF, trc & 0xFF
+    for idx, ps in ((30, t.trfc1_ps), (32, t.trfc2_ps), (34, t.trfc4_ps)):
+        s[idx:idx + 2] = math.ceil(ps / MTB).to_bytes(2, "little")
+    s[36:38] = math.ceil(t.tfaw_ps / MTB).to_bytes(2, "big")
+    put(38, 119, t.trrd_s_ps)
+    put(39, 118, t.trrd_l_ps)
+    put(40, 117, t.tccd_l_ps)
+    s[41:43] = math.ceil(t.twr_ps / MTB).to_bytes(2, "big")
+    ws, wl = math.ceil(t.twtr_s_ps / MTB), math.ceil(t.twtr_l_ps / MTB)
+    s[43] = ((wl >> 8) << 4) | (ws >> 8)
+    s[44], s[45] = ws & 0xFF, wl & 0xFF
+
+
 def encode_rcd02_spd(die_gbit: int, width: int, package_ranks: int,
                      dies_per_package: int, row_bits: int, col_bits: int,
                      bus_width: int, ecc: bool = False,
@@ -65,7 +107,8 @@ def encode_rcd02_spd(die_gbit: int, width: int, package_ranks: int,
                      module_serial: int = 1,
                      module_part: str = "MTA72ASS16G72PSZ-3S2B1",
                      module_rev: int = 0,
-                     rank1_mirrored: bool = False) -> bytes:
+                     rank1_mirrored: bool = False,
+                     timings: Ddr4Timings | None = None) -> bytes:
     """Encode SPD bytes for a DDR4 RDIMM with a DDR4RCD02 register and x4 3DS
     packages. die_gbit is the density of one die (8 for a 32 Gb 4H stack)."""
     s = bytearray(512)
@@ -90,6 +133,11 @@ def encode_rcd02_spd(die_gbit: int, width: int, package_ranks: int,
     data_bits = bus_width - 8 if bus_width == 72 and ecc else bus_width
     assert data_bits in MODULE_WIDTH_CODE, "module data bus width has no SPD code"
     s[13] = (ECC_BIT if ecc else 0x00) | MODULE_WIDTH_CODE[data_bits]
+
+    s[7] = 0x08   # unlimited MAC
+    s[11] = 0x03  # 1.2 V operable and endurant
+    if timings is not None:
+        put_timings(s, timings)
 
     # RDIMM module section (bytes 128-191)
     s[128] = HEIGHT_31_32_MM
@@ -157,6 +205,8 @@ def check_rcd02(img: bytes):
     for b, v in EXPECTED_RCD02.items():
         if img[b] != v:
             errs.append(f"byte {b} is 0x{img[b]:02X}, expected 0x{v:02X} ({names[b]})")
+    if not (img[18] and any(img[20:24]) and img[24] and img[25] and img[26] and img[30] | img[31]):
+        errs.append("timing fields missing (bytes 18-45)")
     if img[136] not in BYTE136_OK:
         errs.append(f"byte 136 is 0x{img[136]:02X}, expected 0x00 or 0x01 (address mapping)")
     return errs
@@ -185,6 +235,8 @@ def describe_rcd02(img: bytes) -> str:
     reg = "DDR4RCD02" if img[131] & 0x0F == 0x09 else f"register type 0x{img[131] & 0x0F:X}"
     rows_dram = {0: 1, 1: 2, 2: 4}.get((img[131] >> 4) & 3, "?")
     n_reg = {0: 1, 1: 2}.get((img[131] >> 6) & 3, "?")
+    tck = img[18] * MTB + ((img[125] ^ 0x80) - 0x80)
+    taa = (img[24] * MTB + ((img[123] ^ 0x80) - 0x80)) / 1000
     part = img[329:349].decode("ascii", "replace").strip()
     mir = "rank 1 mirrored" if img[136] & 1 else "standard address mapping"
     return (f"{mtype}, {pranks} package ranks x{width}, {dens} Gb dies, "
@@ -193,4 +245,5 @@ def describe_rcd02(img: bytes) -> str:
             f"{rows} row / {cols} column bits, {bus + parity}-bit module "
             f"({bus} data + {parity} ECC), {cap_gb:g} GB data capacity, "
             f"height {14 + hgt} < h <= {15 + hgt} mm, {n_reg} x {reg} with "
-            f"{rows_dram} rows of DRAMs, {mir}, part '{part}'")
+            f"{rows_dram} rows of DRAMs, {mir}, "
+            f"tCKmin {tck} ps, tAA {taa:g} ns, part '{part}'")

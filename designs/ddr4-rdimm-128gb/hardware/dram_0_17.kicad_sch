@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") (uuid "3b8bc459-3af5-5069-a87b-9388006b92d6") (paper "A1") (title_block (title "DDR4 RDIMM 128GB 2S4Rx4 (36x 32Gb 4H 3DS x4) - DRAM chips U16-U33") (date "2026-12-12") (rev "0.1") (company "DDR Modules Reference Design") (comment 1 "License: CERN-OHL-S-2.0") (comment 2 "Generated from scripts/design.py, edit the script and regenerate")) (lib_symbols (symbol "Device:R"
+(kicad_sch (version 20250114) (generator "ddrgen") (generator_version "1.0") (uuid "3b8bc459-3af5-5069-a87b-9388006b92d6") (paper "A1") (title_block (title "DDR4 RDIMM 128GB 2S4Rx4 (36x 32Gb 4H 3DS x4) - DRAM chips U16-U33") (date "2026-12-21") (rev "0.1") (company "DDR Modules Reference Design") (comment 1 "License: CERN-OHL-S-2.0") (comment 2 "Generated from scripts/design.py, edit the script and regenerate")) (lib_symbols (symbol "Device:R"
 		(pin_numbers
 			(hide yes)
 		)

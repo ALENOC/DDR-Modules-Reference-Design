@@ -290,7 +290,7 @@ def write_root(sheets):
         "DDR4 RDIMM, 128 GB, 2 package ranks x 4 logic ranks, x4, ECC (72 bits).",
         "36x 32Gb x4 MT40A8G4 4H 3DS chips (U16-U51), single RCD02 register (U1), 34AA04 SPD (U15).",
         "Register drives side A and side B fly-by command/address chains, 39R far-end VTT terminations, ZQ calibration, VREFCA = VDD/2.",
-        "Card: 133.35 x 31.25 mm RDIMM outline, 12 layers, impedance controlled.",
+        "Card: 133.35 x 31.25 mm RDIMM outline, 14 layers, impedance controlled.",
         "All sheets are generated from scripts/design.py. Edit the script, never the schematic.",
     ]
     for i, n in enumerate(notes):

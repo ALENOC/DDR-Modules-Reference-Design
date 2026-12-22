@@ -76,9 +76,9 @@
           "width": 0.0
         },
         {
-          "gap": 0.15,
+          "gap": 0.12,
           "via_gap": 0.25,
-          "width": 0.1
+          "width": 0.127
         }
       ],
       "drc_exclusions": [],
@@ -308,7 +308,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "board.kicad_pro",
+    "filename": "ddr4-rdimm-128gb.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -335,9 +335,9 @@
       {
         "bus_width": 12,
         "clearance": 0.1,
-        "diff_pair_gap": 0.15,
+        "diff_pair_gap": 0.12,
         "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.1,
+        "diff_pair_width": 0.127,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
@@ -345,7 +345,7 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 4,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.1,
+        "track_width": 0.127,
         "tuning_profile": "",
         "via_diameter": 0.4,
         "via_drill": 0.2,
@@ -486,6 +486,14 @@
         "pattern": "CKE*"
       },
       {
+        "netclass": "DDR_CLK",
+        "pattern": "Y?_P"
+      },
+      {
+        "netclass": "DDR_CLK",
+        "pattern": "Y?_N"
+      },
+      {
         "netclass": "PWR_AUX",
         "pattern": "VDD"
       },
@@ -579,18 +587,6 @@
       },
       {
         "netclass": "DDR_CMD",
-        "pattern": "SA?"
-      },
-      {
-        "netclass": "DDR_CMD",
-        "pattern": "SCL"
-      },
-      {
-        "netclass": "DDR_CMD",
-        "pattern": "SDA"
-      },
-      {
-        "netclass": "DDR_CMD",
         "pattern": "BC?"
       },
       {
@@ -620,8 +616,8 @@
     "legacy_lib_list": [],
     "top_level_sheets": [
       {
-        "filename": "pcb_3f_p37b.kicad_sch",
-        "name": "pcb_3f_p37b",
+        "filename": "ddr4-rdimm-128gb.kicad_sch",
+        "name": "ddr4-rdimm-128gb",
         "uuid": "00000000-0000-0000-0000-000000000000"
       }
     ]
