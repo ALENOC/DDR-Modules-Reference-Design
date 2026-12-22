@@ -122,6 +122,9 @@ def main():
     for r in rows:
         L.append("| DDR5-%d | %.0f mV | %.0f mV | %.0f mV | %.0f mV | %.0f mV | %+.0f ps |" % (
             r["mt"], r["cknom"] * 1e3, r["ck"] * 1e3, r["ck_ll"] * 1e3, r["ck_fast"] * 1e3, r["ck_slow"] * 1e3, r["busnom"]))
+    L += ["", "## A higher voltage", "",
+          "It does not raise the limit. At 1.40 V, the absolute maximum of the DRAM, the clock at the last DRAM grows with the supply by 4 %",
+          "and DDR5-8800 still misses its limit. The PMIC accepts up to 1.435 V: do not use it."]
     L += ["", "## What the layout does for it", "",
           "- The CA_ODT straps terminate the last DRAM of both subchannels.",
           "- CA2, CA3, CA8 and CA9 run through the BGA fields like the other CA nets, not over a spine above them.",

@@ -2,28 +2,28 @@
  "cavity_halfwave_mhz": 555.528457058262,
  "inventory": {
   "VDD": {
-   "avg_mount_l_nh": 0.8847058823529412,
+   "avg_mount_l_nh": 0.9223529411764707,
    "cavity_c_nf": 1.0511439388570083,
    "counts": {
-    "100n C_0402": 16,
-    "1u C_0402": 16,
+    "10u 6.3V C_0402": 16,
+    "22u 6.3V C_0402": 16,
     "47u 6.3V C_0805": 2
    }
   },
   "VDDQ": {
-   "avg_mount_l_nh": 0.8847058823529412,
+   "avg_mount_l_nh": 0.9223529411764707,
    "cavity_c_nf": 1.3415278614613222,
    "counts": {
-    "100n C_0402": 16,
-    "1u C_0402": 16,
+    "10u 6.3V C_0402": 16,
+    "22u 6.3V C_0402": 16,
     "47u 6.3V C_0805": 2
    }
   },
   "VPP": {
-   "avg_mount_l_nh": 0.8888888888888887,
+   "avg_mount_l_nh": 0.96,
    "cavity_c_nf": 1.1012984247287942,
    "counts": {
-    "100n C_0402": 16,
+    "10u 6.3V C_0402": 16,
     "47u 6.3V C_0805": 2
    }
   }
@@ -32,27 +32,27 @@
  "rails": {
   "VDD": {
    "z_peak_hi_mhz": 489.07870941395896,
-   "z_peak_hi_mohm": 101.60707989729404,
+   "z_peak_hi_mohm": 108.24687592859212,
    "z_peak_lo_mhz": 99.53962309984244,
-   "z_peak_lo_mohm": 14.919928622292568,
-   "z_peak_overall_mhz": 812.493021061403,
-   "z_peak_overall_mohm": 1004.706772539834
+   "z_peak_lo_mohm": 15.947254890282602,
+   "z_peak_overall_mhz": 793.9617845382259,
+   "z_peak_overall_mohm": 1040.887815457668
   },
   "VDDQ": {
    "z_peak_hi_mhz": 489.07870941395896,
-   "z_peak_hi_mohm": 115.36373087345167,
+   "z_peak_hi_mohm": 124.00335176443876,
    "z_peak_lo_mhz": 99.53962309984244,
-   "z_peak_lo_mohm": 14.960879207878142,
-   "z_peak_overall_mhz": 723.9681140910877,
-   "z_peak_overall_mohm": 789.5041463527069
+   "z_peak_lo_mohm": 15.994070901208454,
+   "z_peak_overall_mhz": 707.4559422819879,
+   "z_peak_overall_mohm": 845.3593490113956
   },
   "VPP": {
    "z_peak_hi_mhz": 489.07870941395896,
-   "z_peak_hi_mohm": 293.4667814745178,
-   "z_peak_lo_mhz": 6.391624053344006,
-   "z_peak_lo_mohm": 82.47476636103323,
-   "z_peak_overall_mhz": 630.3753153071295,
-   "z_peak_overall_mohm": 1995.0958441394298
+   "z_peak_hi_mohm": 356.4686828299821,
+   "z_peak_lo_mhz": 99.53962309984244,
+   "z_peak_lo_mohm": 31.2541435430261,
+   "z_peak_overall_mhz": 615.9977960380181,
+   "z_peak_overall_mohm": 2324.132978576618
   }
  },
  "target_z_mohm": {

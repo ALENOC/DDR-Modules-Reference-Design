@@ -22,6 +22,9 @@ python3 widen_clock.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
 python3 chamfer.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
 # Doubled copper, tails past a via and steps left by the passes above.
 python3 tidy_board.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
+# Copper areas and via groups for the supplies around the PMIC, then the module name.
+python3 power_copper.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
+python3 module_label.py "$project.kicad_pcb"
 # Deterministic UUIDs for every item so rebuilds are byte-stable.
 python3 normalize_uuids.py "$project.kicad_pcb"
 # Final verification reports.

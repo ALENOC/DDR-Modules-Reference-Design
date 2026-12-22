@@ -11,6 +11,11 @@ chip selects and command/address buses. The base rate is DDR5-5600 at 1.10 V.
 The board is fully routed and passes the KiCad checks. No module has been built yet: every signal and overclocking
 figure below comes from simulation of the routed copper. See the [bring-up procedure](docs/bring-up.md).
 
+> [!IMPORTANT]
+> **Use release v1.0 or later.** Files from before it must not be built: the 5 V input and the inductor outputs of the PMIC
+> ran on 0.10 mm tracks with one via per rail. The input lost 1.8 V at full load. The supply copper is new since v1.0, and the
+> decoupling now has more than the 350 uF per rail that the PMIC data sheet asks for.
+
 ## Board views
 
 ![Routed DDR5 UDIMM](docs/images/board-oblique.png)
@@ -86,12 +91,12 @@ What changes with another part:
 
 Open the [KiCad project](hardware/ddr5_udimm_64gb_2rx8.kicad_pro) and keep the repository layout, so KiCad finds the
 shared libraries. `./scripts/build.sh` regenerates library, schematic, board, routing and check reports. It needs
-KiCad 10, Python with `pcbnew` and NumPy, and a C compiler. It overwrites manual edits. Two builds give the same copper.
+KiCad 10, Python with `pcbnew` and NumPy, and a C compiler. It overwrites manual edits.
 
 | Step | Command in `scripts/` |
 | --- | --- |
 | Eyes and overclocking sweep | `si_eye.py`, `si_overclock.py` |
-| Timing, supply impedance, lengths | `flyby_timing.py`, `pdn_analysis.py`, `report.py` |
+| Timing, supply impedance and copper, lengths | `flyby_timing.py`, `pdn_analysis.py`, `power_dc.py`, `report.py` |
 | KiSI field solver screen | `run_si.sh`, then `si_report.py` and `si_figures.py` |
 | Board images, fabrication package | `render_images.sh`, `export_fab.py` |
 
@@ -100,7 +105,7 @@ See [stackup and rules](docs/stackup-and-rules.md), [assembly](docs/assembly.md)
 
 ## Verification
 
-KiCad DRC: 0 errors, 0 unconnected pads, 0 schematic parity issues. The 5 remaining DRC entries are warnings for
+KiCad DRC: 0 errors, 0 unconnected pads, 0 schematic parity issues. The 4 remaining DRC entries are warnings for
 escape vias that serve one layer only. ERC: 0 errors, 0 warnings.
 [DRC](docs/drc.rpt) · [ERC](docs/erc.rpt) · [Routing log](docs/routing-log.txt) · [BOM](docs/bom.csv)
 
@@ -111,13 +116,18 @@ escape vias that serve one layer only. ERC: 0 errors, 0 warnings.
 | Smallest clock amplitude, differential peak to peak | 742 mV | 120 mV |
 | Clock P to N arrival difference | 6 ps | |
 | Worst DQ write eye, all 64 bits and both ranks, no DFE | 344 mV | 60 mV |
-| Worst DQ read eye, no DFE | 208 mV | 60 mV |
-| VDD / VDDQ impedance up to 100 MHz | 14.9 / 15.0 mOhm | 55 mOhm |
-| VPP impedance up to 100 MHz | 82.5 mOhm | 450 mOhm |
+| Worst DQ read eye, no DFE | 209 mV | 60 mV |
+| VDD / VDDQ impedance at the worst DRAM, 2 to 10 MHz | 2.9 / 2.4 mOhm | 10 mOhm |
+| VDD / VDDQ impedance at the worst DRAM, 10 to 20 MHz | 6.1 / 5.1 mOhm | 20 mOhm |
+| Lowest VDD at a DRAM, 4 A and a 2 A load step | 1.076 V | 1.067 V |
+| 5 V input, DC drop from the contacts to the PMIC at 2.4 A | 36 mV | 100 mV |
+| VDD / VDDQ, DC drop from the inductor to the farthest DRAM at 4 A | 7 / 7 mV | 22 mV |
+| Most loaded supply via at 5.0 V input, share of the 10 kelvin current | 88 % | 100 % |
 
 The limits come from the data sheet of the fitted DRAM. The module needs the 2N command rate, which is the DDR5
 default: in 1N no common CA window is left. The eyes leave out jitter and crosstalk, and the host trace, the
-drivers and the package lines are assumptions listed in [the eye report](docs/si-eye.md).
+drivers and the package lines are assumptions listed in [the eye report](docs/si-eye.md). KiSI finds at most 5.2 % crosstalk
+on a net, near and far end added up. At DDR5-5600 that takes no more than 115 mV off an eye.
 
 ![Worst command/address eye at DDR5-5600](docs/images/si-eye-ca-5600.svg)
 
@@ -126,7 +136,7 @@ drivers and the package lines are assumptions listed in [the eye report](docs/si
 ![Worst DQ read eye at DDR5-5600](docs/images/si-eye-dq-read-5600.svg)
 
 [Signal integrity overview](docs/signal-integrity.md) · [Fly-by timing](docs/si-flyby.md) ·
-[KiSI report](docs/si-report.md) · [Supply impedance](docs/si-pdn.md) · [Routed lengths](docs/routing-report.md)
+[KiSI report](docs/si-report.md) · [Supply impedance](docs/si-pdn.md) · [Supply copper](docs/power-dc.md) · [Power integrity review](docs/power-integrity.md) · [Routed lengths](docs/routing-report.md)
 
 ## Overclocking headroom
 
@@ -135,16 +145,23 @@ Simulated at 1.35 V, 2N, one DIMM per channel. Each rate is held against the dat
 | Rate | Clock p-p (limit) | CA eye | Common CA window | DQ write | DQ read | Outlook |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | **DDR5-6400** | 808 mV (100) | 366 mV | +239 ps | 483 mV | 311 mV | Wide margin |
-| **DDR5-7200** | 443 mV (100) | 367 mV | +185 ps | 429 mV | 253 mV | Wide margin |
+| **DDR5-7200** | 443 mV (100) | 367 mV | +181 ps | 425 mV | 253 mV | Wide margin |
 | **DDR5-8000** | 200 mV (100) | 348 mV | +130 ps | 389 mV | 214 mV | Passes, depends on the DRAM package |
-| **DDR5-8400** | 157 mV (100) | 345 mV | +118 ps | 376 mV | 191 mV | Highest passing rate |
-| **DDR5-8800** | 87 mV (100) | 323 mV | +98 ps | 351 mV | 186 mV | Clock too small, needs a clock driver (CUDIMM) |
+| **DDR5-8400** | 157 mV (100) | 345 mV | +113 ps | 376 mV | 190 mV | Highest passing rate, no margin left with crosstalk |
+| **DDR5-8800** | 87 mV (100) | 323 mV | +98 ps | 347 mV | 186 mV | Clock too small, needs a clock driver (CUDIMM) |
 
 ![Signal levels against data rate](docs/images/si-oc-headroom.svg)
 
 ![CA window against data rate](docs/images/si-oc-timing.svg)
 
 ![Worst DQ read eye at DDR5-8400](docs/images/si-oc-eye-dq.svg)
+
+Crosstalk is not part of these eyes. Near and far end added up and taken off at the peak on both sides, it is 141 mV at 1.35 V.
+At DDR5-8000 that leaves 73 mV of the DQ read eye against a limit of 50 mV. At DDR5-8400 it leaves 49 mV against 47.5 mV, so
+that rate has nothing to spare. The CA eye keeps 204 mV against 85 mV.
+
+More voltage does not move this limit: at 1.40 V, the absolute maximum of the DRAM, the clock at the last DRAM grows from 87 to 91 mV at
+DDR5-8800 and still misses its 100 mV. **Never set VDD or VDDQ above 1.40 V**, although the PMIC accepts 1.435 V.
 
 For comparison, the fastest 2 x 64 GB kit found on sale is
 [DDR5-8000](https://www.gskill.com/community/1502239313/1744105275/G.SKILL-Announces-Worlds-First-Large-Capacity-128GB-64GBx2-DDR5-Overclocked-Memory-Kit-at-DDR5-8000)

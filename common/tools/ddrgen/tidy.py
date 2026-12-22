@@ -1,7 +1,7 @@
 """Clean track geometry of a routed board, without a change of topology.
 
 For every signal net only the copper on the way from the driver to a pad stays: tracks that fold back on
-themselves, doubled copper, loops and dead ends go. Each stretch between vias, pads and branches is then pulled
+themselves, doubled copper, rings, loops and dead ends go. Each stretch between vias, pads and branches is then pulled
 tight with straight and 45 degree pieces, one move at a time, each checked against all other copper. Data, strobe and
 clock stretches may lose at most 0.25 mm (--budget sets the limit for the others), so length matching bumps stay.
 usage: tidy.py <in.kicad_pcb> <out.kicad_pcb> [--only NET,NET] [--leave NET,NET]
@@ -21,7 +21,7 @@ from ddrgen.si import nettree as T  # noqa: E402
 M = 1e6
 CELL = 0.5
 SKIP = re.compile(r"GND|VDD|VPP|VTT|.*VREF|unconnected|$")
-TUNED = re.compile(r"DQ|Y\d_|CK")
+TUNED = re.compile(r"DQ|Y\d_|CK\d")
 HOLE = 0.2              # mm, copper to drill
 EPS = 0.0005
 
@@ -157,6 +157,27 @@ def cost(pts):
     return length(pts) + 0.03 * bends + 0.05 * len(pts) + 0.3 * sharp(pts)
 
 
+def corner(a, b, c, d):
+    """a, then the place where the lines a-b and c-d meet, then d; a corner of 90 degrees gets a 45 degree piece."""
+    u, v = (b[0] - a[0], b[1] - a[1]), (d[0] - c[0], d[1] - c[1])
+    n = u[0] * v[1] - u[1] * v[0]
+    if abs(n) < 1e-9:
+        return []
+    f = ((c[0] - a[0]) * v[1] - (c[1] - a[1]) * v[0]) / n
+    x = (a[0] + f * u[0], a[1] + f * u[1])
+    p, q = math.dist(a, x), math.dist(x, d)
+    if f <= 0 or (d[0] - x[0]) * v[0] + (d[1] - x[1]) * v[1] <= 0 or min(p, q) < 0.05 or turn(a, x, d) < 89:
+        return []
+    if turn(a, x, d) > 134:
+        return [[a, x, d]]
+    out = []
+    for k in (0.3, 0.2, 0.12):
+        if k < 0.7 * min(p, q):
+            out.append([a, (x[0] + (a[0] - x[0]) * k / p, x[1] + (a[1] - x[1]) * k / p),
+                        (x[0] + (d[0] - x[0]) * k / q, x[1] + (d[1] - x[1]) * k / q), d])
+    return out
+
+
 def tight(pts, ok, budget, span):
     """Pull a stretch tight. ok(a, b) tells whether a piece keeps its distances. Only parts of up to `span` mm are
     replaced, so that a long track of a pair does not move away from its partner."""
@@ -169,13 +190,15 @@ def tight(pts, ok, budget, span):
                 old = length(pts[i:j + 1])
                 if old > span:
                     continue
-                for new in links(pts[i], pts[j]):
+                bent = corner(pts[i], pts[i + 1], pts[j - 1], pts[j]) if i + 2 < j <= i + 9 else []
+                for new in links(pts[i], pts[j]) + bent:
                     gain_l = old - length(new)
                     if gain_l < -1e-6 or gain_l > budget:
                         continue
                     lo, hi = max(0, i - 1), min(n, j + 2)
                     after = clean(pts[lo:i] + new + pts[j + 1:hi])
-                    if sharp(after) > sharp(pts[lo:hi]):
+                    gain_l = max(gain_l, length(pts[lo:hi]) - length(after))     # a piece laid back over its neighbour is lost too
+                    if gain_l > budget or sharp(after) > sharp(pts[lo:hi]):
                         continue
                     g = cost(pts[lo:hi]) - cost(after)
                     if g > 1e-4 and (best is None or g > best[0]) and all(ok(a, b) for a, b in zip(new, new[1:])):
@@ -380,6 +403,47 @@ def short_way(new, vias, fits):
     return [x for x in new if len(x[2]) > 1]
 
 
+def meet(a, b, c, d):
+    """(distance, point on a-b, point on c-d) where two pieces come closest."""
+    if cross(a, b, c, d):
+        n = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+        u = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / n
+        p = (a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]))
+        return 0.0, p, p
+
+    def foot(p, s, e):
+        dx, dy = e[0] - s[0], e[1] - s[1]
+        n = dx * dx + dy * dy
+        u = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / n))
+        return s[0] + u * dx, s[1] + u * dy
+    out = [(math.dist(p, foot(p, c, d)), p, foot(p, c, d)) for p in (a, b)]
+    out += [(math.dist(p, foot(p, a, b)), foot(p, a, b), p) for p in (c, d)]
+    return min(out)
+
+
+def unring(pts, w, fits):
+    """A stretch that comes back and touches itself is a closed ring of copper: leave the ring out."""
+    pts = clean(pts)
+    for _ in range(20):
+        best = None
+        for i in range(len(pts) - 1):
+            for j in range(i + 2, len(pts) - 1):
+                d, p, q = meet(pts[i], pts[i + 1], pts[j], pts[j + 1])
+                if d > w + 0.02:
+                    continue
+                way = math.dist(p, pts[i + 1]) + length(pts[i + 1:j + 1]) + math.dist(pts[j], q)
+                if way > max(0.6, 4 * d + 0.3) and (best is None or way > best[0]):
+                    for x in links(p, q) if d > 1e-5 else [[p]]:
+                        if all(fits(a, c) for a, c in zip(x, x[1:])):
+                            best = (way, i, j, x)
+                            break
+        if best is None:
+            return pts
+        _w, i, j, x = best
+        pts = clean(pts[:i + 1] + x + pts[j + 1:])
+    return pts
+
+
 def peel(new):
     """Where two stretches leave one point on top of each other, the common part becomes one track."""
     new = [[lay, w, list(pts)] for lay, w, pts in new if len(pts) > 1]
@@ -486,10 +550,12 @@ def main(src, dst, leave=(), only=(), budget=1.5, chains=None):
             st = join(st0, lambda lay, pts, w: all(sp.free(lay, nc, a, c, w / 2, cl) for a, c in zip(pts, pts[1:])), fixed)
             for lay, w, pts in st:
                 w = w or min(widths) / M
+                if level < 2:
+                    pts = unring(pts, w, lambda a, c, lay=lay, w=w: sp.free(lay, nc, a, c, w / 2 - 0.0005, cl))
                 for i in (0, -1):                                   # end on the via centre
                     for v in keep:
                         c = (v.GetPosition().x / M, v.GetPosition().y / M)
-                        if 1e-5 < math.dist(c, pts[i]) <= 0.08:       # one more point, so that no long piece tilts
+                        if 1e-5 < math.dist(c, pts[i]) <= 0.12:       # one more point, so that no long piece tilts
                             pts = [c] + pts if i == 0 else pts + [c]
                 for i in (0, -1):                                   # well inside the pad, not on its rim
                     for q in padof[net]:

@@ -109,8 +109,8 @@ def build_parts():
                     {"1": f"ZQ_{channel}{lane}_R{rank}", "2": "GND"}, sheet)
                 place[r_ref] = (x - 3.8, ZQ_Y, 0, bool(rank))
                 for i, (rail, value) in enumerate((
-                        ("VDD", "100n"), ("VDD", "1u"), ("VDDQ", "100n"),
-                        ("VDDQ", "1u"), ("VPP", "100n"))):
+                        ("VDD", "10u 6.3V"), ("VDD", "22u 6.3V"), ("VDDQ", "10u 6.3V"),
+                        ("VDDQ", "22u 6.3V"), ("VPP", "10u 6.3V"))):
                     c_ref = f"C{(idx - 1) * 5 + i + 1}"
                     add(c_ref, "Device:C", value, FP_C, {"1": rail, "2": "GND"}, sheet)
                     place[c_ref] = (x - 3.5 + 1.75 * i, CAP_Y, 90, bool(rank))

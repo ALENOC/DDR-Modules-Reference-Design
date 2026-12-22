@@ -4,12 +4,12 @@
     {
       "class": "DDR5_CA",
       "diff": false,
-      "length_mm": 2395.8244629250344,
+      "length_mm": 2393.8773125562434,
       "nets": 30,
       "rough_formula_mm": 0,
       "target_ohm": 40,
       "target_source": "user",
-      "within_5pct": 0.8127351387082923,
+      "within_5pct": 0.8136541638781001,
       "worst": [
         {
           "net": "CA6_B",
@@ -41,9 +41,9 @@
         },
         {
           "net": "CS0_A_N",
-          "within_5pct": 0.8699629758574079,
+          "within_5pct": 0.8569810238166723,
           "z_max": 238.34864687644514,
-          "z_mean": 42.703454071572246,
+          "z_mean": 42.7370236735835,
           "z_min": 12.994445945145422
         }
       ]
@@ -69,7 +69,7 @@
           "net": "CK1_A_P",
           "within_5pct": 0.4239925287450795,
           "z_max": 96.28128907419836,
-          "z_mean": 66.37772355627597,
+          "z_mean": 66.34598640500724,
           "z_min": 25.345840256669874
         },
         {
@@ -90,7 +90,7 @@
           "net": "CK1_A_N",
           "within_5pct": 0.5050285225641996,
           "z_max": 313.34010885390995,
-          "z_mean": 77.988683667668,
+          "z_mean": 77.97495374757543,
           "z_min": 25.345840256669874
         }
       ]
@@ -98,18 +98,18 @@
     {
       "class": "DDR5_DATA",
       "diff": false,
-      "length_mm": 1809.9763013988281,
+      "length_mm": 1810.4256307337023,
       "nets": 72,
       "rough_formula_mm": 0,
       "target_ohm": 40,
       "target_source": "user",
-      "within_5pct": 0.7712648895089639,
+      "within_5pct": 0.7752335408308216,
       "worst": [
         {
           "net": "DQ25_B",
-          "within_5pct": 0.7119192669812168,
+          "within_5pct": 0.7379109854279794,
           "z_max": 238.34864687644514,
-          "z_mean": 44.314357789477825,
+          "z_mean": 44.45368453325047,
           "z_min": 12.994445945145422
         },
         {
@@ -156,7 +156,7 @@
           "net": "DQS2_A_N",
           "within_5pct": 0.7151526643746052,
           "z_max": 476.6972937528903,
-          "z_mean": 77.4351704198187,
+          "z_mean": 77.37717647803919,
           "z_min": 25.345840256669874
         },
         {
@@ -198,13 +198,13 @@
     "warnings": []
   },
   "field_solver": {
-    "cross_sections": 942,
-    "cross_sections_field": 697,
+    "cross_sections": 893,
+    "cross_sections_field": 690,
     "target_length_coverage_pct": 100
   },
   "file": "~/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kicad_pcb",
   "layers": 10,
-  "models": "Impedance from Forstén's 2D field solver for 697 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
+  "models": "Impedance from Forstén's 2D field solver for 690 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
   "stackup": [
     {
       "cu_um": 35,
@@ -314,12 +314,12 @@
   "stackup_from_file": true,
   "warnings": [],
   "field_solver_run": {
-    "planned": 697,
-    "from_cache": 692,
-    "solved_now": 5,
+    "planned": 690,
+    "from_cache": 647,
+    "solved_now": 43,
     "failed_now": 0,
     "not_solved": 0,
-    "seconds": 1.1,
+    "seconds": 18.5,
     "cache": "~/.cache/kisi/field-cache.json"
   }
 }

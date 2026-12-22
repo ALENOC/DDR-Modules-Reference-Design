@@ -14,7 +14,7 @@ PMIC = "RTQ5132"
 HUB = "SPD5118"
 POWER_IC_PINS = {
     PMIC: {
-        "1": ("NC", "no_connect"),
+        "1": ("NC", "passive"),
         "2": ("BOOT_SWA", "passive"),
         "3": ("VINA", "power_in"),
         "4": ("SWA", "power_out"),
@@ -22,13 +22,13 @@ POWER_IC_PINS = {
         "6": ("SWB", "power_out"),
         "7": ("VINB", "power_in"),
         "8": ("BOOT_SWB", "passive"),
-        "9": ("NC", "no_connect"),
+        "9": ("NC", "passive"),
         "10": ("PID", "input"),
         "11": ("SWB_FB_P", "input"),
         "12": ("VIN", "power_in"),
         "13": ("AGND", "power_in"),
         "14": ("VLDO_1.8V", "power_out"),
-        "15": ("NC", "no_connect"),
+        "15": ("NC", "passive"),
         "16": ("VLDO_1.0V", "power_out"),
         "17": ("SDA", "bidirectional"),
         "18": ("SCL", "input"),
@@ -36,7 +36,7 @@ POWER_IC_PINS = {
         "20": ("SWC", "power_out"),
         "21": ("VINC", "power_in"),
         "22": ("BOOT_SWC", "passive"),
-        "23": ("NC", "no_connect"),
+        "23": ("NC", "passive"),
         "24": ("GSI_n", "passive"),  # Open-drain output strapped to VSS per JESD308B.
         "25": ("SWC_FB_P", "input"),
         "26": ("PWR_GOOD", "bidirectional"),
@@ -55,10 +55,12 @@ POWER_IC_PINS = {
         "9": ("EP", "power_in"),
     },
 }
+# the four corner pins have no connection inside the chip; ground copper on them carries heat away (data sheet 16.7)
+PMIC_CORNERS = ("1", "9", "15", "23")
 PMIC_NETS = dict(zip(POWER_IC_PINS[PMIC], (
-    None, "BOOT_SWA", "VIN_BULK", "SWA", "GND", "SWB", "VIN_BULK", "BOOT_SWB",
-    None, "GND", "VDDQ", "VIN_BULK", "GND", "VDDSPD", None, "VIO_1V0",
-    "LSDA", "LSCL", "GND", "SWC", "VIN_BULK", "BOOT_SWC", None, "GND",
+    "GND", "BOOT_SWA", "VIN_BULK", "SWA", "GND", "SWB", "VIN_BULK", "BOOT_SWB",
+    "GND", "GND", "VDDQ", "VIN_BULK", "GND", "VDDSPD", "GND", "VIO_1V0",
+    "LSDA", "LSCL", "GND", "SWC", "VIN_BULK", "BOOT_SWC", "GND", "GND",
     "VPP", "PWR_GOOD", "VDD", "PWR_EN",
 ), strict=True))
 HUB_NETS = dict(zip(POWER_IC_PINS[HUB], (

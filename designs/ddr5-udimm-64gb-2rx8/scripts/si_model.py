@@ -17,6 +17,7 @@ import numpy as np
 import pcbnew as P
 
 import design as D
+from ddrgen import rings
 from ddrgen.si import flyby as FB
 from ddrgen.si import nettree as T
 
@@ -84,6 +85,7 @@ def driver(v, rise, rate):
 class Channel:
     def __init__(self, path=BOARD):
         self.board = P.LoadBoard(path)
+        rings.check(self.board)
         self.nets = {}
         # the strap net of the board itself decides which DRAM terminates
         ball = next(b for b, (n, _t) in D.X8.BALLS.items() if n == "CA_ODT")

@@ -1,11 +1,8 @@
 ** Drc report for ddr5_udimm_64gb_2rx8.kicad_pcb **
-** Created on 2026-12-22T20:13:07 **
+** Created on 2026-12-22T23:58:31 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 5 DRC violations **
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(79.8000 mm, 64.4000 mm): Via [DM2_A_N] on F.Cu - B.Cu
+** Found 4 DRC violations **
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(139.2000 mm, 66.8000 mm): Via [ZQ_B0_R1] on F.Cu - B.Cu

@@ -16,7 +16,7 @@ The CA_ODT straps put U1, U8, U9, U16 in termination Group B: the last DRAM of e
 | Mode | RTT_CA Group A / B (ohm) | Worst eye height | Worst net | Min width | Shared window | Per pin window |
 |---|---|---:|---|---:|---:|---:|
 | 2N (DDR5 power-up default) | 480 / 80 | 351 mV | CA3_B at U5 | 0.73 UI | +296 ps | +433 ps |
-| 1N | 240 / 80 | 160 mV | CA11_A at U2 | 0.47 UI | -72 ps | +38 ps |
+| 1N | 240 / 80 | 160 mV | CA11_A at U2 | 0.47 UI | -72 ps | +40 ps |
 
 The windows are what is left after the 0.2 tCK mask when the CA eyes of all DRAMs are laid over the
 clock of each DRAM: `shared` with one CA delay per subchannel, `per pin` when the host deskews each CA pin.
@@ -34,8 +34,8 @@ arrival difference 6.1 ps.
 |---|---|---|---:|---:|---|
 | Write | no DFE | 120 / 40 | 344 mV | 0.77 UI | DQ18_A rank 0 |
 | Write | 4 tap DFE | 120 / 40 | 397 mV | 0.75 UI | DQ31_B rank 0 |
-| Read | no DFE | 120 / 40 | 208 mV | 0.73 UI | DQ7_A rank 0 |
-| Read | 4 tap DFE | 120 / 40 | 250 mV | 0.73 UI | DQ7_A rank 1 |
+| Read | no DFE | 120 / 40 | 209 mV | 0.73 UI | DQ7_A rank 0 |
+| Read | 4 tap DFE | 120 / 40 | 251 mV | 0.75 UI | DQ7_A rank 1 |
 
 ![Worst DQ write eye at DDR5-5600](images/si-eye-dq-write-5600.svg)
 
@@ -45,9 +45,9 @@ arrival difference 6.1 ps.
 
 | Net | Worst height mV | Min width UI | Per pin window ps |
 |---|---:|---:|---:|
-| CA0_A | 399 | 0.88 | +488 |
+| CA0_A | 401 | 0.86 | +488 |
 | CA1_A | 400 | 0.88 | +488 |
-| CA2_A | 359 | 0.81 | +446 |
+| CA2_A | 361 | 0.81 | +447 |
 | CA3_A | 353 | 0.75 | +433 |
 | CA4_A | 404 | 0.88 | +490 |
 | CA5_A | 392 | 0.88 | +488 |
@@ -58,7 +58,7 @@ arrival difference 6.1 ps.
 | CA10_A | 395 | 0.88 | +488 |
 | CA11_A | 413 | 0.81 | +441 |
 | CA12_A | 396 | 0.88 | +488 |
-| CA0_B | 403 | 0.88 | +495 |
+| CA0_B | 404 | 0.88 | +495 |
 | CA1_B | 401 | 0.88 | +495 |
 | CA2_B | 359 | 0.81 | +442 |
 | CA3_B | 351 | 0.73 | +438 |

@@ -13,6 +13,7 @@ from ddrgen.ddr5_edge import draw_outline
 from ddrgen import models3d
 from ddrgen.kicad import find, find_all, parse, uid
 from gen_library import FP
+from power import PMIC_CORNERS
 from gen_schematic import SHEETS
 from escape import route
 from route_signals import route as route_signals
@@ -93,6 +94,8 @@ def place(board, nets):
         footprint.SetSheetfile(part.sheet + ".kicad_sch")
         for pad in footprint.Pads():
             net = nets.get((part.ref, pad.GetNumber()))
+            if part.ref == "U17" and pad.GetNumber() in PMIC_CORNERS:
+                continue                    # joined to the ground areas by power_copper.py, not by the router
             if net:
                 pad.SetNet(board_nets[net])
 

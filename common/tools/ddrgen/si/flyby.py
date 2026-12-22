@@ -159,11 +159,19 @@ def _runs_abcd(fb, f, w, runs):
     return sec
 
 
-def pulse_responses(fb: FlyBy, drv: Driver, rate, fmax=40e9, t_window=40e-9):
-    df = 1.0 / t_window
-    n = int(fmax / df)
+def grid_for(rate, fmax=40e9, t_window=40e-9):
+    """(f, df) with a whole number of time samples in one bit, so that the bits of an eye do not drift."""
+    dt = 1.0 / rate / max(1, int(round(2 * fmax / rate)))
+    n = int(round(t_window / dt / 2))
+    df = 1.0 / (2 * n * dt)
     f = np.arange(n + 1) * df
     f[0] = df * 1e-3
+    return f, df
+
+
+def pulse_responses(fb: FlyBy, drv: Driver, rate, fmax=40e9, t_window=40e-9):
+    f, df = grid_for(rate, fmax, t_window)
+    n = len(f) - 1
     H = transfer(fb, drv, f, rate)
     H[:, 0] = H[:, 0].real
     ui = 1.0 / rate
