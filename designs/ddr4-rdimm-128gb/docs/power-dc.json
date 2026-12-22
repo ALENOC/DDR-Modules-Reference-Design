@@ -1,0 +1,62 @@
+[
+ {
+  "supply": "VDD 1.2 V",
+  "net": "VDD",
+  "amps": 7.802000000000017,
+  "drop_mv": 13.153630506502807,
+  "limit_mv": 24,
+  "at": "U34.F9",
+  "via_a": 0.33865140982226566,
+  "via_share": 0.6695689293844148,
+  "track_a": 0.3386514098217111,
+  "track_share": 0.7517472312500874,
+  "feed_a": 0.3386514098213773,
+  "ok": true,
+  "basis": "18 stacks in burst write (270 mA), 18 in standby (69 mA), 25 mA termination each, 0.8 A for the register"
+ },
+ {
+  "supply": "VPP 2.5 V",
+  "net": "VPP",
+  "amps": 1.4040000000000006,
+  "drop_mv": 18.1681523211305,
+  "limit_mv": 50,
+  "at": "U16.B1",
+  "via_a": 0.2952333532395408,
+  "via_share": 0.5837243682254799,
+  "track_a": 0.2952333532395786,
+  "track_share": 0.6553666969447339,
+  "feed_a": 0.2952333532396809,
+  "ok": true,
+  "basis": "39 mA per stack, assumed for refresh"
+ },
+ {
+  "supply": "VTT 0.6 V",
+  "net": "VTT",
+  "amps": 0.5260273972602744,
+  "drop_mv": 22.515634695882255,
+  "limit_mv": 30,
+  "at": "R5.2",
+  "via_a": 0.27508889643964823,
+  "via_share": 0.5438955000107761,
+  "track_a": 0.2750888964396524,
+  "track_share": 0.6106495063907241,
+  "feed_a": 0.27508889643965234,
+  "ok": true,
+  "basis": "all 64 terminated lines at the same level, 0.6 V over 34 plus 39 ohm"
+ },
+ {
+  "supply": "GND",
+  "net": "GND",
+  "amps": 9.206000000000024,
+  "drop_mv": 2.6206406655686734,
+  "limit_mv": 12,
+  "at": "U42.H9",
+  "via_a": 0.09889315267161222,
+  "via_share": 0.19552785087335942,
+  "track_a": 0.10328443021548638,
+  "track_share": 0.22927347175850135,
+  "feed_a": 0.10328443021544084,
+  "ok": true,
+  "basis": "return current of VDD and VPP"
+ }
+]

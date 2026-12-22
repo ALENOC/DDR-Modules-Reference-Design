@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import pcbnew as P  # noqa: E402
 import si_flyby as SF  # noqa: E402
+from ddrgen import rings  # noqa: E402
 from ddrgen.si import flyby as FB  # noqa: E402
 from ddrgen.si import nettree as T  # noqa: E402
 from ddrgen.si import plot as PL  # noqa: E402
@@ -139,24 +140,82 @@ def driver(v, r_on):
     return d
 
 
+C_PAD = 0.07            # pF, ball pad; the via and the dog-bone of each DRAM are in the copper tree
+TREES = {}              # register net -> copper tree from the board
+
+
+class NetView:
+    """The part of a board that belongs to one net, for nettree.extract."""
+
+    def __init__(self, board):
+        self.b, self.t, self.f = board, {}, {}
+        for t in board.GetTracks():
+            self.t.setdefault(t.GetNetname(), []).append(t)
+        for f in board.GetFootprints():
+            for n in {p.GetNetname() for p in f.Pads()}:
+                self.f.setdefault(n, []).append(f)
+        self.GetStandardLayerName = board.GetStandardLayerName
+
+    def of(self, net):
+        self.net = net
+        return self
+
+    def GetTracks(self):
+        return self.t.get(self.net, [])
+
+    def GetFootprints(self):
+        return self.f.get(self.net, [])
+
+
+def merged(tree):
+    """The same tree with every run of track pieces on one layer as one line, which is the same circuit."""
+    keep = {tree["root"]} | set(tree["pads"].values())
+    edges, stack = {}, [tree["root"]]
+    while stack:
+        u = stack.pop()
+        for v, lay, mm in tree["edges"].get(u, ()):
+            while v not in keep and v[0] != "via" and len(tree["edges"].get(v, ())) == 1:
+                w, l2, m2 = tree["edges"][v][0]
+                if lay and l2 and l2 != lay:
+                    break
+                v, lay, mm = w, lay or l2, mm + m2
+            edges.setdefault(u, []).append((v, lay, mm))
+            stack.append(v)
+    return dict(tree, edges=edges)
+
+
+def load_trees(board):
+    """Copper tree of every register net. Stops when the copper of a net touches itself: its model would be wrong."""
+    view = NetView(board)
+    nets = [n for n in view.t if re.match(r"Q[AB]_|Y\d_[PN]$", n)]
+    if not os.environ.get("RINGS_OK"):
+        rings.check(board, set(nets))
+    for n in nets:
+        t = T.extract(view.of(n), n, "U1")
+        if t["missing"]:
+            raise SystemExit("%s open at %s" % (n, t["missing"]))
+        TREES[n] = merged(t)
+
+
+def tree_transfer(net, drv, rate, c_die, r_term):
+    """{DRAM: transfer to its die} of a register net on its real copper."""
+    t = TREES[net]
+    loads = {r: T.Load(c_die, math.inf, 0.0, 50.0) if r[0] == "U" else T.Load(0.0, r_term, 0.0, 50.0) for r in t["pads"] if r != "U1"}
+    return {r: h for r, h in T.solve(t, SF.LAYERS, loads, drv, F, rate, SF.C_VIA_PF).items() if r[0] == "U"}
+
+
 def ck_arrivals(data, mt, v, r_on=20.0):
     """{ref: (clock pair, arrival ps, differential p-p V)}"""
     out = {}
     drv = driver(v, r_on)
     f_ck = mt * 0.5e6
-    for k, ent in data["clocks"].items():
-        leg = []
-        for br in (ent["P"], ent["N"]):
-            leg.append(FB.transfer(FB.FlyBy(
-                sections=br["segments"], layers=SF.LAYERS, c_in_pf=0.70 + SF.CPKG_CK, c_node_pf=SF.C_BALL_PF,
-                c_via_pf=SF.C_VIA_PF, r_term=SF.R_CK_LEG, v_tt=0.0, c_term_pf=0.0, stubs=SF.stubs_of(br)),
-                drv, F, 2 * f_ck))
-        i = int(round(f_ck / DF))
-        edge = math.exp(-0.5 * (2 * math.pi * f_ck * drv.rise_ps * 1e-12 / 1.683) ** 2)
-        refs = ent["P"]["refs"]
-        for j in range(1, len(refs) - 1):
-            a = [T.arrival(g[j], F, DF, drv.rise_ps) for g in leg]
-            out[refs[j]] = (k, sum(a) / 2, v * 4 / math.pi * edge * abs(leg[0][j][i] + leg[1][j][i]))
+    i = int(round(f_ck / DF))
+    edge = math.exp(-0.5 * (2 * math.pi * f_ck * drv.rise_ps * 1e-12 / 1.683) ** 2)
+    for k in data["clocks"]:
+        leg = [tree_transfer("%s_%s" % (k, s), drv, 2 * f_ck, 0.70 + SF.CPKG_CK + C_PAD, SF.R_CK_LEG) for s in "PN"]
+        for ref in leg[0]:
+            t = [T.arrival(g[ref], F, DF, drv.rise_ps) for g in leg]
+            out[ref] = (k, sum(t) / 2, v * 4 / math.pi * edge * abs(leg[0][ref][i] + leg[1][ref][i]))
     return out
 
 
@@ -170,22 +229,15 @@ def channels(data, mt, v, r_on, ctl_1n):
             continue
         ui = tck if ctl_1n and is_ctl(net) else 2 * tck
         for side, br in sides.items():
-            if any(s is None for s in br["segments"]):
-                raise SystemExit("%s/%s has an open section" % (net, side))
-            fb = FB.FlyBy(sections=br["segments"], layers=SF.LAYERS,
-                          c_in_pf=CI.get(mt, 0.55) + (SF.CPKG_CTRL if SF.is_ctrl(net) else SF.CPKG_ADD),
-                          c_node_pf=SF.C_BALL_PF, c_via_pf=SF.C_VIA_PF, r_term=SF.R_TERM, c_term_pf=0.0,
-                          stubs=SF.stubs_of(br))
-            H = FB.transfer(fb, drv, F, 1 / tck)
+            H = tree_transfer(net, drv, 1 / tck, CI.get(mt, 0.55) + (SF.CPKG_CTRL if SF.is_ctrl(net) else SF.CPKG_ADD) + C_PAD, SF.R_TERM)
             pt = []
-            for j in range(1, len(br["refs"]) - 1):
-                ref = br["refs"][j]
-                p, dt = T.pulse(H[j], F, DF, ui, drv.rise_ps, v)
+            for ref in br["refs"][1:-1]:
+                p, dt = T.pulse(H[ref], F, DF, ui, drv.rise_ps, v)
                 e = T.eye(p, dt, ui)
                 t = int(np.argmax(p)) * dt * 1e12 + e[2] * ui * 1e12       # ps from the launch
                 chans.append((net, side, ref, ui * 1e12, t, e, p, dt))
                 if CPL:
-                    pt.append((CPL[net]["mm"][ref], T.arrival(H[j], F, DF, drv.rise_ps)))
+                    pt.append((CPL[net]["mm"][ref], T.arrival(H[ref], F, DF, drv.rise_ps)))
             if CPL:
                 pt.sort()
                 slope = (pt[-1][1] - pt[0][1]) / (pt[-1][0] - pt[0][0])
@@ -294,6 +346,7 @@ def judge(data, mt, v, mode, r_on, r_ck):
 class Data:
     def __init__(self, board):
         b = P.LoadBoard(board)
+        load_trees(b)
         self.trees = {}
         for n in sorted({p.GetNetname() for fp in b.GetFootprints() if fp.GetReference() == "J1" for p in fp.Pads()}):
             if re.match(r"DQ\d+_\d$", n):
