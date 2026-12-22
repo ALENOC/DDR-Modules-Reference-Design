@@ -33,12 +33,12 @@ Chains simulated: 64 of 64 CA chains (0 skipped as open); clock pairs 4 of 4.
 
 | Family | Rate | Chains | Worst eye height | Worst chain | Min width at 2 x AC | Widest-loss chain | Loaded Z (min to max) | Chains passing |
 |---|---|---|---|---|---|---|---|---|
-| ADD/CMD | DDR4-2666 | 48 | 294 mV | QB_BA0/R at U24 | 0.33 UI | QA_A7/L | 25.9 to 31.1 ohm | 31 / 48 |
-| ADD/CMD | DDR4-2933 | 48 | 257 mV | QA_A17/L at U50 | 0.40 UI | QB_BA1/R | 26.4 to 31.6 ohm | 37 / 48 |
-| ADD/CMD | DDR4-3200 | 48 | 210 mV | QB_A14/R at U24 | 0.34 UI | QB_A14/R | 26.6 to 31.8 ohm | 33 / 48 |
-| CTRL | DDR4-2666 | 16 | 271 mV | QA_C0/L at U19 | 0.20 UI | QA_C0/L | 28.0 to 34.2 ohm | 14 / 16 |
-| CTRL | DDR4-2933 | 16 | 291 mV | QA_C0/L at U20 | 0.27 UI | QA_C0/L | 28.4 to 34.6 ohm | 14 / 16 |
-| CTRL | DDR4-3200 | 16 | 202 mV | QA_C0/L at U22 | 0.22 UI | QA_C0/L | 28.6 to 34.8 ohm | 13 / 16 |
+| ADD/CMD | DDR4-2666 | 48 | 203 mV | QA_A16/L at U18 | 0.10 UI | QA_A16/L | 25.9 to 30.9 ohm | 27 / 48 |
+| ADD/CMD | DDR4-2933 | 48 | 215 mV | QA_A16/L at U21 | 0.15 UI | QA_A16/L | 26.4 to 31.4 ohm | 34 / 48 |
+| ADD/CMD | DDR4-3200 | 48 | 204 mV | QB_A14/R at U42 | 0.12 UI | QB_A14/R | 26.6 to 31.6 ohm | 34 / 48 |
+| CTRL | DDR4-2666 | 16 | 257 mV | QA_C0/L at U19 | 0.20 UI | QA_C0/L | 27.9 to 34.0 ohm | 14 / 16 |
+| CTRL | DDR4-2933 | 16 | 269 mV | QA_C0/L at U20 | 0.27 UI | QA_C0/L | 28.3 to 34.4 ohm | 14 / 16 |
+| CTRL | DDR4-3200 | 16 | 235 mV | QA_C0/L at U22 | 0.20 UI | QA_C0/L | 28.5 to 34.6 ohm | 14 / 16 |
 
 Loaded line impedance against the 39 ohm termination (the routed runs with every DRAM input and via spread
 over the chain): unloaded Z0 38.7 to 45.1 ohm.
@@ -47,24 +47,24 @@ over the chain): unloaded Z0 38.7 to 45.1 ohm.
 
 | Clock | Rate | Worst differential amplitude | Min share of half period above 180 mV | Worst DRAM | Verdict |
 |---|---|---|---|---|---|
-| Y0 | DDR4-2666 | 390 mV | 0.70 | U30 | pass |
-| Y0 | DDR4-2933 | 388 mV | 0.70 | U30 | pass |
-| Y0 | DDR4-3200 | 397 mV | 0.72 | U30 | pass |
-| Y1 | DDR4-2666 | 400 mV | 0.70 | U16 | pass |
-| Y1 | DDR4-2933 | 383 mV | 0.70 | U16 | pass |
-| Y1 | DDR4-3200 | 362 mV | 0.68 | U16 | pass |
-| Y2 | DDR4-2666 | 406 mV | 0.70 | U48 | pass |
-| Y2 | DDR4-2933 | 380 mV | 0.70 | U48 | pass |
-| Y2 | DDR4-3200 | 349 mV | 0.64 | U48 | pass |
-| Y3 | DDR4-2666 | 471 mV | 0.73 | U41 | pass |
-| Y3 | DDR4-2933 | 393 mV | 0.70 | U37 | pass |
-| Y3 | DDR4-3200 | 390 mV | 0.68 | U35 | pass |
+| Y0 | DDR4-2666 | 389 mV | 0.70 | U30 | pass |
+| Y0 | DDR4-2933 | 389 mV | 0.67 | U30 | pass |
+| Y0 | DDR4-3200 | 399 mV | 0.70 | U30 | pass |
+| Y1 | DDR4-2666 | 394 mV | 0.70 | U16 | pass |
+| Y1 | DDR4-2933 | 378 mV | 0.67 | U16 | pass |
+| Y1 | DDR4-3200 | 358 mV | 0.68 | U16 | pass |
+| Y2 | DDR4-2666 | 404 mV | 0.73 | U48 | pass |
+| Y2 | DDR4-2933 | 383 mV | 0.67 | U48 | pass |
+| Y2 | DDR4-3200 | 353 mV | 0.64 | U48 | pass |
+| Y3 | DDR4-2666 | 471 mV | 0.75 | U41 | pass |
+| Y3 | DDR4-2933 | 383 mV | 0.70 | U37 | pass |
+| Y3 | DDR4-3200 | 394 mV | 0.72 | U37 | pass |
 
 ## DRAM_ALERT_n and QRST_n
 
-DRAM_ALERT_n: open drain, 1k pull-up to VDD, no eye. Wired-OR of 36 DRAM inputs (1.5 pF each, line 1484) and the line capacitance: C = 115 pF, tau = 115 ns, 10 to 90 % rise 254 ns (0 of 2 chains open).
+DRAM_ALERT_n: open drain, 1k pull-up to VDD, no eye. Wired-OR of 36 DRAM inputs (1.5 pF each, line 1484) and the line capacitance: C = 113 pF, tau = 113 ns, 10 to 90 % rise 250 ns (0 of 2 chains open).
 
-QRST_n/L: copper 2.1 ohm, leakage 36 uA (2 uA per input, assumed), far end high 1.1987 V, low 1.30 mV, complete, DC check pass.
+QRST_n/L: copper 2.0 ohm, leakage 36 uA (2 uA per input, assumed), far end high 1.1987 V, low 1.30 mV, complete, DC check pass.
 QRST_n/R: copper 1.8 ohm, leakage 36 uA (2 uA per input, assumed), far end high 1.1987 V, low 1.29 mV, complete, DC check pass.
 
 ## Chains skipped as open

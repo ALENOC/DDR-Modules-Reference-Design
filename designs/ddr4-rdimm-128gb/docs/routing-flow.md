@@ -16,6 +16,7 @@ track passes the exact clearance check. Each pass was merged and checked with a 
 | Two more ground planes | `to14.py` | 12 to 14 layers, the eight signal layers keep their copper |
 | Move nets away from parallel and facing neighbours, rebuild QA_A12 and QB_A14, shorten the clock legs and the late nets | local scripts, not in the repository | largest crosstalk sum of a net from 77 % to about 14 % of a swing |
 | Ground vias next to layer changes | `gnd_stitch.py` | 36 vias |
+| Clean geometry | `common/tools/ddrgen/tidy.py --chains` | copper on top of copper, tails, loops and steps removed, 48749 to 22404 items |
 
 These passes depend on the board they start from and were run one after the other by hand, so the KiCad board file is
 the source of the routing, not the output of one command. `hardware/routed_chains.json` holds the order in which every

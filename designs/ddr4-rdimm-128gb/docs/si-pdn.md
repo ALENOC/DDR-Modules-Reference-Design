@@ -17,14 +17,14 @@ In8 GND. No VRM or on-die capacitance is modelled (screening).
 
 ## VDD plane cavities
 
-Plane area 3251 mm2 (filled VDD zone on In4).
+Plane area 3245 mm2 (filled VDD zone on In4).
 
 | Cavity | dielectric (mm) | series er | C |
 | --- | ---: | ---: | ---: |
 | In3 GND - In5 VDD | 0.175 | 4.42 | 0.73 nF |
 | In5 VDD - In8 GND | 0.275 | 4.48 | 0.47 nF |
 
-Total inter-plane C 1.20 nF.
+Total inter-plane C 1.19 nF.
 
 ## Z target
 
@@ -34,7 +34,7 @@ VDD 1.2 V +/- 5 % = 60 mV (JESD79-4), all of it given to the module PDN. Transie
 
 | Rail | Z_target | Peak |Z| (100 kHz - 100 MHz) | Peak |Z| (100 MHz - 500 MHz) | verdict |
 | --- | ---: | ---: | ---: | --- |
-| VDD | 16.6 mOhm | 10.5 mOhm @ 99.5 MHz | 67.4 mOhm @ 489 MHz | pass |
+| VDD | 16.6 mOhm | 10.5 mOhm @ 99.5 MHz | 67.3 mOhm @ 489 MHz | pass |
 | VDDSPD | 16.5 Ohm | 0.132 Ohm @ 99.5 MHz | 0.662 Ohm @ 489 MHz | pass |
 
 ![PDN impedance profile](images/si-pdn.svg)

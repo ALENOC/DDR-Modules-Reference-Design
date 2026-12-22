@@ -31,10 +31,11 @@ class Load:
     pkg_z0: float = 45.0        # package line impedance
 
 
-def extract(board, net, source, tol_nm=2000, touch=False):
+def extract(board, net, source, tol_nm=2000, touch=False, chain=None):
     """{'root', 'edges': {node: [(child, layer, mm)]}, 'pads': {ref: node}, 'mm': {ref: length}}
     `source` is the reference of the driving part (its pads of the net join). With `touch`
-    track ends that only overlap as copper are joined too; used when a pad is not reached."""
+    track ends that only overlap as copper are joined too; used when a pad is not reached. `chain`
+    lists the parts of a fly-by net in order: only the copper on the way from one to the next is used."""
     import pcbnew as P
     tracks, vias, pads = [], [], []
     for t in board.GetTracks():
@@ -103,6 +104,18 @@ def extract(board, net, source, tol_nm=2000, touch=False):
                 if p.HitTest(P.VECTOR2I(*q), 50_000):
                     link(node, (lay,) + q, 0.0, None)
     root = refs[source]
+    if chain and all(x in refs for x in chain):
+        use = {}
+        for x, y in zip(chain, chain[1:]):
+            way = _way(adj, refs[x], refs[y])
+            if way is None:
+                use = None
+                break
+            for u, v, mm, lay in way:
+                use.setdefault(u, set()).add((v, mm, lay))
+                use.setdefault(v, set()).add((u, mm, lay))
+        if use:
+            adj = {k: sorted(v, key=str) for k, v in use.items()}
     dist, prev, heap, n = {root: 0.0}, {}, [(0.0, 0, root)], 0
     while heap:
         d, _n, u = heapq.heappop(heap)
@@ -119,11 +132,36 @@ def extract(board, net, source, tol_nm=2000, touch=False):
         edges.setdefault(u, []).append((v, lay, mm))
     missing = [r for r, nd in refs.items() if nd not in dist]
     if missing and not touch:
-        return extract(board, net, source, tol_nm, True)
+        return extract(board, net, source, tol_nm, True, chain)
     return {"net": net, "root": root, "edges": edges, "pads": {r: nd for r, nd in refs.items() if nd in dist},
             "mm": {r: dist[nd] for r, nd in refs.items() if nd in dist}, "missing": missing,
             "copper_mm": sum(math.hypot(e[0] - s[0], e[1] - s[1]) for _l, s, e, _h in tracks) / NM,
             "vias": len(vias)}
+
+
+def _way(adj, a, b):
+    """Shortest way from node a to node b: [(from, to, mm, layer)] or None."""
+    dist, prev, heap, n = {a: 0.0}, {}, [(0.0, 0, a)], 0
+    while heap:
+        d, _n, u = heapq.heappop(heap)
+        if u == b:
+            break
+        if d > dist[u] + 1e-9:
+            continue
+        for v, mm, lay in adj.get(u, ()):
+            if d + mm < dist.get(v, 1e9) - 1e-9:
+                dist[v] = d + mm
+                prev[v] = (u, mm, lay)
+                n += 1
+                heapq.heappush(heap, (d + mm, n, v))
+    if b not in dist:
+        return None
+    out = []
+    while b != a:
+        u, mm, lay = prev[b]
+        out.append((u, b, mm, lay))
+        b = u
+    return out
 
 
 def _pkg(f, ld):

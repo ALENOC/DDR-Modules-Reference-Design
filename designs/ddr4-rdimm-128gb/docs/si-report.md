@@ -12,10 +12,10 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
-| DDR_DATA | 72 | 13 / 59 / 0 | 38 to 52 | 0.41 to 0.69 | 8.0 to 30.4 | - |
-| DDR_STROBE | 18 | 7 / 11 / 0 | 77 to 98 | 0.71 to 0.99 | 8.8 to 23.4 | 8.1 to 146.3 |
-| DDR_CMD | 99 | 22 / 14 / 63 | 38 to 50 | 0.00 to 1.00 | 2.7 to 240.0 | - |
-| DDR_CLK | 5 | 1 / 3 / 1 | 75 to 82 | 0.00 to 0.82 | 3.3 to 22.0 | 2.7 to 898.5 |
+| DDR_DATA | 72 | 14 / 58 / 0 | 38 to 52 | 0.41 to 0.70 | 7.9 to 35.0 | - |
+| DDR_STROBE | 18 | 7 / 11 / 0 | 77 to 97 | 0.72 to 0.99 | 9.2 to 25.1 | 2.6 to 145.4 |
+| DDR_CMD | 99 | 22 / 13 / 64 | 37 to 51 | 0.00 to 0.90 | 3.2 to 34.8 | - |
+| DDR_CLK | 5 | 1 / 4 / 0 | 74 to 82 | 0.50 to 0.82 | 4.3 to 22.0 | 2.0 to 23.8 |
 
 ## DQS intra-pair skew
 
@@ -36,15 +36,15 @@ not part of this scan, see [si-crosstalk.md](si-crosstalk.md).
 
 | Victim | worst aggressor | NEXT % | FEXT % |
 |---|---|---|---|
-| DA17 | DA13 | 8.2 | 0.3 |
-| DC1 | DA17 | 6.3 | 0.3 |
-| DA13 | DA17 | 5.4 | 0.2 |
-| DODT0 | DA15 | 3.5 | 0.1 |
-| DC2 | SA2 | 3.2 | 0.1 |
-| QB_A0 | QB_CKE1 | 3.1 | 2.8 |
-| QB_CKE1 | QB_A0 | 2.5 | 2.6 |
-| DC0 | DC1 | 2.5 | 0.1 |
-| DA15 | DODT0 | 2.1 | 0.0 |
-| QA_A9 | QA_CS0_n | 2.0 | 1.4 |
-| QA_PAR | QA_A2 | 1.9 | 0.2 |
-| QA_A2 | QRST_n | 1.8 | 0.3 |
+| DA17 | DA13 | 9.6 | 0.3 |
+| DC1 | DC0 | 8.8 | 0.3 |
+| DA13 | DA17 | 7.7 | 0.3 |
+| DC0 | DC1 | 5.7 | 0.2 |
+| QA_PAR | QA_A12 | 5.0 | 0.4 |
+| QB_A1 | QB_A12 | 4.2 | 1.0 |
+| QA_A12 | QA_PAR | 3.7 | 0.7 |
+| QA_CS0_n | QA_A9 | 3.5 | 1.4 |
+| QB_A0 | QB_CKE1 | 3.3 | 2.5 |
+| QA_A17 | QA_A1 | 3.3 | 1.5 |
+| QA_A9 | QA_CS0_n | 3.3 | 1.5 |
+| QA_CKE0 | QA_ODT0 | 3.3 | 0.9 |

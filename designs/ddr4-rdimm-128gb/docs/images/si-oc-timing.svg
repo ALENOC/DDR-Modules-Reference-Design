@@ -32,29 +32,29 @@
 <text x="406.0" y="428.0" font-size="13" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">data rate (MT/s)</text>
 <text x="18" y="217.0" font-size="13" text-anchor="middle" fill="#222" transform="rotate(-90 18 217.0)" font-family="Helvetica, Arial, sans-serif">margin after tIS and tIH (ps)</text>
 <polyline points="72.0,358.5 740.0,358.5" fill="none" stroke="#d62728" stroke-width="1.6" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#p)"/>
-<polyline points="99.3,47.1 187.2,206.8 274.7,166.5 362.6,170.3 450.4,215.2 582.0,275.7 713.7,358.5" fill="none" stroke="#9467bd" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 3" clip-path="url(#p)"/>
-<circle cx="99.3" cy="47.1" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="187.2" cy="206.8" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="274.7" cy="166.5" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="362.6" cy="170.3" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="450.4" cy="215.2" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="582.0" cy="275.7" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<polyline points="99.3,53.9 187.2,258.7 274.7,337.9 362.6,208.1 450.4,243.6 582.0,293.0 713.7,358.5" fill="none" stroke="#9467bd" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 3" clip-path="url(#p)"/>
+<circle cx="99.3" cy="53.9" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="187.2" cy="258.7" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="274.7" cy="337.9" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="362.6" cy="208.1" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="450.4" cy="243.6" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="582.0" cy="293.0" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
 <circle cx="713.7" cy="358.5" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<polyline points="99.3,299.5 187.2,339.7 274.7,358.5 362.6,358.5 450.4,358.5 582.0,358.5 713.7,358.5" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="99.3" cy="299.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="187.2" cy="339.7" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<polyline points="99.3,358.5 187.2,358.5 274.7,358.5 362.6,358.5 450.4,358.5 582.0,358.5 713.7,358.5" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="99.3" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="187.2" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
 <circle cx="274.7" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
 <circle cx="362.6" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
 <circle cx="450.4" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
 <circle cx="582.0" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
 <circle cx="713.7" cy="358.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<polyline points="99.3,72.8 187.2,217.8 274.7,229.4 362.6,266.3 450.4,226.3 582.0,293.0 713.7,358.5" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="99.3" cy="72.8" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="187.2" cy="217.8" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="274.7" cy="229.4" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="362.6" cy="266.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="450.4" cy="226.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="582.0" cy="293.0" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<polyline points="99.3,217.5 187.2,313.7 274.7,358.5 362.6,358.5 450.4,339.5 582.0,358.5 713.7,358.5" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="99.3" cy="217.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="187.2" cy="313.7" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="274.7" cy="358.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="362.6" cy="358.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="450.4" cy="339.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="582.0" cy="358.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
 <circle cx="713.7" cy="358.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
 <rect x="494" y="49" width="198" height="74" fill="#fff" fill-opacity="0.9" stroke="#ccc"/>
 <polyline points="500,58 524,58" fill="none" stroke-opacity="1.0" stroke="#2ca02c" stroke-width="2.6"/>
