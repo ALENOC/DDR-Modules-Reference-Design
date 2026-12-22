@@ -1,0 +1,3 @@
+# Fabrication outputs are generated files. Without this GitHub takes the Gerber of
+# inner layer 4 (.g4) for ANTLR source code.
+designs/*/fab/** linguist-generated

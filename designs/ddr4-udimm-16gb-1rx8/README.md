@@ -1,5 +1,9 @@
 # DDR4 UDIMM 16 GB 1Rx8
 
+> [!WARNING]
+> **No warranty and no liability.** This design is provided "as is" and has not been built or measured. Use it, and the files in
+> `fab/`, at your own risk. See the [full notice](../../README.md) and section 6 of the [licence](../../LICENSE).
+
 This 16 GB design uses a 288-contact, unbuffered non-ECC layout and
 eight single-rank 16 Gb x8 DDR4 packages. Each group of four uses an
 11.2 mm pitch and a maximum nominal body outline of 10.3 x 11 mm.
