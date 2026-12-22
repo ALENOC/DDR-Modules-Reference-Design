@@ -4,12 +4,12 @@
     {
       "class": "DDR5_CA",
       "diff": false,
-      "length_mm": 2469.432892856789,
+      "length_mm": 2395.8244629250344,
       "nets": 30,
       "rough_formula_mm": 0,
       "target_ohm": 40,
       "target_source": "user",
-      "within_5pct": 0.8038085069978209,
+      "within_5pct": 0.8127351387082923,
       "worst": [
         {
           "net": "CA6_B",
@@ -20,9 +20,9 @@
         },
         {
           "net": "CA6_A",
-          "within_5pct": 0.8211124759152247,
+          "within_5pct": 0.8174111660611354,
           "z_max": 238.34864687644514,
-          "z_mean": 45.508224124708235,
+          "z_mean": 45.49848167443915,
           "z_min": 12.994445945145422
         },
         {
@@ -62,7 +62,7 @@
           "net": "CK1_B_P",
           "within_5pct": 0.3852234911875004,
           "z_max": 96.28128907419836,
-          "z_mean": 65.6435464698596,
+          "z_mean": 65.64327105514805,
           "z_min": 25.345840256669874
         },
         {
@@ -76,21 +76,21 @@
           "net": "CK0_A_P",
           "within_5pct": 0.4073084377027354,
           "z_max": 182.98648276980063,
-          "z_mean": 67.32973802255027,
+          "z_mean": 67.32450306893493,
           "z_min": 25.345840256669874
         },
         {
           "net": "CK0_B_P",
           "within_5pct": 0.4400831476534737,
           "z_max": 182.98648276980063,
-          "z_mean": 68.17169019810996,
+          "z_mean": 68.14227636602688,
           "z_min": 25.345840256669874
         },
         {
           "net": "CK1_A_N",
           "within_5pct": 0.5050285225641996,
           "z_max": 313.34010885390995,
-          "z_mean": 79.88006494244313,
+          "z_mean": 77.988683667668,
           "z_min": 25.345840256669874
         }
       ]
@@ -98,12 +98,12 @@
     {
       "class": "DDR5_DATA",
       "diff": false,
-      "length_mm": 1812.3174488794743,
+      "length_mm": 1809.9763013988281,
       "nets": 72,
       "rough_formula_mm": 0,
       "target_ohm": 40,
       "target_source": "user",
-      "within_5pct": 0.7671168945330223,
+      "within_5pct": 0.7712648895089639,
       "worst": [
         {
           "net": "DQ25_B",
@@ -114,7 +114,7 @@
         },
         {
           "net": "DQ9_A",
-          "within_5pct": 0.6983402193035012,
+          "within_5pct": 0.7014700521646119,
           "z_max": 238.34864687644514,
           "z_mean": 42.88603726730194,
           "z_min": 12.994445945145422
@@ -137,7 +137,7 @@
           "net": "DQ19_A",
           "within_5pct": 0.8011150852300307,
           "z_max": 63.00449015716578,
-          "z_mean": 37.788311792216426,
+          "z_mean": 37.76649204284015,
           "z_min": 12.994445945145422
         }
       ]
@@ -145,46 +145,46 @@
     {
       "class": "DDR5_DQS",
       "diff": true,
-      "length_mm": 434.1096308224552,
+      "length_mm": 406.9804570383304,
       "nets": 16,
       "rough_formula_mm": 0,
       "target_ohm": 75,
       "target_source": "user",
-      "within_5pct": 0.7441672597053224,
+      "within_5pct": 0.736150083494007,
       "worst": [
         {
           "net": "DQS2_A_N",
-          "within_5pct": 0.6928277166830938,
+          "within_5pct": 0.7151526643746052,
           "z_max": 476.6972937528903,
-          "z_mean": 78.95928355320166,
+          "z_mean": 77.4351704198187,
           "z_min": 25.345840256669874
         },
         {
-          "net": "DQS3_A_P",
-          "within_5pct": 0.7456902168253263,
-          "z_max": 191.87247591905134,
-          "z_mean": 71.09408354994032,
+          "net": "DQS0_A_N",
+          "within_5pct": 0.7477082924742999,
+          "z_max": 476.6972937528903,
+          "z_mean": 76.83328516747302,
           "z_min": 25.345840256669874
         },
         {
-          "net": "DQS1_B_P",
-          "within_5pct": 0.7913864820800038,
-          "z_max": 191.87247591905134,
-          "z_mean": 71.12469772805746,
+          "net": "DQS2_B_N",
+          "within_5pct": 0.7491957958420222,
+          "z_max": 476.6972937528903,
+          "z_mean": 76.71290387397279,
           "z_min": 25.345840256669874
         },
         {
-          "net": "DQS0_B_P",
-          "within_5pct": 0.7988094884034777,
-          "z_max": 191.87247591905134,
-          "z_mean": 71.16373161715076,
+          "net": "DQS1_A_N",
+          "within_5pct": 0.7205778749114358,
+          "z_max": 476.6972937528903,
+          "z_mean": 76.68553639027915,
           "z_min": 25.345840256669874
         },
         {
-          "net": "DQS2_B_P",
-          "within_5pct": 0.7817351020160853,
-          "z_max": 191.87247591905134,
-          "z_mean": 71.23387130937522,
+          "net": "DQS3_B_N",
+          "within_5pct": 0.7227888645727807,
+          "z_max": 476.6972937528903,
+          "z_mean": 76.65317235160563,
           "z_min": 25.345840256669874
         }
       ]
@@ -198,13 +198,13 @@
     "warnings": []
   },
   "field_solver": {
-    "cross_sections": 962,
-    "cross_sections_field": 712,
+    "cross_sections": 942,
+    "cross_sections_field": 697,
     "target_length_coverage_pct": 100
   },
   "file": "~/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kicad_pcb",
   "layers": 10,
-  "models": "Impedance from Forstén's 2D field solver for 712 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
+  "models": "Impedance from Forstén's 2D field solver for 697 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
   "stackup": [
     {
       "cu_um": 35,
@@ -314,12 +314,12 @@
   "stackup_from_file": true,
   "warnings": [],
   "field_solver_run": {
-    "planned": 712,
-    "from_cache": 626,
-    "solved_now": 86,
+    "planned": 697,
+    "from_cache": 692,
+    "solved_now": 5,
     "failed_now": 0,
     "not_solved": 0,
-    "seconds": 16.3,
+    "seconds": 1.1,
     "cache": "~/.cache/kisi/field-cache.json"
   }
 }

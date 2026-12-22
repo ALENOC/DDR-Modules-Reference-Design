@@ -7,11 +7,11 @@
     "warnings": []
   },
   "field_solver": {
-    "cross_sections": 962,
-    "cross_sections_field": 712,
+    "cross_sections": 942,
+    "cross_sections_field": 697,
     "target_length_coverage_pct": 100
   },
-  "models": "Impedance from Forstén's 2D field solver for 712 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar. Lanes run from device pin to device pin through series parts (estimated parasitics); side stubs of the lane nets are open stubs (unused pads, parts not fitted with their pad capacitance, the other path of a fork). Pads: a track inside an SMD pad has the pad's width; the rest of a part's pad is a capacitance from the pad's cross-section (with what lies below it), else an estimate per package. Eye: PRBS7, linear transmitter/receiver from the profile (a termination next to the receiver acts as its termination), without equalisation, jitter and noise; the step response with a DC point and checks (band edge, response before arrival, settling, passivity) in its warnings. Pairs are 4-ports (both lines on their own paths, coupled where they run together): loss and return loss Sdd21/Sdd11, the eye driven differentially, mode_conversion_db (worst Scd21 up to 1.5 × Nyquist) as information. Multi-drop lines along one path: the eye at every receiver (receivers), the worst counts. One N-port Touchstone file behind a connector with a port map (connector_ends.<connector>.touchstone.ports): the connector's other lanes in it are worst-case aggressors (crosstalk_peak; they enter at the connector without their board traces – an estimate). Shunt parts on the lane's nets (capacitors to ground, …) are in the channel at their pads. Lanes from connector to connector: board share only (loss, return loss, skew, TDR), no eye. Lanes ending at a connector: board share – loss, return loss and skew judged; the eye with the connector end model (kisi.json connector_ends.<connector>, default the profile's receiver or transmitter at the connector) – information (eye_board_share), or judged when a channel behind the connector (rest_loss_db or a Touchstone file) is given.",
+  "models": "Impedance from Forstén's 2D field solver for 697 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar. Lanes run from device pin to device pin through series parts (estimated parasitics); side stubs of the lane nets are open stubs (unused pads, parts not fitted with their pad capacitance, the other path of a fork). Pads: a track inside an SMD pad has the pad's width; the rest of a part's pad is a capacitance from the pad's cross-section (with what lies below it), else an estimate per package. Eye: PRBS7, linear transmitter/receiver from the profile (a termination next to the receiver acts as its termination), without equalisation, jitter and noise; the step response with a DC point and checks (band edge, response before arrival, settling, passivity) in its warnings. Pairs are 4-ports (both lines on their own paths, coupled where they run together): loss and return loss Sdd21/Sdd11, the eye driven differentially, mode_conversion_db (worst Scd21 up to 1.5 × Nyquist) as information. Multi-drop lines along one path: the eye at every receiver (receivers), the worst counts. One N-port Touchstone file behind a connector with a port map (connector_ends.<connector>.touchstone.ports): the connector's other lanes in it are worst-case aggressors (crosstalk_peak; they enter at the connector without their board traces – an estimate). Shunt parts on the lane's nets (capacitors to ground, …) are in the channel at their pads. Lanes from connector to connector: board share only (loss, return loss, skew, TDR), no eye. Lanes ending at a connector: board share – loss, return loss and skew judged; the eye with the connector end model (kisi.json connector_ends.<connector>, default the profile's receiver or transmitter at the connector) – information (eye_board_share), or judged when a channel behind the connector (rest_loss_db or a Touchstone file) is given.",
   "not_checked_unused": null,
   "rows": [
     {
@@ -41,7 +41,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.41487916209004
+          "value": 39.40099860497569
         },
         {
           "hi": null,
@@ -68,7 +68,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.1673034531899735
+          "value": -2.1652082458197803
         },
         {
           "hi": null,
@@ -77,7 +77,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.74003329427743
+          "value": 11.80456977533753
         },
         {
           "hi": null,
@@ -111,13 +111,13 @@
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.1673034531899735,
-        "rl_db": 11.74003329427743,
+        "il_nyq_db": -2.1652082458197803,
+        "rl_db": 11.80456977533753,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 217.73079677862432,
         "z_max": 82.54446206701051,
-        "z_mean": 39.41487916209004,
+        "z_mean": 39.40099860497569,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -131,31 +131,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -23.37466550193614,
+          "gain_nyq_db": -23.361135867602826,
           "pin": "U9.J8"
         },
         {
-          "eye_height": 0.3788826693052515,
+          "eye_height": 0.37883552180372226,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -3.778176750268244,
+          "gain_nyq_db": -3.7775426300048736,
           "pin": "U4.J4"
         },
         {
-          "eye_height": 0.3432450347436379,
+          "eye_height": 0.3430861446468496,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -9.64820658987042,
+          "gain_nyq_db": -9.649803757439004,
           "pin": "U3.J4"
         },
         {
-          "eye_height": 0.16435315582490975,
+          "eye_height": 0.1640901679574077,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -14.674868457670453,
+          "gain_nyq_db": -14.676363539978192,
           "pin": "U2.J4"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.925811466352418,
+          "gain_nyq_db": -24.9122818320191,
           "pin": "U1.J4"
         }
       ],
@@ -207,7 +207,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.50206971408443
+          "value": 39.445905533655015
         },
         {
           "hi": null,
@@ -234,7 +234,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.2115539538723743
+          "value": -2.2094416742197183
         },
         {
           "hi": null,
@@ -243,7 +243,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.235008898531449
+          "value": 14.209290891132522
         },
         {
           "hi": null,
@@ -277,13 +277,13 @@
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.2115539538723743,
-        "rl_db": 14.235008898531449,
+        "il_nyq_db": -2.2094416742197183,
+        "rl_db": 14.209290891132522,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 15.223627715469966,
         "z_max": 82.54446206701051,
-        "z_mean": 39.50206971408443,
+        "z_mean": 39.445905533655015,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -297,31 +297,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.731977876888458,
+          "gain_nyq_db": -25.713757023219117,
           "pin": "U9.J4"
         },
         {
-          "eye_height": 0.37979158656424516,
+          "eye_height": 0.37964535974034275,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -2.955397556425777,
+          "gain_nyq_db": -2.9587708726885213,
           "pin": "U4.J8"
         },
         {
-          "eye_height": 0.34918193299118805,
+          "eye_height": 0.34914789870687574,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -9.527529309422171,
+          "gain_nyq_db": -9.526199141373809,
           "pin": "U3.J8"
         },
         {
-          "eye_height": 0.15659796902173193,
+          "eye_height": 0.15685554882304614,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -15.063478475823377,
+          "gain_nyq_db": -15.057536412169846,
           "pin": "U2.J8"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.072827077897134,
+          "gain_nyq_db": -25.054606224227793,
           "pin": "U1.J8"
         }
       ],
@@ -467,19 +467,19 @@
           "pin": "U9.K8"
         },
         {
-          "eye_height": 0.3786004977298915,
+          "eye_height": 0.37860049772989135,
           "eye_width_ui": 0.84375,
           "gain_nyq_db": -4.283448791895931,
           "pin": "U4.K4"
         },
         {
-          "eye_height": 0.3382968075857406,
+          "eye_height": 0.3382968075857405,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -10.363079776002191,
           "pin": "U3.K4"
         },
         {
-          "eye_height": 0.15774475663780962,
+          "eye_height": 0.15774475663780954,
           "eye_width_ui": 0.8125,
           "gain_nyq_db": -15.38536103395951,
           "pin": "U2.K4"
@@ -539,7 +539,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.50600498247027
+          "value": 39.58721625103537
         },
         {
           "hi": null,
@@ -548,7 +548,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "red",
-          "value": 0.10131363173507946
+          "value": 0.10401925872719167
         },
         {
           "hi": null,
@@ -557,7 +557,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.59375
+          "value": 0.625
         },
         {
           "hi": null,
@@ -566,7 +566,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -57.39126075854162
+          "value": -55.419355745147456
         },
         {
           "hi": null,
@@ -575,7 +575,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 2.589930985601211
+          "value": 2.612896869066316
         },
         {
           "hi": null,
@@ -607,15 +607,15 @@
       "length_mm": 79.51393577750956,
       "metrics": {
         "error": null,
-        "eye_h": 0.10131363173507946,
-        "eye_w_ui": 0.59375,
-        "il_nyq_db": -57.39126075854162,
-        "rl_db": 2.589930985601211,
+        "eye_h": 0.10401925872719167,
+        "eye_w_ui": 0.625,
+        "il_nyq_db": -55.419355745147456,
+        "rl_db": 2.612896869066316,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 18.547118902385833,
         "z_max": 82.54446206701051,
-        "z_mean": 39.50600498247027,
+        "z_mean": 39.58721625103537,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -627,27 +627,27 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.10131363173507946,
-          "eye_width_ui": 0.59375,
-          "gain_nyq_db": -12.746759045115635,
+          "eye_height": 0.10401925872719167,
+          "eye_width_ui": 0.625,
+          "gain_nyq_db": -12.634543804894715,
           "pin": "U1.K8"
         },
         {
-          "eye_height": 0.4066230128637277,
-          "eye_width_ui": 0.8125,
-          "gain_nyq_db": -4.887114697102149,
+          "eye_height": 0.4081535029456785,
+          "eye_width_ui": 0.84375,
+          "gain_nyq_db": -4.922332675875011,
           "pin": "U4.K8"
         },
         {
-          "eye_height": 0.3344705656137136,
+          "eye_height": 0.3347984682598893,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -8.814382400711887,
+          "gain_nyq_db": -8.806968451826224,
           "pin": "U3.K8"
         },
         {
-          "eye_height": 0.10927214770898158,
+          "eye_height": 0.11226928348601173,
           "eye_width_ui": 0.65625,
-          "gain_nyq_db": -12.759041117026015,
+          "gain_nyq_db": -12.699854368672865,
           "pin": "U2.K8"
         }
       ],
@@ -864,7 +864,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.12352626694024
+          "value": 41.15778631616955
         },
         {
           "hi": null,
@@ -891,7 +891,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.312210352182355
+          "value": -2.328530428226926
         },
         {
           "hi": null,
@@ -900,7 +900,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 12.4683003194931
+          "value": 12.933571248860119
         },
         {
           "hi": null,
@@ -909,7 +909,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 16.203592301088214
+          "value": 16.231977331486373
         }
       ],
       "diff": false,
@@ -929,18 +929,18 @@
       "from": "J1.207",
       "kind": "multi-drop",
       "lane": "CA5_A",
-      "length_mm": 71.41822509939082,
+      "length_mm": 70.55313644517973,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.312210352182355,
-        "rl_db": 12.4683003194931,
+        "il_nyq_db": -2.328530428226926,
+        "rl_db": 12.933571248860119,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 16.203592301088214,
-        "z_max": 95.60925255134778,
-        "z_mean": 41.12352626694024,
+        "stub_ghz": 16.231977331486373,
+        "z_max": 95.68591222380023,
+        "z_mean": 41.15778631616955,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -954,31 +954,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -26.187629620599857,
+          "gain_nyq_db": -26.136074896047745,
           "pin": "U9.J3"
         },
         {
-          "eye_height": 0.37624479608963124,
-          "eye_width_ui": 0.84375,
-          "gain_nyq_db": -3.6597399346660993,
+          "eye_height": 0.3767282362066871,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -3.5880019987178997,
           "pin": "U4.J9"
         },
         {
-          "eye_height": 0.33958808722327954,
+          "eye_height": 0.33880127607799454,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -10.213326548527624,
+          "gain_nyq_db": -10.13226685087446,
           "pin": "U3.J9"
         },
         {
-          "eye_height": 0.1715322971125266,
-          "eye_width_ui": 0.8125,
-          "gain_nyq_db": -15.766772242251296,
+          "eye_height": 0.17525855707138954,
+          "eye_width_ui": 0.78125,
+          "gain_nyq_db": -15.698661673735202,
           "pin": "U2.J9"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.615691264435867,
+          "gain_nyq_db": -25.564824642835813,
           "pin": "U1.J9"
         }
       ],
@@ -1030,7 +1030,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "yellow",
-          "value": 45.508224124708235
+          "value": 45.49848167443915
         },
         {
           "hi": null,
@@ -1057,7 +1057,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.482276583199585
+          "value": -2.4974160645353214
         },
         {
           "hi": null,
@@ -1066,7 +1066,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 16.461204205448297
+          "value": 16.324392584943702
         },
         {
           "hi": null,
@@ -1095,18 +1095,18 @@
       "from": "J1.64",
       "kind": "multi-drop",
       "lane": "CA6_A",
-      "length_mm": 70.89109306503488,
+      "length_mm": 71.06435208311295,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.482276583199585,
-        "rl_db": 16.461204205448297,
+        "il_nyq_db": -2.4974160645353214,
+        "rl_db": 16.324392584943702,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 217.73079677862432,
         "z_max": 238.34864687644514,
-        "z_mean": 45.508224124708235,
+        "z_mean": 45.49848167443915,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -1120,31 +1120,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.628979940977977,
+          "gain_nyq_db": -25.738401034990428,
           "pin": "U9.K9"
         },
         {
-          "eye_height": 0.375641489394689,
+          "eye_height": 0.376073763467439,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -4.345111926184003,
+          "gain_nyq_db": -4.433654687781372,
           "pin": "U4.K3"
         },
         {
-          "eye_height": 0.32612834913634237,
+          "eye_height": 0.3249380198891526,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -10.703543151251726,
+          "gain_nyq_db": -10.788998598144243,
           "pin": "U3.K3"
         },
         {
-          "eye_height": 0.16484057409985484,
+          "eye_height": 0.16369630424831877,
           "eye_width_ui": 0.78125,
-          "gain_nyq_db": -16.306847878447815,
+          "gain_nyq_db": -16.39058980243361,
           "pin": "U2.K3"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -26.390003806082568,
+          "gain_nyq_db": -26.499424900095015,
           "pin": "U1.K3"
         }
       ],
@@ -1174,7 +1174,7 @@
         "impedance": {
           "field_share": 0.989,
           "level": "mixed",
-          "uncertainty_pct": 1.1
+          "uncertainty_pct": 1.2
         },
         "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
         "vias": {
@@ -1196,7 +1196,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.8479006169313
+          "value": 39.996926462011714
         },
         {
           "hi": null,
@@ -1223,7 +1223,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.4602928379166817
+          "value": -2.2525799391262935
         },
         {
           "hi": null,
@@ -1232,7 +1232,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 12.195534085114168
+          "value": 12.107062356064235
         },
         {
           "hi": null,
@@ -1241,7 +1241,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.037227882644196
+          "value": 18.037228214331723
         }
       ],
       "diff": false,
@@ -1261,18 +1261,18 @@
       "from": "J1.208",
       "kind": "multi-drop",
       "lane": "CA7_A",
-      "length_mm": 71.3608657865101,
+      "length_mm": 70.19933052289231,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.4602928379166817,
-        "rl_db": 12.195534085114168,
+        "il_nyq_db": -2.2525799391262935,
+        "rl_db": 12.107062356064235,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 18.037227882644196,
+        "stub_ghz": 18.037228214331723,
         "z_max": 84.33017537150228,
-        "z_mean": 39.8479006169313,
+        "z_mean": 39.996926462011714,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -1286,31 +1286,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -26.110339637799612,
+          "gain_nyq_db": -25.688936177447196,
           "pin": "U9.K3"
         },
         {
-          "eye_height": 0.3722635782988225,
+          "eye_height": 0.37309740625800647,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -3.4322505562382304,
+          "gain_nyq_db": -3.443299083293572,
           "pin": "U4.K9"
         },
         {
-          "eye_height": 0.3376867969314359,
-          "eye_width_ui": 0.875,
-          "gain_nyq_db": -9.973360879325071,
+          "eye_height": 0.33943454507196963,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -9.906279830255924,
           "pin": "U3.K9"
         },
         {
-          "eye_height": 0.1657451285829095,
-          "eye_width_ui": 0.78125,
-          "gain_nyq_db": -15.474961473570865,
+          "eye_height": 0.1699270479250259,
+          "eye_width_ui": 0.8125,
+          "gain_nyq_db": -15.544875807741654,
           "pin": "U2.K9"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.451188838808285,
+          "gain_nyq_db": -25.820577031782427,
           "pin": "U1.K9"
         }
       ],
@@ -1338,7 +1338,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.992,
+          "field_share": 0.991,
           "level": "mixed",
           "uncertainty_pct": 1.1
         },
@@ -1362,7 +1362,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 40.01306520206854
+          "value": 39.92463361356063
         },
         {
           "hi": null,
@@ -1389,7 +1389,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -3.482774006853437
+          "value": -3.2696042343836234
         },
         {
           "hi": null,
@@ -1398,7 +1398,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 5.994799082836773
+          "value": 6.66098531678344
         },
         {
           "hi": null,
@@ -1427,18 +1427,18 @@
       "from": "J1.66",
       "kind": "multi-drop",
       "lane": "CA8_A",
-      "length_mm": 93.93738815542505,
+      "length_mm": 86.11770272363576,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -3.482774006853437,
-        "rl_db": 5.994799082836773,
+        "il_nyq_db": -3.2696042343836234,
+        "rl_db": 6.66098531678344,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.121844447355443,
-        "z_max": 87.55303620049544,
-        "z_mean": 40.01306520206854,
+        "z_max": 86.22401395824976,
+        "z_mean": 39.92463361356063,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -1452,31 +1452,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -29.27628855196158,
+          "gain_nyq_db": -27.87185512428581,
           "pin": "U9.L8"
         },
         {
-          "eye_height": 0.36382362847776806,
-          "eye_width_ui": 0.7500000000000001,
-          "gain_nyq_db": -4.959716450814052,
+          "eye_height": 0.3670246567721713,
+          "eye_width_ui": 0.8125,
+          "gain_nyq_db": -3.6527927033528003,
           "pin": "U4.L4"
         },
         {
-          "eye_height": 0.24840381112301846,
-          "eye_width_ui": 0.84375,
-          "gain_nyq_db": -12.354951263024883,
+          "eye_height": 0.27588629975843487,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -11.025982432432444,
           "pin": "U3.L4"
         },
         {
-          "eye_height": 0.11832889175710903,
+          "eye_height": 0.11517590166980904,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -19.295927867888544,
+          "gain_nyq_db": -17.98314187384743,
           "pin": "U2.L4"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -30.80679111805161,
+          "gain_nyq_db": -29.402357690375837,
           "pin": "U1.L4"
         }
       ],
@@ -1537,7 +1537,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "red",
-          "value": 0.0010174310027864508
+          "value": 0.0010174310027867284
         },
         {
           "hi": null,
@@ -1596,7 +1596,7 @@
       "length_mm": 80.77533188057744,
       "metrics": {
         "error": null,
-        "eye_h": 0.0010174310027864508,
+        "eye_h": 0.0010174310027867284,
         "eye_w_ui": 0.0625,
         "il_nyq_db": -6.047542249537981,
         "rl_db": 3.306573657363035,
@@ -1616,25 +1616,25 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.0010174310027864508,
+          "eye_height": 0.0010174310027867284,
           "eye_width_ui": 0.0625,
           "gain_nyq_db": -22.347322827514397,
           "pin": "U9.L4"
         },
         {
-          "eye_height": 0.38960079402973435,
+          "eye_height": 0.3896007940297345,
           "eye_width_ui": 0.84375,
           "gain_nyq_db": -3.566405231172587,
           "pin": "U12.L4"
         },
         {
-          "eye_height": 0.3156958307602057,
+          "eye_height": 0.3156958307602058,
           "eye_width_ui": 0.9062500000000002,
           "gain_nyq_db": -10.351337103895084,
           "pin": "U11.L4"
         },
         {
-          "eye_height": 0.05087701195531888,
+          "eye_height": 0.05087701195531877,
           "eye_width_ui": 0.5,
           "gain_nyq_db": -17.53268659114679,
           "pin": "U10.L4"
@@ -1687,7 +1687,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.02734696170327
+          "value": 40.98684743053342
         },
         {
           "hi": null,
@@ -1714,7 +1714,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.645203416187817
+          "value": -2.645487594986926
         },
         {
           "hi": null,
@@ -1723,7 +1723,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 9.997758034715845
+          "value": 9.930216408404373
         },
         {
           "hi": null,
@@ -1757,13 +1757,13 @@
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.645203416187817,
-        "rl_db": 9.997758034715845,
+        "il_nyq_db": -2.645487594986926,
+        "rl_db": 9.930216408404373,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 22.25000000745143,
         "z_max": 95.68667939696277,
-        "z_mean": 41.02734696170327,
+        "z_mean": 40.98684743053342,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -1777,31 +1777,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.84505005014133,
+          "gain_nyq_db": -24.83930637477878,
           "pin": "U9.M9"
         },
         {
-          "eye_height": 0.3644695987826978,
+          "eye_height": 0.36442511062492844,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -4.343116277496863,
+          "gain_nyq_db": -4.3457772555879215,
           "pin": "U4.M3"
         },
         {
-          "eye_height": 0.32694675320449684,
+          "eye_height": 0.32700758534852536,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -10.34508446795076,
+          "gain_nyq_db": -10.342919517286681,
           "pin": "U3.M3"
         },
         {
-          "eye_height": 0.1537621952746612,
+          "eye_height": 0.15394718835249516,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -15.494472122757383,
+          "gain_nyq_db": -15.490451789312182,
           "pin": "U2.M3"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.47029996482573,
+          "gain_nyq_db": -25.464556289463182,
           "pin": "U1.M3"
         }
       ],
@@ -1829,7 +1829,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.993,
+          "field_share": 0.992,
           "level": "mixed",
           "uncertainty_pct": 1.1
         },
@@ -1853,7 +1853,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 40.97662645303608
+          "value": 41.111782568768426
         },
         {
           "hi": null,
@@ -1880,7 +1880,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -3.741701030621682
+          "value": -11.40436893811226
         },
         {
           "hi": null,
@@ -1888,8 +1888,8 @@
           "lo": 10,
           "note": null,
           "red_below": null,
-          "status": "green",
-          "value": 12.26621885481827
+          "status": "yellow",
+          "value": 3.9635703724256333
         },
         {
           "hi": null,
@@ -1898,7 +1898,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 17.60940312759685
+          "value": 17.525888462059907
         }
       ],
       "diff": false,
@@ -1918,18 +1918,18 @@
       "from": "J1.211",
       "kind": "multi-drop",
       "lane": "CA11_A",
-      "length_mm": 116.02386001800122,
+      "length_mm": 86.5228549673674,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -3.741701030621682,
-        "rl_db": 12.26621885481827,
+        "il_nyq_db": -11.40436893811226,
+        "rl_db": 3.9635703724256333,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 17.60940312759685,
+        "stub_ghz": 17.525888462059907,
         "z_max": 95.33058769825342,
-        "z_mean": 40.97662645303608,
+        "z_mean": 41.111782568768426,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -1943,31 +1943,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -28.69189525791422,
+          "gain_nyq_db": -23.806442133753624,
           "pin": "U9.M3"
         },
         {
-          "eye_height": 0.330422809955375,
+          "eye_height": 0.31174006851674874,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -4.912211891727515,
+          "gain_nyq_db": -7.876283490094141,
           "pin": "U4.M9"
         },
         {
-          "eye_height": 0.26414923172621146,
-          "eye_width_ui": 0.84375,
-          "gain_nyq_db": -11.934011956127254,
+          "eye_height": 0.3106332414475502,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -6.667606086574089,
           "pin": "U3.M9"
         },
         {
-          "eye_height": 0.10353910604131164,
-          "eye_width_ui": 0.6875,
-          "gain_nyq_db": -18.169393730892068,
+          "eye_height": 0.2203990964831046,
+          "eye_width_ui": 0.84375,
+          "gain_nyq_db": -12.920145281996167,
           "pin": "U2.M9"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -28.865017998387653,
+          "gain_nyq_db": -23.292164318845824,
           "pin": "U1.M9"
         }
       ],
@@ -1983,7 +1983,7 @@
       "series_parts": [],
       "status": "red",
       "stubs": [
-        "stub 1.0 mm and a via to U4.M9 (receiver)",
+        "stub 8.2 mm and a via to U4.M9 (receiver)",
         "stub 1.0 mm and a via to U3.M9 (receiver)",
         "stub 1.0 mm and a via to U2.M9 (receiver)",
         "stub 0.6 mm and a via to U1.M9 (receiver)"
@@ -2019,7 +2019,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.66305394170444
+          "value": 39.594412424573356
         },
         {
           "hi": null,
@@ -2046,7 +2046,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.465216006426597
+          "value": -2.4663982098236854
         },
         {
           "hi": null,
@@ -2055,7 +2055,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 13.2892745778732
+          "value": 13.238897528440802
         },
         {
           "hi": null,
@@ -2089,13 +2089,13 @@
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.465216006426597,
-        "rl_db": 13.2892745778732,
+        "il_nyq_db": -2.4663982098236854,
+        "rl_db": 13.238897528440802,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 217.73079677862432,
         "z_max": 82.54446206701051,
-        "z_mean": 39.66305394170444,
+        "z_mean": 39.594412424573356,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -2109,31 +2109,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -23.64948019001394,
+          "gain_nyq_db": -23.627278366222328,
           "pin": "U9.M8"
         },
         {
-          "eye_height": 0.36674046782108827,
+          "eye_height": 0.366667634003491,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -3.966619825520496,
+          "gain_nyq_db": -3.9762694266798326,
           "pin": "U4.M4"
         },
         {
-          "eye_height": 0.319508737602728,
+          "eye_height": 0.3197636053629989,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -9.8739437746599,
+          "gain_nyq_db": -9.874599965951303,
           "pin": "U3.M4"
         },
         {
-          "eye_height": 0.16103859184767375,
+          "eye_height": 0.1614740174738825,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -14.898708028779046,
+          "gain_nyq_db": -14.88693263397894,
           "pin": "U2.M4"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.196201952141863,
+          "gain_nyq_db": -25.174000128350254,
           "pin": "U1.M4"
         }
       ],
@@ -2194,7 +2194,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "red",
-          "value": 0.021787340497574637
+          "value": 0.02178734049757458
         },
         {
           "hi": null,
@@ -2249,7 +2249,7 @@
       "length_mm": 66.46607385540143,
       "metrics": {
         "error": null,
-        "eye_h": 0.021787340497574637,
+        "eye_h": 0.02178734049757458,
         "eye_w_ui": 0.15625,
         "il_nyq_db": -2.675186013760231,
         "rl_db": 2.6865829560650853,
@@ -2269,19 +2269,19 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.021787340497574637,
+          "eye_height": 0.02178734049757458,
           "eye_width_ui": 0.15625,
           "gain_nyq_db": -21.71767257807906,
           "pin": "U1.H4"
         },
         {
-          "eye_height": 0.4146105060649795,
+          "eye_height": 0.4146105060649791,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -3.1992275791755564,
           "pin": "U4.H4"
         },
         {
-          "eye_height": 0.34665289351805306,
+          "eye_height": 0.3466528935180533,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -9.902728736602146,
           "pin": "U3.H4"
@@ -2336,7 +2336,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.214527679564476
+          "value": 39.18295789990402
         },
         {
           "hi": null,
@@ -2345,7 +2345,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "red",
-          "value": 0.3790923258273863
+          "value": 0.3766686224843053
         },
         {
           "hi": null,
@@ -2363,7 +2363,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.7752790305471067
+          "value": -1.7750580947221026
         },
         {
           "hi": null,
@@ -2372,7 +2372,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 5.498916612181054
+          "value": 5.16679032937779
         },
         {
           "hi": null,
@@ -2395,18 +2395,18 @@
       "from": "J1.158",
       "kind": "multi-drop",
       "lane": "DM0_A_N",
-      "length_mm": 26.707438661763977,
+      "length_mm": 26.827144289248743,
       "metrics": {
         "error": null,
-        "eye_h": 0.3790923258273863,
+        "eye_h": 0.3766686224843053,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -1.7752790305471067,
-        "rl_db": 5.498916612181054,
+        "il_nyq_db": -1.7750580947221026,
+        "rl_db": 5.16679032937779,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.749999921290314,
         "z_max": 66.65289079299988,
-        "z_mean": 39.214527679564476,
+        "z_mean": 39.18295789990402,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -2418,15 +2418,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.3790923258273863,
+          "eye_height": 0.3766686224843053,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -8.970533095731628,
+          "gain_nyq_db": -9.063444330857346,
           "pin": "U1.C8"
         },
         {
-          "eye_height": 0.6449578685062622,
+          "eye_height": 0.6472640646738468,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -4.223382873726943,
+          "gain_nyq_db": -4.334529599274725,
           "pin": "U9.C8"
         }
       ],
@@ -2441,6 +2441,308 @@
       "terminations": [],
       "to": "U1.C8",
       "vias": 4
+    },
+    {
+      "accuracy": {
+        "impedance": {
+          "field_share": 0.989,
+          "level": "mixed",
+          "uncertainty_pct": 1.1
+        },
+        "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
+        "vias": {
+          "model": "mixed",
+          "tdr_error_pct": {
+            "median": 8,
+            "p90": 25.5
+          }
+        }
+      },
+      "branches": [],
+      "bus": "J1 ↔ U10 ↔ U11 ↔ U12 ↔ U9",
+      "class": "DDR5_CA",
+      "criteria": [
+        {
+          "hi": 44,
+          "key": "z",
+          "lo": 36,
+          "note": "mean along the line from the impedance analysis",
+          "red_below": null,
+          "status": "green",
+          "value": 39.571926653125495
+        },
+        {
+          "hi": null,
+          "key": "eye_h",
+          "lo": 0.65,
+          "note": null,
+          "red_below": 0.4,
+          "status": "red",
+          "value": 0.03147095447986786
+        },
+        {
+          "hi": null,
+          "key": "eye_w",
+          "lo": 0.5,
+          "note": null,
+          "red_below": null,
+          "status": "yellow",
+          "value": 0.25
+        },
+        {
+          "hi": null,
+          "key": "il",
+          "lo": null,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": -2.7236942100767205
+        },
+        {
+          "hi": null,
+          "key": "rl",
+          "lo": 10,
+          "note": null,
+          "red_below": null,
+          "status": "yellow",
+          "value": 2.850193233072942
+        },
+        {
+          "hi": null,
+          "key": "stub",
+          "lo": 6.4,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": 17.783563099550683
+        }
+      ],
+      "diff": false,
+      "direction": "default order",
+      "ends": [
+        "J1.202",
+        "U9.H4",
+        "U10.H4",
+        "U11.H4",
+        "U12.H4"
+      ],
+      "eye_computed": true,
+      "from": "J1.202",
+      "kind": "multi-drop",
+      "lane": "CS1_A_N",
+      "length_mm": 65.02715508207422,
+      "metrics": {
+        "error": null,
+        "eye_h": 0.03147095447986786,
+        "eye_w_ui": 0.25,
+        "il_nyq_db": -2.7236942100767205,
+        "rl_db": 2.850193233072942,
+        "skew_ps": null,
+        "skew_uncertain": false,
+        "stub_ghz": 17.783563099550683,
+        "z_max": 66.65289079299988,
+        "z_mean": 39.571926653125495,
+        "z_min": 12.994445945145422
+      },
+      "model": "single-ended",
+      "nets": [
+        "CS1_A_N"
+      ],
+      "not_modelled": [],
+      "profile": "ddr5_dq",
+      "rate_gbps": 6.4,
+      "receivers": [
+        {
+          "eye_height": 0.03147095447986786,
+          "eye_width_ui": 0.25,
+          "gain_nyq_db": -24.08934417352207,
+          "pin": "U9.H4"
+        },
+        {
+          "eye_height": 0.41935827697872213,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -2.1813575427783998,
+          "pin": "U12.H4"
+        },
+        {
+          "eye_height": 0.3241146933494605,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -9.803609293545906,
+          "pin": "U11.H4"
+        },
+        {
+          "eye_height": 0.07817864234720187,
+          "eye_width_ui": 0.5,
+          "gain_nyq_db": -17.464598198304138,
+          "pin": "U10.H4"
+        }
+      ],
+      "receivers_on_stubs": [
+        "U10.H4",
+        "U11.H4",
+        "U12.H4"
+      ],
+      "series_parts": [],
+      "status": "red",
+      "stubs": [
+        "stub 3.8 mm and a via to U12.H4 (receiver)",
+        "stub 3.8 mm and a via to U11.H4 (receiver)",
+        "stub 3.8 mm and a via to U10.H4 (receiver)"
+      ],
+      "terminations": [],
+      "to": "U9.H4",
+      "vias": 4
+    },
+    {
+      "accuracy": {
+        "impedance": {
+          "field_share": 0.989,
+          "level": "mixed",
+          "uncertainty_pct": 1.1
+        },
+        "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
+        "vias": {
+          "model": "ladder",
+          "tdr_error_pct": {
+            "median": 2.43,
+            "p90": 5.13
+          }
+        }
+      },
+      "branches": [],
+      "bus": "J1 ↔ U13 ↔ U14 ↔ U15 ↔ U16",
+      "class": "DDR5_CA",
+      "criteria": [
+        {
+          "hi": 44,
+          "key": "z",
+          "lo": 36,
+          "note": "mean along the line from the impedance analysis",
+          "red_below": null,
+          "status": "green",
+          "value": 39.55015055426489
+        },
+        {
+          "hi": null,
+          "key": "eye_h",
+          "lo": 0.65,
+          "note": null,
+          "red_below": 0.4,
+          "status": "red",
+          "value": 0.03919079454248686
+        },
+        {
+          "hi": null,
+          "key": "eye_w",
+          "lo": 0.5,
+          "note": null,
+          "red_below": null,
+          "status": "yellow",
+          "value": 0.28125
+        },
+        {
+          "hi": null,
+          "key": "il",
+          "lo": null,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": -2.4726188756645975
+        },
+        {
+          "hi": null,
+          "key": "rl",
+          "lo": 10,
+          "note": null,
+          "red_below": null,
+          "status": "yellow",
+          "value": 2.92492632798516
+        },
+        {
+          "hi": null,
+          "key": "stub",
+          "lo": 6.4,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": 16.95560183313014
+        }
+      ],
+      "diff": false,
+      "direction": "default order",
+      "ends": [
+        "J1.237",
+        "U16.H4",
+        "U13.H4",
+        "U14.H4",
+        "U15.H4"
+      ],
+      "eye_computed": true,
+      "from": "J1.237",
+      "kind": "multi-drop",
+      "lane": "CS1_B_N",
+      "length_mm": 61.728772037486834,
+      "metrics": {
+        "error": null,
+        "eye_h": 0.03919079454248686,
+        "eye_w_ui": 0.28125,
+        "il_nyq_db": -2.4726188756645975,
+        "rl_db": 2.92492632798516,
+        "skew_ps": null,
+        "skew_uncertain": false,
+        "stub_ghz": 16.95560183313014,
+        "z_max": 66.65289079299988,
+        "z_mean": 39.55015055426489,
+        "z_min": 12.994445945145422
+      },
+      "model": "single-ended",
+      "nets": [
+        "CS1_B_N"
+      ],
+      "not_modelled": [],
+      "profile": "ddr5_dq",
+      "rate_gbps": 6.4,
+      "receivers": [
+        {
+          "eye_height": 0.03919079454248686,
+          "eye_width_ui": 0.28125,
+          "gain_nyq_db": -23.77869005076988,
+          "pin": "U16.H4"
+        },
+        {
+          "eye_height": 0.42004844049473,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -2.3687928823471553,
+          "pin": "U13.H4"
+        },
+        {
+          "eye_height": 0.3404346506314843,
+          "eye_width_ui": 0.96875,
+          "gain_nyq_db": -9.960138977675927,
+          "pin": "U14.H4"
+        },
+        {
+          "eye_height": 0.0547590263463317,
+          "eye_width_ui": 0.53125,
+          "gain_nyq_db": -17.82546011551797,
+          "pin": "U15.H4"
+        }
+      ],
+      "receivers_on_stubs": [
+        "U13.H4",
+        "U14.H4",
+        "U15.H4"
+      ],
+      "series_parts": [],
+      "status": "red",
+      "stubs": [
+        "stub 3.8 mm and a via to U13.H4 (receiver)",
+        "stub 3.8 mm and a via to U14.H4 (receiver)",
+        "stub 3.8 mm and a via to U15.H4 (receiver)"
+      ],
+      "terminations": [],
+      "to": "U16.H4",
+      "vias": 2
     },
     {
       "accuracy": {
@@ -2469,7 +2771,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.42853575635699
+          "value": 39.417252593486424
         },
         {
           "hi": null,
@@ -2496,7 +2798,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.9702039181178301
+          "value": -1.9709315167443964
         },
         {
           "hi": null,
@@ -2505,7 +2807,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 12.926553326627104
+          "value": 12.955507541874178
         },
         {
           "hi": null,
@@ -2539,13 +2841,13 @@
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -1.9702039181178301,
-        "rl_db": 12.926553326627104,
+        "il_nyq_db": -1.9709315167443964,
+        "rl_db": 12.955507541874178,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 15.807490920946098,
         "z_max": 82.54446206701051,
-        "z_mean": 39.42853575635699,
+        "z_mean": 39.417252593486424,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -2559,31 +2861,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -23.75256369900262,
+          "gain_nyq_db": -23.74001269712491,
           "pin": "U8.J4"
         },
         {
-          "eye_height": 0.3827091508410967,
+          "eye_height": 0.3826805406123116,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -2.8867404960399092,
+          "gain_nyq_db": -2.8865046042792035,
           "pin": "U5.J4"
         },
         {
-          "eye_height": 0.3503232008037717,
+          "eye_height": 0.35032260285998273,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -8.84063073563507,
+          "gain_nyq_db": -8.8410660105702,
           "pin": "U6.J4"
         },
         {
-          "eye_height": 0.17492155490942116,
+          "eye_height": 0.17465400275696488,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -13.670686682933884,
+          "gain_nyq_db": -13.673976932622388,
           "pin": "U7.J4"
         },
         {
-          "eye_height": 0.0010003488837609098,
-          "eye_width_ui": 0,
-          "gain_nyq_db": -23.093412900011295,
+          "eye_height": 0.001084132115568237,
+          "eye_width_ui": 0.03125,
+          "gain_nyq_db": -23.080861898133588,
           "pin": "U16.J8"
         }
       ],
@@ -2635,7 +2937,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.53803441970219
+          "value": 39.452648449997774
         },
         {
           "hi": null,
@@ -2662,7 +2964,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.9039551975513884
+          "value": -1.9045187585374586
         },
         {
           "hi": null,
@@ -2671,7 +2973,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 15.852186037762364
+          "value": 15.735861475539853
         },
         {
           "hi": null,
@@ -2700,18 +3002,18 @@
       "from": "J1.235",
       "kind": "multi-drop",
       "lane": "CA1_B",
-      "length_mm": 60.05266594028875,
+      "length_mm": 60.05266594028874,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -1.9039551975513884,
-        "rl_db": 15.852186037762364,
+        "il_nyq_db": -1.9045187585374586,
+        "rl_db": 15.735861475539853,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.090898302055272,
         "z_max": 82.54446206701051,
-        "z_mean": 39.53803441970219,
+        "z_mean": 39.452648449997774,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -2725,31 +3027,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -23.8415671765685,
+          "gain_nyq_db": -23.81490455003563,
           "pin": "U8.J8"
         },
         {
-          "eye_height": 0.3790685629530417,
+          "eye_height": 0.379171667737032,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -2.3260689516568323,
+          "gain_nyq_db": -2.3308047367997666,
           "pin": "U5.J8"
         },
         {
-          "eye_height": 0.3521483455684284,
+          "eye_height": 0.35205460324473187,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -8.840839428541923,
+          "gain_nyq_db": -8.838222817922734,
           "pin": "U6.J8"
         },
         {
-          "eye_height": 0.16311086560546154,
+          "eye_height": 0.16347987784140727,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -14.522909768941608,
+          "gain_nyq_db": -14.523940959677176,
           "pin": "U7.J8"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.392713140984768,
+          "gain_nyq_db": -25.3660505144519,
           "pin": "U16.J4"
         }
       ],
@@ -2889,13 +3191,13 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.003125277769220919,
+          "eye_height": 0.003125277769221141,
           "eye_width_ui": 0.09375000000000001,
           "gain_nyq_db": -21.341108073325664,
           "pin": "U8.K4"
         },
         {
-          "eye_height": 0.3827643662016226,
+          "eye_height": 0.38276436620162235,
           "eye_width_ui": 0.84375,
           "gain_nyq_db": -2.8554782190657653,
           "pin": "U5.K4"
@@ -2907,7 +3209,7 @@
           "pin": "U6.K4"
         },
         {
-          "eye_height": 0.1663941311896095,
+          "eye_height": 0.16639413118960955,
           "eye_width_ui": 0.8125,
           "gain_nyq_db": -14.002032143909684,
           "pin": "U7.K4"
@@ -2943,7 +3245,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.991,
+          "field_share": 0.992,
           "level": "mixed",
           "uncertainty_pct": 1.1
         },
@@ -2967,7 +3269,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.453378842959445
+          "value": 39.56556617247245
         },
         {
           "hi": null,
@@ -2976,7 +3278,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "red",
-          "value": 0.10584798140816631
+          "value": 0.11111444622685934
         },
         {
           "hi": null,
@@ -2985,7 +3287,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.59375
+          "value": 0.625
         },
         {
           "hi": null,
@@ -2994,7 +3296,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -56.80799142999528
+          "value": -54.77675043879924
         },
         {
           "hi": null,
@@ -3003,7 +3305,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 2.28419528574015
+          "value": 2.319760714449562
         },
         {
           "hi": null,
@@ -3035,15 +3337,15 @@
       "length_mm": 74.11540764008565,
       "metrics": {
         "error": null,
-        "eye_h": 0.10584798140816631,
-        "eye_w_ui": 0.59375,
-        "il_nyq_db": -56.80799142999528,
-        "rl_db": 2.28419528574015,
+        "eye_h": 0.11111444622685934,
+        "eye_w_ui": 0.625,
+        "il_nyq_db": -54.77675043879924,
+        "rl_db": 2.319760714449562,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.06554420265716,
         "z_max": 82.54446206701051,
-        "z_mean": 39.453378842959445,
+        "z_mean": 39.56556617247245,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -3055,27 +3357,27 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.10584798140816631,
-          "eye_width_ui": 0.59375,
-          "gain_nyq_db": -12.31225955389035,
+          "eye_height": 0.11111444622685934,
+          "eye_width_ui": 0.625,
+          "gain_nyq_db": -12.162553086758816,
           "pin": "U8.K8"
         },
         {
-          "eye_height": 0.41537482645947404,
+          "eye_height": 0.4150853708067456,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -4.46238505566642,
+          "gain_nyq_db": -4.491786775585215,
           "pin": "U5.K8"
         },
         {
-          "eye_height": 0.31608525339408033,
+          "eye_height": 0.3182268951607402,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -8.384246234792801,
+          "gain_nyq_db": -8.324341948914318,
           "pin": "U6.K8"
         },
         {
-          "eye_height": 0.11776141113369498,
+          "eye_height": 0.12163521154739215,
           "eye_width_ui": 0.6875,
-          "gain_nyq_db": -12.305257371908949,
+          "gain_nyq_db": -12.342160947129631,
           "pin": "U7.K8"
         }
       ],
@@ -3292,7 +3594,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.23872745884372
+          "value": 41.20797001396979
         },
         {
           "hi": null,
@@ -3319,7 +3621,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.9333897459443292
+          "value": -1.982438567463853
         },
         {
           "hi": null,
@@ -3328,7 +3630,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 7.392965757026866
+          "value": 7.895735954445509
         },
         {
           "hi": null,
@@ -3357,18 +3659,18 @@
       "from": "J1.232",
       "kind": "multi-drop",
       "lane": "CA5_B",
-      "length_mm": 58.654120391340555,
+      "length_mm": 59.20737921874361,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -1.9333897459443292,
-        "rl_db": 7.392965757026866,
+        "il_nyq_db": -1.982438567463853,
+        "rl_db": 7.895735954445509,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 15.562479542615247,
-        "z_max": 95.60925255134778,
-        "z_mean": 41.23872745884372,
+        "z_max": 95.68591222380023,
+        "z_mean": 41.20797001396979,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -3382,31 +3684,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.2521205686109,
+          "gain_nyq_db": -24.268282972458888,
           "pin": "U8.J9"
         },
         {
-          "eye_height": 0.3792980697879347,
+          "eye_height": 0.37878792635347125,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -2.3011497250116726,
+          "gain_nyq_db": -2.2979724710225486,
           "pin": "U5.J9"
         },
         {
-          "eye_height": 0.35301882726292644,
+          "eye_height": 0.3526848217875942,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -8.853855399003802,
+          "gain_nyq_db": -8.847748262927707,
           "pin": "U6.J9"
         },
         {
-          "eye_height": 0.18161796116114004,
+          "eye_height": 0.18074308548132145,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -14.410488228175495,
+          "gain_nyq_db": -14.404115736603638,
           "pin": "U7.J9"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.824058924774896,
+          "gain_nyq_db": -24.839701085875006,
           "pin": "U16.J3"
         }
       ],
@@ -3552,13 +3854,13 @@
           "pin": "U8.K3"
         },
         {
-          "eye_height": 0.37444147364347796,
+          "eye_height": 0.3744414736434779,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -3.3357311929651328,
           "pin": "U5.K3"
         },
         {
-          "eye_height": 0.34008594642120393,
+          "eye_height": 0.3400859464212041,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -9.748756502137807,
           "pin": "U6.K3"
@@ -3600,7 +3902,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.984,
+          "field_share": 0.988,
           "level": "mixed",
           "uncertainty_pct": 1.2
         },
@@ -3624,7 +3926,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 40.47077729440944
+          "value": 39.71786462899176
         },
         {
           "hi": null,
@@ -3651,7 +3953,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.4231011298613567
+          "value": -5.931726658426113
         },
         {
           "hi": null,
@@ -3659,8 +3961,8 @@
           "lo": 10,
           "note": null,
           "red_below": null,
-          "status": "green",
-          "value": 15.841904890973355
+          "status": "yellow",
+          "value": 2.508927846797651
         },
         {
           "hi": null,
@@ -3669,7 +3971,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.05901583252568
+          "value": 18.04643394964835
         }
       ],
       "diff": false,
@@ -3689,18 +3991,18 @@
       "from": "J1.231",
       "kind": "multi-drop",
       "lane": "CA7_B",
-      "length_mm": 74.38591629284898,
+      "length_mm": 58.93875900532363,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.4231011298613567,
-        "rl_db": 15.841904890973355,
+        "il_nyq_db": -5.931726658426113,
+        "rl_db": 2.508927846797651,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 18.05901583252568,
-        "z_max": 200.51460535723277,
-        "z_mean": 40.47077729440944,
+        "stub_ghz": 18.04643394964835,
+        "z_max": 83.64874951273495,
+        "z_mean": 39.71786462899176,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -3712,33 +4014,33 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0,
-          "eye_width_ui": 0,
-          "gain_nyq_db": -25.755882827772226,
+          "eye_height": 0.002821578821384174,
+          "eye_width_ui": 0.125,
+          "gain_nyq_db": -23.541833210374943,
           "pin": "U8.K9"
         },
         {
-          "eye_height": 0.3673883541170897,
-          "eye_width_ui": 0.84375,
-          "gain_nyq_db": -4.320072125245032,
+          "eye_height": 0.3583235150916416,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -7.341579428749338,
           "pin": "U5.K9"
         },
         {
-          "eye_height": 0.3391379142916168,
-          "eye_width_ui": 0.84375,
-          "gain_nyq_db": -10.804308837426362,
+          "eye_height": 0.3489125201792864,
+          "eye_width_ui": 0.9375,
+          "gain_nyq_db": -8.558794979220108,
           "pin": "U6.K9"
         },
         {
-          "eye_height": 0.15487262432822055,
+          "eye_height": 0.21362314258188253,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -16.44877402069101,
+          "gain_nyq_db": -14.204564143124642,
           "pin": "U7.K9"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -27.307028792188493,
+          "gain_nyq_db": -25.092979174791207,
           "pin": "U16.K3"
         }
       ],
@@ -3754,7 +4056,7 @@
       "series_parts": [],
       "status": "red",
       "stubs": [
-        "stub 1.0 mm and a via to U5.K9 (receiver)",
+        "stub 6.7 mm and a via to U5.K9 (receiver)",
         "stub 1.0 mm and a via to U6.K9 (receiver)",
         "stub 1.0 mm and a via to U7.K9 (receiver)",
         "stub 0.6 mm and a via to U16.K3 (receiver)"
@@ -3766,7 +4068,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.991,
+          "field_share": 0.99,
           "level": "mixed",
           "uncertainty_pct": 1.1
         },
@@ -3790,7 +4092,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.59712533935289
+          "value": 39.4218491653666
         },
         {
           "hi": null,
@@ -3817,7 +4119,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -3.0158866227789205
+          "value": -3.5630780621776212
         },
         {
           "hi": null,
@@ -3826,7 +4128,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 3.018186115842742
+          "value": 2.680987170651032
         },
         {
           "hi": null,
@@ -3835,7 +4137,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 15.828208878250111
+          "value": 15.84293818614738
         }
       ],
       "diff": false,
@@ -3855,18 +4157,18 @@
       "from": "J1.85",
       "kind": "multi-drop",
       "lane": "CA8_B",
-      "length_mm": 82.845432893255,
+      "length_mm": 67.27579869251969,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -3.0158866227789205,
-        "rl_db": 3.018186115842742,
+        "il_nyq_db": -3.5630780621776212,
+        "rl_db": 2.680987170651032,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 15.828208878250111,
+        "stub_ghz": 15.84293818614738,
         "z_max": 82.54446206701051,
-        "z_mean": 39.59712533935289,
+        "z_mean": 39.4218491653666,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -3880,31 +4182,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -28.402260573193058,
+          "gain_nyq_db": -28.803717081771246,
           "pin": "U8.L4"
         },
         {
-          "eye_height": 0.34944900626442277,
-          "eye_width_ui": 0.84375,
-          "gain_nyq_db": -2.870573844809358,
+          "eye_height": 0.36373070184643636,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -4.927379282049479,
           "pin": "U5.L4"
         },
         {
-          "eye_height": 0.24766634308119248,
-          "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -10.301119450902439,
+          "eye_height": 0.3255434556245751,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -10.621872062790645,
           "pin": "U6.L4"
         },
         {
-          "eye_height": 0.1036751897527391,
-          "eye_width_ui": 0.8125,
-          "gain_nyq_db": -17.145787910326323,
+          "eye_height": 0.1257375562112702,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -17.501400427602494,
           "pin": "U7.L4"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -27.489125922180605,
+          "gain_nyq_db": -27.8905824307588,
           "pin": "U16.L8"
         }
       ],
@@ -3920,9 +4222,9 @@
       "series_parts": [],
       "status": "red",
       "stubs": [
-        "stub 2.4 mm and a via to U5.L4 (receiver)",
-        "stub 2.4 mm and a via to U6.L4 (receiver)",
-        "stub 2.4 mm and a via to U7.L4 (receiver)",
+        "stub 4.7 mm and a via to U5.L4 (receiver)",
+        "stub 2.1 mm and a via to U6.L4 (receiver)",
+        "stub 2.1 mm and a via to U7.L4 (receiver)",
         "stub 0.6 mm and a via to U16.L8 (receiver)"
       ],
       "terminations": [],
@@ -4050,7 +4352,7 @@
           "pin": "U16.L4"
         },
         {
-          "eye_height": 0.4196913565312806,
+          "eye_height": 0.41969135653128065,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -2.7234551263781763,
           "pin": "U13.L4"
@@ -4115,7 +4417,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.02694050101317
+          "value": 40.98558538861389
         },
         {
           "hi": null,
@@ -4142,7 +4444,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.2026400554133496
+          "value": -2.20258352697559
         },
         {
           "hi": null,
@@ -4151,7 +4453,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 9.830588163748908
+          "value": 9.848020657741795
         },
         {
           "hi": null,
@@ -4185,13 +4487,13 @@
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.2026400554133496,
-        "rl_db": 9.830588163748908,
+        "il_nyq_db": -2.20258352697559,
+        "rl_db": 9.848020657741795,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 16.04748798231878,
         "z_max": 95.68667939696277,
-        "z_mean": 41.02694050101317,
+        "z_mean": 40.98558538861389,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -4205,31 +4507,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.65012076251753,
+          "gain_nyq_db": -24.639751164712447,
           "pin": "U8.M3"
         },
         {
-          "eye_height": 0.37321326406968575,
+          "eye_height": 0.37305040948404933,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -3.5932184863947003,
+          "gain_nyq_db": -3.597264495575207,
           "pin": "U5.M3"
         },
         {
-          "eye_height": 0.33400872291401984,
+          "eye_height": 0.3339010943400267,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -9.583649863130976,
+          "gain_nyq_db": -9.584461809954073,
           "pin": "U6.M3"
         },
         {
-          "eye_height": 0.1737636739188517,
+          "eye_height": 0.17386492308820128,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -14.702645946600374,
+          "gain_nyq_db": -14.701550828939897,
           "pin": "U7.M3"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.024870847833128,
+          "gain_nyq_db": -24.014501250028037,
           "pin": "U16.M9"
         }
       ],
@@ -4257,7 +4559,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.991,
+          "field_share": 0.99,
           "level": "mixed",
           "uncertainty_pct": 1.1
         },
@@ -4281,7 +4583,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.09078732410062
+          "value": 41.2371103421516
         },
         {
           "hi": null,
@@ -4308,7 +4610,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.7613266607737526
+          "value": -3.5216908939173392
         },
         {
           "hi": null,
@@ -4317,7 +4619,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 7.97034917889507
+          "value": 7.036164841151116
         },
         {
           "hi": null,
@@ -4326,7 +4628,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 15.944806398781441
+          "value": 15.944311040623925
         }
       ],
       "diff": false,
@@ -4346,18 +4648,18 @@
       "from": "J1.228",
       "kind": "multi-drop",
       "lane": "CA11_B",
-      "length_mm": 83.36819984622137,
+      "length_mm": 75.08388527117071,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.7613266607737526,
-        "rl_db": 7.97034917889507,
+        "il_nyq_db": -3.5216908939173392,
+        "rl_db": 7.036164841151116,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 15.944806398781441,
+        "stub_ghz": 15.944311040623925,
         "z_max": 95.33058769825342,
-        "z_mean": 41.09078732410062,
+        "z_mean": 41.2371103421516,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -4371,31 +4673,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -25.982999563615973,
+          "gain_nyq_db": -27.44844223718076,
           "pin": "U8.M9"
         },
         {
-          "eye_height": 0.3616538553054942,
+          "eye_height": 0.36169988345516774,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -2.8108658298357665,
+          "gain_nyq_db": -4.088835542860123,
           "pin": "U5.M9"
         },
         {
-          "eye_height": 0.3035807653270685,
+          "eye_height": 0.28602237918062345,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -9.805684238549793,
+          "gain_nyq_db": -10.84900720674973,
           "pin": "U6.M9"
         },
         {
-          "eye_height": 0.14182667588777215,
-          "eye_width_ui": 0.78125,
-          "gain_nyq_db": -16.06134492202419,
+          "eye_height": 0.13435844863832608,
+          "eye_width_ui": 0.84375,
+          "gain_nyq_db": -17.13139192767987,
           "pin": "U7.M9"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -27.199900678966454,
+          "gain_nyq_db": -27.90308711997759,
           "pin": "U16.M3"
         }
       ],
@@ -4411,7 +4713,7 @@
       "series_parts": [],
       "status": "red",
       "stubs": [
-        "stub 1.0 mm and a via to U5.M9 (receiver)",
+        "stub 3.2 mm and a via to U5.M9 (receiver)",
         "stub 1.0 mm and a via to U6.M9 (receiver)",
         "stub 1.0 mm and a via to U7.M9 (receiver)",
         "stub 0.6 mm and a via to U16.M3 (receiver)"
@@ -4447,7 +4749,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.471296697339106
+          "value": 39.440799796403674
         },
         {
           "hi": null,
@@ -4474,7 +4776,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.050155799828638
+          "value": -2.044483856483675
         },
         {
           "hi": null,
@@ -4483,7 +4785,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 9.14910556203668
+          "value": 9.039338056554858
         },
         {
           "hi": null,
@@ -4512,18 +4814,18 @@
       "from": "J1.82",
       "kind": "multi-drop",
       "lane": "CA12_B",
-      "length_mm": 65.69101730552666,
+      "length_mm": 65.89356564548605,
       "metrics": {
         "error": null,
         "eye_h": 0,
         "eye_w_ui": 0,
-        "il_nyq_db": -2.050155799828638,
-        "rl_db": 9.14910556203668,
+        "il_nyq_db": -2.044483856483675,
+        "rl_db": 9.039338056554858,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.95249923874939,
         "z_max": 82.54446206701051,
-        "z_mean": 39.471296697339106,
+        "z_mean": 39.440799796403674,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -4537,31 +4839,31 @@
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.82829754737331,
+          "gain_nyq_db": -24.85822526044449,
           "pin": "U8.M4"
         },
         {
-          "eye_height": 0.3820287349433429,
+          "eye_height": 0.38200160095459174,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -4.018593788450206,
+          "gain_nyq_db": -4.047491488114257,
           "pin": "U5.M4"
         },
         {
-          "eye_height": 0.3434509784874817,
+          "eye_height": 0.34365156777011685,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -9.970834503291542,
+          "gain_nyq_db": -9.986378573242048,
           "pin": "U6.M4"
         },
         {
-          "eye_height": 0.1650222864403539,
+          "eye_height": 0.16467006867160053,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -14.784795037242635,
+          "gain_nyq_db": -14.820959050281289,
           "pin": "U7.M4"
         },
         {
           "eye_height": 0,
           "eye_width_ui": 0,
-          "gain_nyq_db": -24.169146665555804,
+          "gain_nyq_db": -24.19907437862698,
           "pin": "U16.M8"
         }
       ],
@@ -4703,13 +5005,13 @@
           "pin": "U8.H4"
         },
         {
-          "eye_height": 0.41797213206921147,
+          "eye_height": 0.41797213206921136,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -2.2233734102600176,
           "pin": "U5.H4"
         },
         {
-          "eye_height": 0.35777808871773364,
+          "eye_height": 0.35777808871773353,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -8.714435596545977,
           "pin": "U6.H4"
@@ -4742,7 +5044,7 @@
         "impedance": {
           "field_share": 0.989,
           "level": "mixed",
-          "uncertainty_pct": 1.2
+          "uncertainty_pct": 1.1
         },
         "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
         "vias": {
@@ -4764,7 +5066,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "yellow",
-          "value": 67.32973802255027
+          "value": 67.32450306893493
         },
         {
           "hi": null,
@@ -4773,7 +5075,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.7362490725408519
+          "value": 0.7541923788976059
         },
         {
           "hi": null,
@@ -4791,7 +5093,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.191140285150796
+          "value": -2.1941075061714446
         },
         {
           "hi": null,
@@ -4800,7 +5102,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.343796827018755
+          "value": 11.107922157442388
         },
         {
           "hi": 7.8125,
@@ -4809,7 +5111,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 6.700224450399048
+          "value": 5.639400749429001
         },
         {
           "hi": null,
@@ -4837,18 +5139,18 @@
       "length_mm": 68.35937623354695,
       "metrics": {
         "error": null,
-        "eye_h": 0.7362490725408519,
+        "eye_h": 0.7541923788976059,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -2.191140285150796,
-        "rl_db": 11.343796827018755,
-        "skew_ps": 6.700224450399048,
+        "il_nyq_db": -2.1941075061714446,
+        "rl_db": 11.107922157442388,
+        "skew_ps": 5.639400749429001,
         "skew_uncertain": true,
         "stub_ghz": 20.515504744798555,
         "z_max": 182.98648276980063,
-        "z_mean": 67.32973802255027,
+        "z_mean": 67.32450306893493,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -15.893359933404039,
+      "mode_conversion_db": -31.04486961243783,
       "model": "4-port",
       "nets": [
         "CK0_A_P"
@@ -4899,7 +5201,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 40.494043714872056
+          "value": 40.416825298806636
         },
         {
           "hi": null,
@@ -4908,7 +5210,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5660443622486376
+          "value": 0.5578682172485069
         },
         {
           "hi": null,
@@ -4926,7 +5228,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.9336731447486569
+          "value": -0.9674679903544879
         },
         {
           "hi": null,
@@ -4935,7 +5237,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 10.908864928271507
+          "value": 10.753088132867505
         },
         {
           "hi": null,
@@ -4958,18 +5260,18 @@
       "from": "J1.9",
       "kind": "multi-drop",
       "lane": "DQ0_A",
-      "length_mm": 26.234403160068954,
+      "length_mm": 26.286536058054395,
       "metrics": {
         "error": null,
-        "eye_h": 0.5660443622486376,
+        "eye_h": 0.5578682172485069,
         "eye_w_ui": 0.875,
-        "il_nyq_db": -0.9336731447486569,
-        "rl_db": 10.908864928271507,
+        "il_nyq_db": -0.9674679903544879,
+        "rl_db": 10.753088132867505,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 43.500000063806006,
         "z_max": 95.33058769825342,
-        "z_mean": 40.494043714872056,
+        "z_mean": 40.416825298806636,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -4981,15 +5283,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6062366669667366,
+          "eye_height": 0.5992761390684767,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -6.331408421909503,
+          "gain_nyq_db": -6.419005783155706,
           "pin": "U1.C3"
         },
         {
-          "eye_height": 0.5660443622486376,
+          "eye_height": 0.5578682172485069,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -5.379827119337607,
+          "gain_nyq_db": -5.491841958741693,
           "pin": "U9.C3"
         }
       ],
@@ -5564,7 +5866,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.89689682416751
+          "value": 41.86112019252699
         },
         {
           "hi": null,
@@ -5573,7 +5875,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5958147523977415
+          "value": 0.5951999756655599
         },
         {
           "hi": null,
@@ -5591,7 +5893,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8100516104985183
+          "value": -0.8125879031039079
         },
         {
           "hi": null,
@@ -5600,7 +5902,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 17.590062496606947
+          "value": 17.533212222792226
         },
         {
           "hi": null,
@@ -5626,15 +5928,15 @@
       "length_mm": 26.030916292848975,
       "metrics": {
         "error": null,
-        "eye_h": 0.5958147523977415,
+        "eye_h": 0.5951999756655599,
         "eye_w_ui": 0.84375,
-        "il_nyq_db": -0.8100516104985183,
-        "rl_db": 17.590062496606947,
+        "il_nyq_db": -0.8125879031039079,
+        "rl_db": 17.533212222792226,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 55.75000009645604,
         "z_max": 238.34864687644514,
-        "z_mean": 41.89689682416751,
+        "z_mean": 41.86112019252699,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -5646,15 +5948,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6096157065361498,
+          "eye_height": 0.6091359725700385,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -6.024332059754942,
+          "gain_nyq_db": -6.018352662503915,
           "pin": "U1.E9"
         },
         {
-          "eye_height": 0.5958147523977415,
+          "eye_height": 0.5951999756655599,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -5.479638740453872,
+          "gain_nyq_db": -5.499545835437961,
           "pin": "U9.E9"
         }
       ],
@@ -5697,7 +5999,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.024043135270986
+          "value": 38.996736929474224
         },
         {
           "hi": null,
@@ -5706,7 +6008,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5105207014203736
+          "value": 0.5095615290789615
         },
         {
           "hi": null,
@@ -5724,7 +6026,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7529840158131251
+          "value": -0.7545862247273398
         },
         {
           "hi": null,
@@ -5733,7 +6035,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.232791214748534
+          "value": 18.141565228347872
         },
         {
           "hi": null,
@@ -5759,15 +6061,15 @@
       "length_mm": 24.83680374315354,
       "metrics": {
         "error": null,
-        "eye_h": 0.5105207014203736,
+        "eye_h": 0.5095615290789615,
         "eye_w_ui": 0.84375,
-        "il_nyq_db": -0.7529840158131251,
-        "rl_db": 18.232791214748534,
+        "il_nyq_db": -0.7545862247273398,
+        "rl_db": 18.141565228347872,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 55.250000078709704,
         "z_max": 78.46045050829555,
-        "z_mean": 39.024043135270986,
+        "z_mean": 38.996736929474224,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -5779,15 +6081,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6517065184904708,
+          "eye_height": 0.6514826521843755,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -5.086079026581726,
+          "gain_nyq_db": -5.086306973202525,
           "pin": "U9.E4"
         },
         {
-          "eye_height": 0.5105207014203736,
+          "eye_height": 0.5095615290789615,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -6.5687411099996424,
+          "gain_nyq_db": -6.5847298216256975,
           "pin": "U1.E4"
         }
       ],
@@ -5806,7 +6108,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.983,
+          "field_share": 0.984,
           "level": "mixed",
           "uncertainty_pct": 1.2
         },
@@ -5830,7 +6132,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.94371452988012
+          "value": 38.88364743553801
         },
         {
           "hi": null,
@@ -5839,7 +6141,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4423210870059651
+          "value": 0.43618560120358113
         },
         {
           "hi": null,
@@ -5848,7 +6150,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9375
+          "value": 0.96875
         },
         {
           "hi": null,
@@ -5857,7 +6159,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8320197957525926
+          "value": -0.8476198969512537
         },
         {
           "hi": null,
@@ -5866,7 +6168,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 15.995456929743945
+          "value": 15.619266960586653
         },
         {
           "hi": null,
@@ -5889,18 +6191,18 @@
       "from": "J1.162",
       "kind": "multi-drop",
       "lane": "DQ7_A",
-      "length_mm": 28.822085117392117,
+      "length_mm": 29.166054813588836,
       "metrics": {
         "error": null,
-        "eye_h": 0.4423210870059651,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.8320197957525926,
-        "rl_db": 15.995456929743945,
+        "eye_h": 0.43618560120358113,
+        "eye_w_ui": 0.96875,
+        "il_nyq_db": -0.8476198969512537,
+        "rl_db": 15.619266960586653,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 43.249999942557196,
         "z_max": 66.65289079299988,
-        "z_mean": 38.94371452988012,
+        "z_mean": 38.88364743553801,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -5912,15 +6214,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.559180643246721,
-          "eye_width_ui": 0.96875,
-          "gain_nyq_db": -3.5248827973915886,
+          "eye_height": 0.5515138491873623,
+          "eye_width_ui": 0.9375,
+          "gain_nyq_db": -3.4868734205058733,
           "pin": "U9.E8"
         },
         {
-          "eye_height": 0.4423210870059651,
-          "eye_width_ui": 0.9375,
-          "gain_nyq_db": -5.554617139459289,
+          "eye_height": 0.43618560120358113,
+          "eye_width_ui": 0.96875,
+          "gain_nyq_db": -5.578839007434675,
           "pin": "U1.E8"
         }
       ],
@@ -5935,131 +6237,6 @@
       "terminations": [],
       "to": "U9.E8",
       "vias": 2
-    },
-    {
-      "accuracy": {
-        "impedance": {
-          "field_share": 0.99,
-          "level": "mixed",
-          "uncertainty_pct": 1.1
-        },
-        "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
-        "vias": {
-          "model": "mixed",
-          "tdr_error_pct": {
-            "median": 8,
-            "p90": 25.5
-          }
-        }
-      },
-      "branches": [],
-      "bus": "J1 ↔ U10 ↔ U11 ↔ U12 ↔ U9",
-      "class": "DDR5_CA",
-      "criteria": [
-        {
-          "hi": 44,
-          "key": "z",
-          "lo": 36,
-          "note": "mean along the line from the impedance analysis",
-          "red_below": null,
-          "status": "green",
-          "value": 40.57175843297316
-        },
-        {
-          "hi": null,
-          "key": "eye_h",
-          "lo": 0.65,
-          "note": null,
-          "red_below": 0.4,
-          "status": "yellow",
-          "value": 0.6243755533147921
-        },
-        {
-          "hi": null,
-          "key": "eye_w",
-          "lo": 0.5,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 0.84375
-        },
-        {
-          "hi": null,
-          "key": "il",
-          "lo": null,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": -2.866415214408398
-        },
-        {
-          "hi": null,
-          "key": "rl",
-          "lo": 10,
-          "note": null,
-          "red_below": null,
-          "status": "yellow",
-          "value": 2.9328583430136215
-        },
-        {
-          "hi": null,
-          "key": "stub",
-          "lo": 6.4,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 17.803939307466127
-        }
-      ],
-      "diff": false,
-      "direction": "default order",
-      "ends": [
-        "J1.202",
-        "U9.H4",
-        "U10.H4",
-        "U11.H4",
-        "U12.H4"
-      ],
-      "eye_computed": true,
-      "from": "J1.202",
-      "kind": "multi-drop",
-      "lane": "CS1_A_N",
-      "length_mm": 65.4532272777777,
-      "metrics": {
-        "error": null,
-        "eye_h": 0.6243755533147921,
-        "eye_w_ui": 0.84375,
-        "il_nyq_db": -2.866415214408398,
-        "rl_db": 2.9328583430136215,
-        "skew_ps": null,
-        "skew_uncertain": false,
-        "stub_ghz": 17.803939307466127,
-        "z_max": 88.81213601637498,
-        "z_mean": 40.57175843297316,
-        "z_min": 12.994445945145422
-      },
-      "model": "single-ended",
-      "nets": [
-        "CS1_A_N"
-      ],
-      "not_modelled": [],
-      "profile": "ddr5_dq",
-      "rate_gbps": 6.4,
-      "receivers_on_stubs": [
-        "U10.H4",
-        "U11.H4",
-        "U12.H4"
-      ],
-      "series_parts": [],
-      "status": "yellow",
-      "stubs": [
-        "stub 4.2 mm and a via to via",
-        "stub 4.0 mm and a via to via",
-        "stub 4.0 mm and a via to via"
-      ],
-      "terminations": [],
-      "to": "U9.H4",
-      "vias": 4
     },
     {
       "accuracy": {
@@ -6097,7 +6274,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.6930550435349987
+          "value": 0.6930580082018034
         },
         {
           "hi": null,
@@ -6115,7 +6292,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.9812661323266532
+          "value": -1.98127680908867
         },
         {
           "hi": null,
@@ -6124,7 +6301,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 10.950447458798054
+          "value": 10.950500601872392
         },
         {
           "hi": 7.8125,
@@ -6133,7 +6310,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 5.422112704104848
+          "value": 4.4501826740144
         },
         {
           "hi": null,
@@ -6161,18 +6338,18 @@
       "length_mm": 66.62352630136449,
       "metrics": {
         "error": null,
-        "eye_h": 0.6930550435349987,
+        "eye_h": 0.6930580082018034,
         "eye_w_ui": 0.96875,
-        "il_nyq_db": -1.9812661323266532,
-        "rl_db": 10.950447458798054,
-        "skew_ps": 5.422112704104848,
+        "il_nyq_db": -1.98127680908867,
+        "rl_db": 10.950500601872392,
+        "skew_ps": 4.4501826740144,
         "skew_uncertain": true,
         "stub_ghz": 19.040214774923335,
         "z_max": 96.28128907419836,
         "z_mean": 66.37772355627597,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -37.78683674627577,
+      "mode_conversion_db": -37.783185952674565,
       "model": "4-port",
       "nets": [
         "CK1_A_P"
@@ -6498,7 +6675,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5612900684884721
+          "value": 0.5612886894983867
         },
         {
           "hi": null,
@@ -6516,7 +6693,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7560791764120866
+          "value": -0.7559769319868369
         },
         {
           "hi": null,
@@ -6525,7 +6702,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 13.247467162518547
+          "value": 13.248860692670725
         },
         {
           "hi": null,
@@ -6551,10 +6728,10 @@
       "length_mm": 21.97406204335658,
       "metrics": {
         "error": null,
-        "eye_h": 0.5612900684884721,
+        "eye_h": 0.5612886894983867,
         "eye_w_ui": 0.875,
-        "il_nyq_db": -0.7560791764120866,
-        "rl_db": 13.247467162518547,
+        "il_nyq_db": -0.7559769319868369,
+        "rl_db": 13.248860692670725,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 19.247079718005775,
@@ -6571,15 +6748,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6485003760490256,
+          "eye_height": 0.6485251409040761,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -5.3203327826847016,
+          "gain_nyq_db": -5.320057099748451,
           "pin": "U2.C9"
         },
         {
-          "eye_height": 0.5612900684884721,
+          "eye_height": 0.5612886894983867,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -5.628314856970728,
+          "gain_nyq_db": -5.628603252178958,
           "pin": "U10.C9"
         }
       ],
@@ -6622,7 +6799,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.06601634932947
+          "value": 38.039055105557935
         },
         {
           "hi": null,
@@ -6631,7 +6808,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5336078898534093
+          "value": 0.5335983472708561
         },
         {
           "hi": null,
@@ -6649,7 +6826,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8854179693513753
+          "value": -0.8893396491636928
         },
         {
           "hi": null,
@@ -6658,7 +6835,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 8.686993246867658
+          "value": 8.646212819620699
         },
         {
           "hi": null,
@@ -6684,15 +6861,15 @@
       "length_mm": 18.177741699796947,
       "metrics": {
         "error": null,
-        "eye_h": 0.5336078898534093,
+        "eye_h": 0.5335983472708561,
         "eye_w_ui": 0.78125,
-        "il_nyq_db": -0.8854179693513753,
-        "rl_db": 8.686993246867658,
+        "il_nyq_db": -0.8893396491636928,
+        "rl_db": 8.646212819620699,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 16.245456895088296,
         "z_max": 66.65289079299988,
-        "z_mean": 38.06601634932947,
+        "z_mean": 38.039055105557935,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -6704,15 +6881,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6599085749737041,
+          "eye_height": 0.6599313215098292,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -5.23183735027818,
+          "gain_nyq_db": -5.230259083063035,
           "pin": "U2.B4"
         },
         {
-          "eye_height": 0.5336078898534093,
+          "eye_height": 0.5335983472708561,
           "eye_width_ui": 0.78125,
-          "gain_nyq_db": -6.14257754948809,
+          "gain_nyq_db": -6.140999282272941,
           "pin": "U10.B4"
         }
       ],
@@ -7103,7 +7280,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.656109338297794,
+          "eye_height": 0.6561093382977943,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -5.5437337255961685,
           "pin": "U2.E9"
@@ -7163,7 +7340,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.43681379384921065
+          "value": 0.4368137938492104
         },
         {
           "hi": null,
@@ -7216,7 +7393,7 @@
       "length_mm": 22.514494936611676,
       "metrics": {
         "error": null,
-        "eye_h": 0.43681379384921065,
+        "eye_h": 0.4368137938492104,
         "eye_w_ui": 0.96875,
         "il_nyq_db": -1.4910244031972242,
         "rl_db": 5.952261521874808,
@@ -7236,13 +7413,13 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.44984391674723784,
+          "eye_height": 0.4498439167472377,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -6.973762307065786,
           "pin": "U2.E4"
         },
         {
-          "eye_height": 0.43681379384921065,
+          "eye_height": 0.4368137938492104,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -7.129039196331274,
           "pin": "U10.E4"
@@ -7287,7 +7464,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.713765592906555
+          "value": 38.73890153795013
         },
         {
           "hi": null,
@@ -7296,7 +7473,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4586079532435301
+          "value": 0.46787033247501547
         },
         {
           "hi": null,
@@ -7305,7 +7482,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9062500000000002
+          "value": 0.875
         },
         {
           "hi": null,
@@ -7314,7 +7491,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.9668772699740207
+          "value": -1.0082157247388206
         },
         {
           "hi": null,
@@ -7323,7 +7500,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 9.549334642958472
+          "value": 9.765814044943808
         },
         {
           "hi": null,
@@ -7346,18 +7523,18 @@
       "from": "J1.173",
       "kind": "multi-drop",
       "lane": "DQ15_A",
-      "length_mm": 23.282135623730962,
+      "length_mm": 23.322551929334367,
       "metrics": {
         "error": null,
-        "eye_h": 0.4586079532435301,
-        "eye_w_ui": 0.9062500000000002,
-        "il_nyq_db": -0.9668772699740207,
-        "rl_db": 9.549334642958472,
+        "eye_h": 0.46787033247501547,
+        "eye_w_ui": 0.875,
+        "il_nyq_db": -1.0082157247388206,
+        "rl_db": 9.765814044943808,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.889756884423193,
         "z_max": 63.00449015716578,
-        "z_mean": 38.713765592906555,
+        "z_mean": 38.73890153795013,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -7369,15 +7546,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.547393787866084,
+          "eye_height": 0.5364733494780132,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -6.267745998211357,
+          "gain_nyq_db": -6.342766100480713,
           "pin": "U10.E8"
         },
         {
-          "eye_height": 0.4586079532435301,
-          "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -7.410412245353179,
+          "eye_height": 0.46787033247501547,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -7.363807579555574,
           "pin": "U2.E8"
         }
       ],
@@ -7391,6 +7568,135 @@
       ],
       "terminations": [],
       "to": "U10.E8",
+      "vias": 2
+    },
+    {
+      "accuracy": {
+        "impedance": {
+          "field_share": 1,
+          "level": "field solver",
+          "uncertainty_pct": 1
+        },
+        "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
+        "vias": {
+          "model": "mixed",
+          "tdr_error_pct": {
+            "median": 8,
+            "p90": 25.5
+          }
+        }
+      },
+      "branches": [],
+      "bus": "J1 ↔ U10 ↔ U2",
+      "class": "DDR5_DQS",
+      "criteria": [
+        {
+          "hi": 82.5,
+          "key": "z",
+          "lo": 67.5,
+          "note": "mean along the line from the impedance analysis",
+          "red_below": null,
+          "status": "green",
+          "value": 76.40469982253755
+        },
+        {
+          "hi": null,
+          "key": "eye_h",
+          "lo": 0.65,
+          "note": null,
+          "red_below": 0.4,
+          "status": "green",
+          "value": 0.7781542950856344
+        },
+        {
+          "hi": null,
+          "key": "eye_w",
+          "lo": 0.5,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": 0.96875
+        },
+        {
+          "hi": null,
+          "key": "il",
+          "lo": null,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": -0.8528962911918869
+        },
+        {
+          "hi": null,
+          "key": "rl",
+          "lo": 10,
+          "note": null,
+          "red_below": null,
+          "status": "yellow",
+          "value": 9.758753905151803
+        },
+        {
+          "hi": 7.8125,
+          "key": "skew",
+          "lo": null,
+          "note": "path branches or is split by components",
+          "red_below": null,
+          "status": "green",
+          "value": 13.053839237717341
+        },
+        {
+          "hi": null,
+          "key": "stub",
+          "lo": 6.4,
+          "note": null,
+          "red_below": null,
+          "status": "green",
+          "value": 19.870684900286726
+        }
+      ],
+      "diff": true,
+      "direction": "default order",
+      "ends": [
+        "J1.169",
+        "U2.C4",
+        "U10.C4"
+      ],
+      "eye_computed": true,
+      "from": "J1.169",
+      "kind": "multi-drop",
+      "lane": "DQS1_A_P",
+      "length_mm": 21.8372659591044,
+      "metrics": {
+        "error": null,
+        "eye_h": 0.7781542950856344,
+        "eye_w_ui": 0.96875,
+        "il_nyq_db": -0.8528962911918869,
+        "rl_db": 9.758753905151803,
+        "skew_ps": -13.053839237717341,
+        "skew_uncertain": true,
+        "stub_ghz": 19.870684900286726,
+        "z_max": 336.59416257692226,
+        "z_mean": 76.40469982253755,
+        "z_min": 25.345840256669874
+      },
+      "mode_conversion_db": -18.420802734136814,
+      "model": "4-port",
+      "nets": [
+        "DQS1_A_P"
+      ],
+      "not_modelled": [],
+      "profile": "ddr5_clk",
+      "rate_gbps": 6.4,
+      "receivers_on_stubs": [
+        "U10.C4"
+      ],
+      "series_parts": [],
+      "status": "yellow",
+      "stubs": [
+        "stub 0.6 mm to U10.C4 (receiver)"
+      ],
+      "terminations": [],
+      "to": "U2.C4",
       "vias": 2
     },
     {
@@ -7677,7 +7983,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 41.28436517484423
+          "value": 41.22212057067131
         },
         {
           "hi": null,
@@ -7686,7 +7992,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.6350275728068301
+          "value": 0.6360531843379219
         },
         {
           "hi": null,
@@ -7704,7 +8010,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.6390515927218504
+          "value": -0.6416243076118332
         },
         {
           "hi": null,
@@ -7713,7 +8019,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 16.018447701602586
+          "value": 15.781253302182725
         },
         {
           "hi": null,
@@ -7739,15 +8045,15 @@
       "length_mm": 20.809112549695428,
       "metrics": {
         "error": null,
-        "eye_h": 0.6350275728068301,
+        "eye_h": 0.6360531843379219,
         "eye_w_ui": 0.8125,
-        "il_nyq_db": -0.6390515927218504,
-        "rl_db": 16.018447701602586,
+        "il_nyq_db": -0.6416243076118332,
+        "rl_db": 15.781253302182725,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 17.959460542012483,
         "z_max": 238.34864687644514,
-        "z_mean": 41.28436517484423,
+        "z_mean": 41.22212057067131,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -7759,15 +8065,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6603309560062685,
+          "eye_height": 0.6603960392976769,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -5.553838015593867,
+          "gain_nyq_db": -5.541325057434879,
           "pin": "U11.C9"
         },
         {
-          "eye_height": 0.6350275728068301,
+          "eye_height": 0.6360531843379219,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -5.416946296429236,
+          "gain_nyq_db": -5.404433338270243,
           "pin": "U3.C9"
         }
       ],
@@ -7810,7 +8116,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.436572667065555
+          "value": 38.397824144958996
         },
         {
           "hi": null,
@@ -7819,7 +8125,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.577239951861445
+          "value": 0.5761856393336591
         },
         {
           "hi": null,
@@ -7837,7 +8143,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7892112322644054
+          "value": -0.7922520441131427
         },
         {
           "hi": null,
@@ -7846,7 +8152,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.631758660061667
+          "value": 14.587315104695405
         },
         {
           "hi": null,
@@ -7872,15 +8178,15 @@
       "length_mm": 23.941702730477893,
       "metrics": {
         "error": null,
-        "eye_h": 0.577239951861445,
+        "eye_h": 0.5761856393336591,
         "eye_w_ui": 0.8125,
-        "il_nyq_db": -0.7892112322644054,
-        "rl_db": 14.631758660061667,
+        "il_nyq_db": -0.7922520441131427,
+        "rl_db": 14.587315104695405,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 19.400700748309593,
         "z_max": 63.00449015716578,
-        "z_mean": 38.436572667065555,
+        "z_mean": 38.397824144958996,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -7892,15 +8198,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6387967109295751,
+          "eye_height": 0.638640470895668,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -5.065613309553746,
+          "gain_nyq_db": -5.066323618521345,
           "pin": "U3.B4"
         },
         {
-          "eye_height": 0.577239951861445,
+          "eye_height": 0.5761856393336591,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -6.269574453097273,
+          "gain_nyq_db": -6.288168956341435,
           "pin": "U11.B4"
         }
       ],
@@ -7943,7 +8249,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 37.788311792216426
+          "value": 37.76649204284015
         },
         {
           "hi": null,
@@ -7952,7 +8258,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.47081337239849574
+          "value": 0.4708790665714988
         },
         {
           "hi": null,
@@ -7970,7 +8276,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8034286333317809
+          "value": -0.8049213379524801
         },
         {
           "hi": null,
@@ -7979,7 +8285,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 10.334865830670317
+          "value": 10.298870512198825
         },
         {
           "hi": null,
@@ -8005,15 +8311,15 @@
       "length_mm": 17.24563491861041,
       "metrics": {
         "error": null,
-        "eye_h": 0.47081337239849574,
+        "eye_h": 0.4708790665714988,
         "eye_w_ui": 0.96875,
-        "il_nyq_db": -0.8034286333317809,
-        "rl_db": 10.334865830670317,
+        "il_nyq_db": -0.8049213379524801,
+        "rl_db": 10.298870512198825,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 38.74999997754962,
         "z_max": 63.00449015716578,
-        "z_mean": 37.788311792216426,
+        "z_mean": 37.76649204284015,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -8025,15 +8331,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5843656317704006,
+          "eye_height": 0.5845309684716908,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -6.322487294195963,
+          "gain_nyq_db": -6.320352822202169,
           "pin": "U11.B8"
         },
         {
-          "eye_height": 0.47081337239849574,
+          "eye_height": 0.4708790665714988,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -7.483561797494536,
+          "gain_nyq_db": -7.48142732550074,
           "pin": "U3.B8"
         }
       ],
@@ -8291,7 +8597,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6566410244385601,
+          "eye_height": 0.6566410244385599,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -4.977444400504984,
           "pin": "U3.E9"
@@ -8318,7 +8624,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.983,
+          "field_share": 0.982,
           "level": "mixed",
           "uncertainty_pct": 1.2
         },
@@ -8342,7 +8648,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.94142871891105
+          "value": 38.79211423369219
         },
         {
           "hi": null,
@@ -8351,7 +8657,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5632823296791208
+          "value": 0.519616273071763
         },
         {
           "hi": null,
@@ -8369,7 +8675,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.9325203739797588
+          "value": -0.9024058391917436
         },
         {
           "hi": null,
@@ -8378,7 +8684,7 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 7.5656089074753226
+          "value": 8.913214903903263
         },
         {
           "hi": null,
@@ -8401,18 +8707,18 @@
       "from": "J1.181",
       "kind": "multi-drop",
       "lane": "DQ22_A",
-      "length_mm": 24.897337649086296,
+      "length_mm": 24.9963325984524,
       "metrics": {
         "error": null,
-        "eye_h": 0.5632823296791208,
+        "eye_h": 0.519616273071763,
         "eye_w_ui": 0.84375,
-        "il_nyq_db": -0.9325203739797588,
-        "rl_db": 7.5656089074753226,
+        "il_nyq_db": -0.9024058391917436,
+        "rl_db": 8.913214903903263,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 18.63103543690769,
         "z_max": 66.65289079299988,
-        "z_mean": 38.94142871891105,
+        "z_mean": 38.79211423369219,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -8424,15 +8730,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5980374373527858,
-          "eye_width_ui": 0.9375,
-          "gain_nyq_db": -6.363244754810712,
+          "eye_height": 0.6303822546883134,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -5.638971743597317,
           "pin": "U3.E4"
         },
         {
-          "eye_height": 0.5632823296791208,
+          "eye_height": 0.519616273071763,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -6.111529255686601,
+          "gain_nyq_db": -6.734762413957906,
           "pin": "U11.E4"
         }
       ],
@@ -8442,7 +8748,7 @@
       "series_parts": [],
       "status": "yellow",
       "stubs": [
-        "stub 1.8 mm and a via to U11.E4 (receiver)"
+        "stub 1.1 mm and a via to U11.E4 (receiver)"
       ],
       "terminations": [],
       "to": "U3.E4",
@@ -8475,7 +8781,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.79119284722665
+          "value": 38.78776200689837
         },
         {
           "hi": null,
@@ -8484,7 +8790,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4399155225026046
+          "value": 0.4387808737752725
         },
         {
           "hi": null,
@@ -8502,7 +8808,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8452858288862474
+          "value": -0.8517624759848443
         },
         {
           "hi": null,
@@ -8511,7 +8817,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 19.524142354912318
+          "value": 19.178396276388877
         },
         {
           "hi": null,
@@ -8534,18 +8840,18 @@
       "from": "J1.183",
       "kind": "multi-drop",
       "lane": "DQ23_A",
-      "length_mm": 26.259343417595176,
+      "length_mm": 26.258338366961286,
       "metrics": {
         "error": null,
-        "eye_h": 0.4399155225026046,
+        "eye_h": 0.4387808737752725,
         "eye_w_ui": 0.9062500000000002,
-        "il_nyq_db": -0.8452858288862474,
-        "rl_db": 19.524142354912318,
+        "il_nyq_db": -0.8517624759848443,
+        "rl_db": 19.178396276388877,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 43.25000007814142,
         "z_max": 66.65289079299988,
-        "z_mean": 38.79119284722665,
+        "z_mean": 38.78776200689837,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -8557,15 +8863,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5878578549137887,
+          "eye_height": 0.5867739077945073,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -4.098464810652295,
+          "gain_nyq_db": -4.108265605621999,
           "pin": "U11.E8"
         },
         {
-          "eye_height": 0.4399155225026046,
+          "eye_height": 0.4387808737752725,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -6.12806275271905,
+          "gain_nyq_db": -6.162452376463014,
           "pin": "U3.E8"
         }
       ],
@@ -8874,7 +9180,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.54632490441946
+          "value": 38.52648902629161
         },
         {
           "hi": null,
@@ -8883,7 +9189,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.42636075179215105
+          "value": 0.4264059719281188
         },
         {
           "hi": null,
@@ -8901,7 +9207,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.0562665876048318
+          "value": -1.058799934099934
         },
         {
           "hi": null,
@@ -8910,7 +9216,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.522894308172862
+          "value": 11.494772096552751
         },
         {
           "hi": null,
@@ -8936,15 +9242,15 @@
       "length_mm": 23.552823884181628,
       "metrics": {
         "error": null,
-        "eye_h": 0.42636075179215105,
+        "eye_h": 0.4264059719281188,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -1.0562665876048318,
-        "rl_db": 11.522894308172862,
+        "il_nyq_db": -1.058799934099934,
+        "rl_db": 11.494772096552751,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 18.941928132131242,
         "z_max": 66.65289079299988,
-        "z_mean": 38.54632490441946,
+        "z_mean": 38.52648902629161,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -8956,15 +9262,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5380515258889897,
+          "eye_height": 0.5378549766468581,
           "eye_width_ui": 0.875,
-          "gain_nyq_db": -6.576607711439021,
+          "gain_nyq_db": -6.577977235570915,
           "pin": "U4.B4"
         },
         {
-          "eye_height": 0.42636075179215105,
+          "eye_height": 0.4264059719281188,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -7.833513572799418,
+          "gain_nyq_db": -7.834883096931314,
           "pin": "U12.B4"
         }
       ],
@@ -9007,7 +9313,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 37.96166306626814
+          "value": 37.934638791196804
         },
         {
           "hi": null,
@@ -9016,7 +9322,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4576998154383229
+          "value": 0.45818356555011075
         },
         {
           "hi": null,
@@ -9034,7 +9340,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7168692408035761
+          "value": -0.7190898940257389
         },
         {
           "hi": null,
@@ -9043,7 +9349,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.76221519182226
+          "value": 14.69018218892322
         },
         {
           "hi": null,
@@ -9069,15 +9375,15 @@
       "length_mm": 18.798326112068484,
       "metrics": {
         "error": null,
-        "eye_h": 0.4576998154383229,
+        "eye_h": 0.45818356555011075,
         "eye_w_ui": 0.9062500000000002,
-        "il_nyq_db": -0.7168692408035761,
-        "rl_db": 14.76221519182226,
+        "il_nyq_db": -0.7190898940257389,
+        "rl_db": 14.69018218892322,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 15.387124025484928,
         "z_max": 66.65289079299988,
-        "z_mean": 37.96166306626814,
+        "z_mean": 37.934638791196804,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -9089,15 +9395,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6295399967991274,
+          "eye_height": 0.6299422497877292,
           "eye_width_ui": 0.96875,
-          "gain_nyq_db": -5.171309675120415,
+          "gain_nyq_db": -5.165910672366307,
           "pin": "U12.B8"
         },
         {
-          "eye_height": 0.4576998154383229,
+          "eye_height": 0.45818356555011075,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -7.130104424413891,
+          "gain_nyq_db": -7.124705421659783,
           "pin": "U4.B8"
         }
       ],
@@ -9140,7 +9446,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.58368236981485
+          "value": 39.583967361350865
         },
         {
           "hi": null,
@@ -9149,7 +9455,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5709298991846592
+          "value": 0.5709101184367003
         },
         {
           "hi": null,
@@ -9167,7 +9473,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7615562045617751
+          "value": -0.7616149499627529
         },
         {
           "hi": null,
@@ -9176,7 +9482,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 20.37408377727102
+          "value": 20.373156899640932
         },
         {
           "hi": null,
@@ -9202,15 +9508,15 @@
       "length_mm": 24.91253967444161,
       "metrics": {
         "error": null,
-        "eye_h": 0.5709298991846592,
+        "eye_h": 0.5709101184367003,
         "eye_w_ui": 0.84375,
-        "il_nyq_db": -0.7615562045617751,
-        "rl_db": 20.37408377727102,
+        "il_nyq_db": -0.7616149499627529,
+        "rl_db": 20.373156899640932,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 20.496803937694608,
         "z_max": 88.81213601637498,
-        "z_mean": 39.58368236981485,
+        "z_mean": 39.583967361350865,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -9222,15 +9528,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6197734367943155,
+          "eye_height": 0.6197673739422845,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -5.99590216649469,
+          "gain_nyq_db": -5.996048666605656,
           "pin": "U4.E3"
         },
         {
-          "eye_height": 0.5709298991846592,
+          "eye_height": 0.5709101184367003,
           "eye_width_ui": 0.84375,
-          "gain_nyq_db": -4.93671957272449,
+          "gain_nyq_db": -4.936866072835454,
           "pin": "U12.E3"
         }
       ],
@@ -9355,7 +9661,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6225158306516834,
+          "eye_height": 0.6225158306516831,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -6.076205567651192,
           "pin": "U4.E9"
@@ -9406,7 +9712,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.79055637723481
+          "value": 38.80591640289913
         },
         {
           "hi": null,
@@ -9415,7 +9721,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4235564794080038
+          "value": 0.4228456944103248
         },
         {
           "hi": null,
@@ -9433,7 +9739,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7039639883432844
+          "value": -0.717525864653471
         },
         {
           "hi": null,
@@ -9442,7 +9748,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 12.992855303313238
+          "value": 13.456908830286498
         },
         {
           "hi": null,
@@ -9465,18 +9771,18 @@
       "from": "J1.192",
       "kind": "multi-drop",
       "lane": "DQ30_A",
-      "length_mm": 22.779696961967026,
+      "length_mm": 22.899402589451785,
       "metrics": {
         "error": null,
-        "eye_h": 0.4235564794080038,
+        "eye_h": 0.4228456944103248,
         "eye_w_ui": 0.8125,
-        "il_nyq_db": -0.7039639883432844,
-        "rl_db": 12.992855303313238,
+        "il_nyq_db": -0.717525864653471,
+        "rl_db": 13.456908830286498,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 16.538349468384464,
         "z_max": 63.00449015716578,
-        "z_mean": 38.79055637723481,
+        "z_mean": 38.80591640289913,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -9488,15 +9794,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6384220153146075,
-          "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -5.238265674197309,
+          "eye_height": 0.6359512851364741,
+          "eye_width_ui": 0.9375,
+          "gain_nyq_db": -5.260014164282476,
           "pin": "U12.E4"
         },
         {
-          "eye_height": 0.4235564794080038,
+          "eye_height": 0.4228456944103248,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -7.484356857251053,
+          "gain_nyq_db": -7.47807840657355,
           "pin": "U4.E4"
         }
       ],
@@ -9539,7 +9845,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.31017516869515
+          "value": 39.3096044084563
         },
         {
           "hi": null,
@@ -9548,7 +9854,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.46130661833080705
+          "value": 0.46638427370587454
         },
         {
           "hi": null,
@@ -9557,7 +9863,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9375
+          "value": 0.9062500000000002
         },
         {
           "hi": null,
@@ -9566,7 +9872,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.850558638974914
+          "value": -0.8554326471549332
         },
         {
           "hi": null,
@@ -9575,7 +9881,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 13.205804969640734
+          "value": 13.02761513657745
         },
         {
           "hi": null,
@@ -9584,7 +9890,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.50583747965848
+          "value": 18.50638446435925
         }
       ],
       "diff": false,
@@ -9598,18 +9904,18 @@
       "from": "J1.194",
       "kind": "multi-drop",
       "lane": "DQ31_A",
-      "length_mm": 26.120865786510144,
+      "length_mm": 26.140521413994904,
       "metrics": {
         "error": null,
-        "eye_h": 0.46130661833080705,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.850558638974914,
-        "rl_db": 13.205804969640734,
+        "eye_h": 0.46638427370587454,
+        "eye_w_ui": 0.9062500000000002,
+        "il_nyq_db": -0.8554326471549332,
+        "rl_db": 13.02761513657745,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 18.50583747965848,
+        "stub_ghz": 18.50638446435925,
         "z_max": 63.00449015716578,
-        "z_mean": 39.31017516869515,
+        "z_mean": 39.3096044084563,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -9621,15 +9927,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5894439388408825,
+          "eye_height": 0.5888584590162038,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -4.125314183574261,
+          "gain_nyq_db": -4.135959785607649,
           "pin": "U12.E8"
         },
         {
-          "eye_height": 0.46130661833080705,
-          "eye_width_ui": 0.9375,
-          "gain_nyq_db": -6.100819939175839,
+          "eye_height": 0.46638427370587454,
+          "eye_width_ui": 0.9062500000000002,
+          "gain_nyq_db": -6.044016493125605,
           "pin": "U4.E8"
         }
       ],
@@ -9648,31 +9954,31 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.99,
-          "level": "mixed",
-          "uncertainty_pct": 1.1
+          "field_share": 1,
+          "level": "field solver",
+          "uncertainty_pct": 1
         },
         "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
         "vias": {
-          "model": "ladder",
+          "model": "mixed",
           "tdr_error_pct": {
-            "median": 2.43,
-            "p90": 5.13
+            "median": 8,
+            "p90": 25.5
           }
         }
       },
       "branches": [],
-      "bus": "J1 ↔ U13 ↔ U14 ↔ U15 ↔ U16",
-      "class": "DDR5_CA",
+      "bus": "J1 ↔ U12 ↔ U4",
+      "class": "DDR5_DQS",
       "criteria": [
         {
-          "hi": 44,
+          "hi": 82.5,
           "key": "z",
-          "lo": 36,
+          "lo": 67.5,
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 40.612537304027235
+          "value": 75.43846520855993
         },
         {
           "hi": null,
@@ -9681,7 +9987,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.6765417880221029
+          "value": 0.7710282834876544
         },
         {
           "hi": null,
@@ -9690,7 +9996,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9375
+          "value": 0.96875
         },
         {
           "hi": null,
@@ -9699,7 +10005,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.5779402459275773
+          "value": -0.825806000778448
         },
         {
           "hi": null,
@@ -9708,7 +10014,16 @@
           "note": null,
           "red_below": null,
           "status": "yellow",
-          "value": 2.745161843331418
+          "value": 9.707401089944533
+        },
+        {
+          "hi": 7.8125,
+          "key": "skew",
+          "lo": null,
+          "note": "path branches or is split by components",
+          "red_below": null,
+          "status": "green",
+          "value": 13.01580968724852
         },
         {
           "hi": null,
@@ -9717,58 +10032,52 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 16.950884347011115
+          "value": 19.898005445643737
         }
       ],
-      "diff": false,
+      "diff": true,
       "direction": "default order",
       "ends": [
-        "J1.237",
-        "U16.H4",
-        "U13.H4",
-        "U14.H4",
-        "U15.H4"
+        "J1.190",
+        "U4.C4",
+        "U12.C4"
       ],
       "eye_computed": true,
-      "from": "J1.237",
+      "from": "J1.190",
       "kind": "multi-drop",
-      "lane": "CS1_B_N",
-      "length_mm": 61.79596968442986,
+      "lane": "DQS3_A_P",
+      "length_mm": 21.153763874081946,
       "metrics": {
         "error": null,
-        "eye_h": 0.6765417880221029,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -2.5779402459275773,
-        "rl_db": 2.745161843331418,
-        "skew_ps": null,
-        "skew_uncertain": false,
-        "stub_ghz": 16.950884347011115,
-        "z_max": 88.81213601637498,
-        "z_mean": 40.612537304027235,
-        "z_min": 12.994445945145422
+        "eye_h": 0.7710282834876544,
+        "eye_w_ui": 0.96875,
+        "il_nyq_db": -0.825806000778448,
+        "rl_db": 9.707401089944533,
+        "skew_ps": -13.01580968724852,
+        "skew_uncertain": true,
+        "stub_ghz": 19.898005445643737,
+        "z_max": 336.59416257692226,
+        "z_mean": 75.43846520855993,
+        "z_min": 25.345840256669874
       },
-      "model": "single-ended",
+      "mode_conversion_db": -18.48972872468875,
+      "model": "4-port",
       "nets": [
-        "CS1_B_N"
+        "DQS3_A_P"
       ],
       "not_modelled": [],
-      "profile": "ddr5_dq",
+      "profile": "ddr5_clk",
       "rate_gbps": 6.4,
       "receivers_on_stubs": [
-        "U13.H4",
-        "U14.H4",
-        "U15.H4"
+        "U12.C4"
       ],
       "series_parts": [],
       "status": "yellow",
       "stubs": [
-        "stub 4.0 mm and a via to via",
-        "stub 4.0 mm and a via to via",
-        "stub 4.0 mm and a via to via",
-        "stub 0.6 mm to via"
+        "stub 0.6 mm to U12.C4 (receiver)"
       ],
       "terminations": [],
-      "to": "U16.H4",
+      "to": "U4.C4",
       "vias": 2
     },
     {
@@ -9798,7 +10107,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "yellow",
-          "value": 65.6435464698596
+          "value": 65.64327105514805
         },
         {
           "hi": null,
@@ -9807,7 +10116,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.7116469619480437
+          "value": 0.7116434618488308
         },
         {
           "hi": null,
@@ -9825,7 +10134,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.079106889229277
+          "value": -2.0791050998098184
         },
         {
           "hi": null,
@@ -9834,7 +10143,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 12.16160432526678
+          "value": 12.16150788886096
         },
         {
           "hi": 7.8125,
@@ -9843,7 +10152,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 4.677739827447226
+          "value": 4.680234786734786
         },
         {
           "hi": null,
@@ -9871,18 +10180,18 @@
       "length_mm": 68.21171891323756,
       "metrics": {
         "error": null,
-        "eye_h": 0.7116469619480437,
+        "eye_h": 0.7116434618488308,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -2.079106889229277,
-        "rl_db": 12.16160432526678,
-        "skew_ps": 4.677739827447226,
+        "il_nyq_db": -2.0791050998098184,
+        "rl_db": 12.16150788886096,
+        "skew_ps": 4.680234786734786,
         "skew_uncertain": true,
         "stub_ghz": 18.63145255398914,
         "z_max": 96.28128907419836,
-        "z_mean": 65.6435464698596,
+        "z_mean": 65.64327105514805,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -27.305520035537306,
+      "mode_conversion_db": -27.305841678117297,
       "model": "4-port",
       "nets": [
         "CK1_B_P"
@@ -10148,7 +10457,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6101615377496332,
+          "eye_height": 0.6101615377496328,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -4.817417826185678,
           "pin": "U13.C3"
@@ -10813,7 +11122,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6132366492923813,
+          "eye_height": 0.6132366492923811,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -4.863873687304342,
           "pin": "U5.E9"
@@ -10864,7 +11173,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.04384636745902
+          "value": 39.0992932864214
         },
         {
           "hi": null,
@@ -10873,7 +11182,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4868088876766856
+          "value": 0.4911344297482823
         },
         {
           "hi": null,
@@ -10882,7 +11191,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9062500000000002
+          "value": 0.875
         },
         {
           "hi": null,
@@ -10891,7 +11200,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8506686433899853
+          "value": -0.856278429374332
         },
         {
           "hi": null,
@@ -10900,7 +11209,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 16.542615465223157
+          "value": 16.45034900980555
         },
         {
           "hi": null,
@@ -10909,7 +11218,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.50583747965848
+          "value": 18.50638446435925
         }
       ],
       "diff": false,
@@ -10923,18 +11232,18 @@
       "from": "J1.254",
       "kind": "multi-drop",
       "lane": "DQ7_B",
-      "length_mm": 28.830663761154838,
+      "length_mm": 28.850369388639557,
       "metrics": {
         "error": null,
-        "eye_h": 0.4868088876766856,
-        "eye_w_ui": 0.9062500000000002,
-        "il_nyq_db": -0.8506686433899853,
-        "rl_db": 16.542615465223157,
+        "eye_h": 0.4911344297482823,
+        "eye_w_ui": 0.875,
+        "il_nyq_db": -0.856278429374332,
+        "rl_db": 16.45034900980555,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 18.50583747965848,
+        "stub_ghz": 18.50638446435925,
         "z_max": 66.65289079299988,
-        "z_mean": 39.04384636745902,
+        "z_mean": 39.0992932864214,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -10946,15 +11255,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5756628541755968,
+          "eye_height": 0.576426803588694,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -3.906225008749376,
+          "gain_nyq_db": -3.9249991557494157,
           "pin": "U13.E8"
         },
         {
-          "eye_height": 0.4868088876766856,
-          "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -5.881730764350953,
+          "eye_height": 0.4911344297482823,
+          "eye_width_ui": 0.875,
+          "gain_nyq_db": -5.83305586326735,
           "pin": "U5.E8"
         }
       ],
@@ -11079,7 +11388,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6148999090611347,
+          "eye_height": 0.6148999090611349,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -5.371530425614624,
           "pin": "U6.C8"
@@ -11139,7 +11448,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5523751105778436
+          "value": 0.5523751105778434
         },
         {
           "hi": null,
@@ -11192,7 +11501,7 @@
       "length_mm": 23.952005768508883,
       "metrics": {
         "error": null,
-        "eye_h": 0.5523751105778436,
+        "eye_h": 0.5523751105778434,
         "eye_w_ui": 0.875,
         "il_nyq_db": -0.7549527428536752,
         "rl_db": 13.957947758673136,
@@ -11212,13 +11521,13 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6320938530824866,
+          "eye_height": 0.6320938530824874,
           "eye_width_ui": 0.9062500000000002,
           "gain_nyq_db": -5.737629559935197,
           "pin": "U14.C3"
         },
         {
-          "eye_height": 0.5523751105778436,
+          "eye_height": 0.5523751105778434,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -5.660857851620723,
           "pin": "U6.C3"
@@ -11272,7 +11581,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.6010588378071084
+          "value": 0.6010588378071089
         },
         {
           "hi": null,
@@ -11325,7 +11634,7 @@
       "length_mm": 22.429696961966965,
       "metrics": {
         "error": null,
-        "eye_h": 0.6010588378071084,
+        "eye_h": 0.6010588378071089,
         "eye_w_ui": 0.875,
         "il_nyq_db": -0.8229179853899881,
         "rl_db": 13.840697522776102,
@@ -11345,13 +11654,13 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6616572641530702,
+          "eye_height": 0.6616572641530701,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -5.020614539135914,
           "pin": "U6.C9"
         },
         {
-          "eye_height": 0.6010588378071084,
+          "eye_height": 0.6010588378071089,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -5.342253059633779,
           "pin": "U14.C9"
@@ -11744,7 +12053,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6537888983626914,
+          "eye_height": 0.653788898362691,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -5.531609664968213,
           "pin": "U14.E3"
@@ -12010,7 +12319,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5974238533668336,
+          "eye_height": 0.5974238533668335,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -6.029273528389849,
           "pin": "U6.E4"
@@ -12061,7 +12370,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.909491720597366
+          "value": 38.953788237571665
         },
         {
           "hi": null,
@@ -12070,7 +12379,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4524263547033689
+          "value": 0.456673408796576
         },
         {
           "hi": null,
@@ -12088,7 +12397,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.135198617842518
+          "value": -1.140857460762724
         },
         {
           "hi": null,
@@ -12097,7 +12406,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.952955139297707
+          "value": 11.874087561649374
         },
         {
           "hi": null,
@@ -12106,7 +12415,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.459078802636533
+          "value": 18.45962474317472
         }
       ],
       "diff": false,
@@ -12120,18 +12429,18 @@
       "from": "J1.265",
       "kind": "multi-drop",
       "lane": "DQ15_B",
-      "length_mm": 28.705180361560917,
+      "length_mm": 28.845646667164335,
       "metrics": {
         "error": null,
-        "eye_h": 0.4524263547033689,
+        "eye_h": 0.456673408796576,
         "eye_w_ui": 0.8125,
-        "il_nyq_db": -1.135198617842518,
-        "rl_db": 11.952955139297707,
+        "il_nyq_db": -1.140857460762724,
+        "rl_db": 11.874087561649374,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 18.459078802636533,
+        "stub_ghz": 18.45962474317472,
         "z_max": 63.00449015716578,
-        "z_mean": 38.909491720597366,
+        "z_mean": 38.953788237571665,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -12143,15 +12452,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5594984433616272,
+          "eye_height": 0.5485009996698079,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -4.114398723525272,
+          "gain_nyq_db": -4.085495447343322,
           "pin": "U14.E8"
         },
         {
-          "eye_height": 0.4524263547033689,
+          "eye_height": 0.456673408796576,
           "eye_width_ui": 0.8125,
-          "gain_nyq_db": -6.088733274291556,
+          "gain_nyq_db": -5.99876593710837,
           "pin": "U6.E8"
         }
       ],
@@ -12409,7 +12718,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6373931248073654,
+          "eye_height": 0.6373931248073652,
           "eye_width_ui": 0.875,
           "gain_nyq_db": -5.873261197256313,
           "pin": "U7.C3"
@@ -12460,7 +12769,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 40.96088597227634
+          "value": 40.96696561205153
         },
         {
           "hi": null,
@@ -12469,7 +12778,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5567237687910128
+          "value": 0.551545105898624
         },
         {
           "hi": null,
@@ -12487,7 +12796,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.7836391207783853
+          "value": -0.7878527445030332
         },
         {
           "hi": null,
@@ -12496,7 +12805,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 18.46662970540583
+          "value": 17.08950516471701
         },
         {
           "hi": null,
@@ -12519,18 +12828,18 @@
       "from": "J1.124",
       "kind": "multi-drop",
       "lane": "DQ17_B",
-      "length_mm": 24.296405443305193,
+      "length_mm": 24.25246489289387,
       "metrics": {
         "error": null,
-        "eye_h": 0.5567237687910128,
+        "eye_h": 0.551545105898624,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.7836391207783853,
-        "rl_db": 18.46662970540583,
+        "il_nyq_db": -0.7878527445030332,
+        "rl_db": 17.08950516471701,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 36.4999999438629,
         "z_max": 238.34864687644514,
-        "z_mean": 40.96088597227634,
+        "z_mean": 40.96696561205153,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -12542,15 +12851,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6219523721004322,
+          "eye_height": 0.6157455480174068,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -5.41790008376495,
+          "gain_nyq_db": -5.523961375859846,
           "pin": "U7.C9"
         },
         {
-          "eye_height": 0.5567237687910128,
+          "eye_height": 0.551545105898624,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -5.4770216693331335,
+          "gain_nyq_db": -5.583082961428028,
           "pin": "U15.C9"
         }
       ],
@@ -13001,7 +13310,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.5760620485670565
+          "value": 0.5760620485670562
         },
         {
           "hi": null,
@@ -13054,7 +13363,7 @@
       "length_mm": 25.582388155425104,
       "metrics": {
         "error": null,
-        "eye_h": 0.5760620485670565,
+        "eye_h": 0.5760620485670562,
         "eye_w_ui": 0.84375,
         "il_nyq_db": -0.7929046668150634,
         "rl_db": 18.285030339994503,
@@ -13074,13 +13383,13 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6084112481952947,
+          "eye_height": 0.6084112481952948,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -5.720138457648492,
           "pin": "U7.E9"
         },
         {
-          "eye_height": 0.5760620485670565,
+          "eye_height": 0.5760620485670562,
           "eye_width_ui": 0.84375,
           "gain_nyq_db": -5.274887581862827,
           "pin": "U15.E9"
@@ -13790,7 +14099,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 38.095362796787335
+          "value": 38.068450585834974
         },
         {
           "hi": null,
@@ -13799,7 +14108,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.4542269171527625
+          "value": 0.45402764666110307
         },
         {
           "hi": null,
@@ -13817,7 +14126,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.9992179089745352
+          "value": -1.0012118765258662
         },
         {
           "hi": null,
@@ -13826,7 +14135,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 10.502349966738526
+          "value": 10.485002054717956
         },
         {
           "hi": null,
@@ -13852,15 +14161,15 @@
       "length_mm": 18.119163056034246,
       "metrics": {
         "error": null,
-        "eye_h": 0.4542269171527625,
+        "eye_h": 0.45402764666110307,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.9992179089745352,
-        "rl_db": 10.502349966738526,
+        "il_nyq_db": -1.0012118765258662,
+        "rl_db": 10.485002054717956,
         "skew_ps": null,
         "skew_uncertain": false,
         "stub_ghz": 19.005281212587402,
         "z_max": 66.65289079299988,
-        "z_mean": 38.095362796787335,
+        "z_mean": 38.068450585834974,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -13872,15 +14181,15 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.5771172445464825,
+          "eye_height": 0.5773015113018445,
           "eye_width_ui": 0.9062500000000002,
-          "gain_nyq_db": -6.9785779583396925,
+          "gain_nyq_db": -6.975726464195521,
           "pin": "U8.B4"
         },
         {
-          "eye_height": 0.4542269171527625,
+          "eye_height": 0.45402764666110307,
           "eye_width_ui": 0.9375,
-          "gain_nyq_db": -8.234473517249565,
+          "gain_nyq_db": -8.231622023105395,
           "pin": "U16.B4"
         }
       ],
@@ -14138,7 +14447,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6501008213998924,
+          "eye_height": 0.6501008213998931,
           "eye_width_ui": 0.96875,
           "gain_nyq_db": -5.368047490077757,
           "pin": "U16.E3"
@@ -14404,7 +14713,7 @@
       "rate_gbps": 6.4,
       "receivers": [
         {
-          "eye_height": 0.6193689128578045,
+          "eye_height": 0.6193689128578044,
           "eye_width_ui": 0.9375,
           "gain_nyq_db": -5.526400506340376,
           "pin": "U16.E4"
@@ -14464,7 +14773,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "yellow",
-          "value": 0.46723776658935845
+          "value": 0.46723776658935867
         },
         {
           "hi": null,
@@ -14517,7 +14826,7 @@
       "length_mm": 24.104494936611623,
       "metrics": {
         "error": null,
-        "eye_h": 0.46723776658935845,
+        "eye_h": 0.46723776658935867,
         "eye_w_ui": 0.78125,
         "il_nyq_db": -0.7847599661630705,
         "rl_db": 15.759492989249829,
@@ -14543,7 +14852,7 @@
           "pin": "U8.E8"
         },
         {
-          "eye_height": 0.46723776658935845,
+          "eye_height": 0.46723776658935867,
           "eye_width_ui": 0.78125,
           "gain_nyq_db": -7.474107220824758,
           "pin": "U16.E8"
@@ -14564,7 +14873,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.981,
+          "field_share": 0.98,
           "level": "mixed",
           "uncertainty_pct": 1.3
         },
@@ -14588,7 +14897,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 71.50101119592605
+          "value": 75.35554704277105
         },
         {
           "hi": null,
@@ -14597,7 +14906,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8293550500228417
+          "value": 0.7936664205557369
         },
         {
           "hi": null,
@@ -14615,7 +14924,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.1014335920303724
+          "value": -1.034497131302266
         },
         {
           "hi": null,
@@ -14624,7 +14933,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 13.921653832682452
+          "value": 12.258183527371838
         },
         {
           "hi": 7.8125,
@@ -14633,7 +14942,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 18.884979283955772
+          "value": 15.620727364914302
         },
         {
           "hi": null,
@@ -14656,21 +14965,21 @@
       "from": "J1.14",
       "kind": "multi-drop",
       "lane": "DQS0_A_P",
-      "length_mm": 23.019823550714282,
+      "length_mm": 22.87113926827568,
       "metrics": {
         "error": null,
-        "eye_h": 0.8293550500228417,
+        "eye_h": 0.7936664205557369,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -1.1014335920303724,
-        "rl_db": 13.921653832682452,
-        "skew_ps": -18.884979283955772,
+        "il_nyq_db": -1.034497131302266,
+        "rl_db": 12.258183527371838,
+        "skew_ps": -15.620727364914302,
         "skew_uncertain": true,
         "stub_ghz": 19.810110399442813,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.50101119592605,
+        "z_max": 336.59416257692226,
+        "z_mean": 75.35554704277105,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -10.562140258132665,
+      "mode_conversion_db": -12.532370033959396,
       "model": "4-port",
       "nets": [
         "DQS0_A_P"
@@ -14688,135 +14997,6 @@
       ],
       "terminations": [],
       "to": "U1.C4",
-      "vias": 2
-    },
-    {
-      "accuracy": {
-        "impedance": {
-          "field_share": 1,
-          "level": "field solver",
-          "uncertainty_pct": 1
-        },
-        "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
-        "vias": {
-          "model": "mixed",
-          "tdr_error_pct": {
-            "median": 8,
-            "p90": 25.5
-          }
-        }
-      },
-      "branches": [],
-      "bus": "J1 ↔ U10 ↔ U2",
-      "class": "DDR5_DQS",
-      "criteria": [
-        {
-          "hi": 82.5,
-          "key": "z",
-          "lo": 67.5,
-          "note": "mean along the line from the impedance analysis",
-          "red_below": null,
-          "status": "green",
-          "value": 72.13557074523467
-        },
-        {
-          "hi": null,
-          "key": "eye_h",
-          "lo": 0.65,
-          "note": null,
-          "red_below": 0.4,
-          "status": "green",
-          "value": 0.8096384435733714
-        },
-        {
-          "hi": null,
-          "key": "eye_w",
-          "lo": 0.5,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 0.9375
-        },
-        {
-          "hi": null,
-          "key": "il",
-          "lo": null,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": -0.8181442671734687
-        },
-        {
-          "hi": null,
-          "key": "rl",
-          "lo": 10,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 11.08310340463871
-        },
-        {
-          "hi": 7.8125,
-          "key": "skew",
-          "lo": null,
-          "note": "path branches or is split by components",
-          "red_below": null,
-          "status": "green",
-          "value": 17.081000040954393
-        },
-        {
-          "hi": null,
-          "key": "stub",
-          "lo": 6.4,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 19.87069031764471
-        }
-      ],
-      "diff": true,
-      "direction": "default order",
-      "ends": [
-        "J1.169",
-        "U2.C4",
-        "U10.C4"
-      ],
-      "eye_computed": true,
-      "from": "J1.169",
-      "kind": "multi-drop",
-      "lane": "DQS1_A_P",
-      "length_mm": 21.930644712497166,
-      "metrics": {
-        "error": null,
-        "eye_h": 0.8096384435733714,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.8181442671734687,
-        "rl_db": 11.08310340463871,
-        "skew_ps": -17.081000040954393,
-        "skew_uncertain": true,
-        "stub_ghz": 19.87069031764471,
-        "z_max": 191.87247591905134,
-        "z_mean": 72.13557074523467,
-        "z_min": 25.345840256669874
-      },
-      "mode_conversion_db": -14.118572642979068,
-      "model": "4-port",
-      "nets": [
-        "DQS1_A_P"
-      ],
-      "not_modelled": [],
-      "profile": "ddr5_clk",
-      "rate_gbps": 6.4,
-      "receivers_on_stubs": [
-        "U10.C4"
-      ],
-      "series_parts": [],
-      "status": "green",
-      "stubs": [
-        "stub 0.6 mm to U10.C4 (receiver)"
-      ],
-      "terminations": [],
-      "to": "U2.C4",
       "vias": 2
     },
     {
@@ -14846,7 +15026,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 71.48871536101524
+          "value": 75.88791877300608
         },
         {
           "hi": null,
@@ -14855,7 +15035,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8276471311825992
+          "value": 0.808482104616709
         },
         {
           "hi": null,
@@ -14864,7 +15044,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9375
+          "value": 0.96875
         },
         {
           "hi": null,
@@ -14873,7 +15053,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.0360533846816882
+          "value": -0.9574601539580889
         },
         {
           "hi": null,
@@ -14882,7 +15062,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.210867942883587
+          "value": 11.535477713777599
         },
         {
           "hi": 7.8125,
@@ -14891,7 +15071,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 18.94192324398597
+          "value": 15.687859061195354
         },
         {
           "hi": null,
@@ -14914,21 +15094,21 @@
       "from": "J1.35",
       "kind": "multi-drop",
       "lane": "DQS2_A_P",
-      "length_mm": 20.129264391611926,
+      "length_mm": 19.98058010917332,
       "metrics": {
         "error": null,
-        "eye_h": 0.8276471311825992,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -1.0360533846816882,
-        "rl_db": 14.210867942883587,
-        "skew_ps": -18.94192324398597,
+        "eye_h": 0.808482104616709,
+        "eye_w_ui": 0.96875,
+        "il_nyq_db": -0.9574601539580889,
+        "rl_db": 11.535477713777599,
+        "skew_ps": -15.687859061195354,
         "skew_uncertain": true,
         "stub_ghz": 19.810110399442813,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.48871536101524,
+        "z_max": 336.59416257692226,
+        "z_mean": 75.88791877300608,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -10.335414072100257,
+      "mode_conversion_db": -12.617156233669997,
       "model": "4-port",
       "nets": [
         "DQS2_A_P"
@@ -15084,135 +15264,6 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 1,
-          "level": "field solver",
-          "uncertainty_pct": 1
-        },
-        "note": "typical deviations from kisi's validation (data/accuracy.json, docs/models.md section Accuracy levels), not bounds",
-        "vias": {
-          "model": "mixed",
-          "tdr_error_pct": {
-            "median": 8,
-            "p90": 25.5
-          }
-        }
-      },
-      "branches": [],
-      "bus": "J1 ↔ U12 ↔ U4",
-      "class": "DDR5_DQS",
-      "criteria": [
-        {
-          "hi": 82.5,
-          "key": "z",
-          "lo": 67.5,
-          "note": "mean along the line from the impedance analysis",
-          "red_below": null,
-          "status": "green",
-          "value": 71.09408354994032
-        },
-        {
-          "hi": null,
-          "key": "eye_h",
-          "lo": 0.65,
-          "note": null,
-          "red_below": 0.4,
-          "status": "green",
-          "value": 0.797499059564508
-        },
-        {
-          "hi": null,
-          "key": "eye_w",
-          "lo": 0.5,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 0.9375
-        },
-        {
-          "hi": null,
-          "key": "il",
-          "lo": null,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": -0.788407902000567
-        },
-        {
-          "hi": null,
-          "key": "rl",
-          "lo": 10,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 11.08527711930545
-        },
-        {
-          "hi": 7.8125,
-          "key": "skew",
-          "lo": null,
-          "note": "path branches or is split by components",
-          "red_below": null,
-          "status": "green",
-          "value": 17.054769444511493
-        },
-        {
-          "hi": null,
-          "key": "stub",
-          "lo": 6.4,
-          "note": null,
-          "red_below": null,
-          "status": "green",
-          "value": 19.898010862828905
-        }
-      ],
-      "diff": true,
-      "direction": "default order",
-      "ends": [
-        "J1.190",
-        "U4.C4",
-        "U12.C4"
-      ],
-      "eye_computed": true,
-      "from": "J1.190",
-      "kind": "multi-drop",
-      "lane": "DQS3_A_P",
-      "length_mm": 21.247192337032203,
-      "metrics": {
-        "error": null,
-        "eye_h": 0.797499059564508,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.788407902000567,
-        "rl_db": 11.08527711930545,
-        "skew_ps": -17.054769444511493,
-        "skew_uncertain": true,
-        "stub_ghz": 19.898010862828905,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.09408354994032,
-        "z_min": 25.345840256669874
-      },
-      "mode_conversion_db": -14.153189763147033,
-      "model": "4-port",
-      "nets": [
-        "DQS3_A_P"
-      ],
-      "not_modelled": [],
-      "profile": "ddr5_clk",
-      "rate_gbps": 6.4,
-      "receivers_on_stubs": [
-        "U12.C4"
-      ],
-      "series_parts": [],
-      "status": "green",
-      "stubs": [
-        "stub 0.6 mm to U12.C4 (receiver)"
-      ],
-      "terminations": [],
-      "to": "U4.C4",
-      "vias": 2
-    },
-    {
-      "accuracy": {
-        "impedance": {
           "field_share": 0.972,
           "level": "mixed",
           "uncertainty_pct": 1.4
@@ -15237,7 +15288,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 39.11980354552253
+          "value": 38.96766380099078
         },
         {
           "hi": null,
@@ -15246,7 +15297,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8215012961433634
+          "value": 0.8162784247563764
         },
         {
           "hi": null,
@@ -15255,7 +15306,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.96875
+          "value": 0.9375
         },
         {
           "hi": null,
@@ -15264,7 +15315,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.1226097639450408
+          "value": -1.1808025832658355
         },
         {
           "hi": null,
@@ -15273,7 +15324,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.37483757602216
+          "value": 13.309971591903286
         },
         {
           "hi": null,
@@ -15282,7 +15333,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 19.598073705485554
+          "value": 19.598578668381233
         }
       ],
       "diff": false,
@@ -15296,18 +15347,18 @@
       "from": "J1.252",
       "kind": "multi-drop",
       "lane": "DQ6_B",
-      "length_mm": 28.49345596729057,
+      "length_mm": 28.604877323527884,
       "metrics": {
         "error": null,
-        "eye_h": 0.8215012961433634,
-        "eye_w_ui": 0.96875,
-        "il_nyq_db": -1.1226097639450408,
-        "rl_db": 14.37483757602216,
+        "eye_h": 0.8162784247563764,
+        "eye_w_ui": 0.9375,
+        "il_nyq_db": -1.1808025832658355,
+        "rl_db": 13.309971591903286,
         "skew_ps": null,
         "skew_uncertain": false,
-        "stub_ghz": 19.598073705485554,
+        "stub_ghz": 19.598578668381233,
         "z_max": 66.65289079299988,
-        "z_mean": 39.11980354552253,
+        "z_mean": 38.96766380099078,
         "z_min": 12.994445945145422
       },
       "model": "single-ended",
@@ -15330,7 +15381,7 @@
     {
       "accuracy": {
         "impedance": {
-          "field_share": 0.973,
+          "field_share": 0.972,
           "level": "mixed",
           "uncertainty_pct": 1.4
         },
@@ -15354,7 +15405,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 71.16373161715076
+          "value": 74.51922122286659
         },
         {
           "hi": null,
@@ -15363,7 +15414,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8587827514422266
+          "value": 0.8668806774583979
         },
         {
           "hi": null,
@@ -15381,7 +15432,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.2585297406270177
+          "value": -1.1628564398044703
         },
         {
           "hi": null,
@@ -15390,7 +15441,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.509816431596896
+          "value": 13.587623257992668
         },
         {
           "hi": 7.8125,
@@ -15399,7 +15450,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 18.96601893255462
+          "value": 15.69479315788621
         },
         {
           "hi": null,
@@ -15422,21 +15473,21 @@
       "from": "J1.106",
       "kind": "multi-drop",
       "lane": "DQS0_B_P",
-      "length_mm": 27.319823843606137,
+      "length_mm": 27.17113926827567,
       "metrics": {
         "error": null,
-        "eye_h": 0.8587827514422266,
+        "eye_h": 0.8668806774583979,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -1.2585297406270177,
-        "rl_db": 14.509816431596896,
-        "skew_ps": -18.96601893255462,
+        "il_nyq_db": -1.1628564398044703,
+        "rl_db": 13.587623257992668,
+        "skew_ps": -15.69479315788621,
         "skew_uncertain": true,
         "stub_ghz": 19.809917857604443,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.16373161715076,
+        "z_max": 336.59416257692226,
+        "z_mean": 74.51922122286659,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -11.058468754028304,
+      "mode_conversion_db": -12.828705421961583,
       "model": "4-port",
       "nets": [
         "DQS0_B_P"
@@ -15483,7 +15534,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 71.12469772805746
+          "value": 74.85934091660489
         },
         {
           "hi": null,
@@ -15492,7 +15543,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8980407308865075
+          "value": 0.8657610564519496
         },
         {
           "hi": null,
@@ -15510,7 +15561,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.9279491413064435
+          "value": -0.9569659375816979
         },
         {
           "hi": null,
@@ -15519,7 +15570,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.866730107834677
+          "value": 10.27479858314312
         },
         {
           "hi": 7.8125,
@@ -15528,7 +15579,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 17.10436427664763
+          "value": 13.074571268586709
         },
         {
           "hi": null,
@@ -15537,7 +15588,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 19.87069031764471
+          "value": 19.870684900286726
         }
       ],
       "diff": true,
@@ -15551,21 +15602,21 @@
       "from": "J1.261",
       "kind": "multi-drop",
       "lane": "DQS1_B_P",
-      "length_mm": 25.93775149613454,
+      "length_mm": 25.8444230331843,
       "metrics": {
         "error": null,
-        "eye_h": 0.8980407308865075,
+        "eye_h": 0.8657610564519496,
         "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.9279491413064435,
-        "rl_db": 11.866730107834677,
-        "skew_ps": -17.10436427664763,
+        "il_nyq_db": -0.9569659375816979,
+        "rl_db": 10.27479858314312,
+        "skew_ps": -13.074571268586709,
         "skew_uncertain": true,
-        "stub_ghz": 19.87069031764471,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.12469772805746,
+        "stub_ghz": 19.870684900286726,
+        "z_max": 336.59416257692226,
+        "z_mean": 74.85934091660489,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -14.313066457850299,
+      "mode_conversion_db": -18.829230366784977,
       "model": "4-port",
       "nets": [
         "DQS1_B_P"
@@ -15612,7 +15663,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 71.23387130937522
+          "value": 75.24668307090211
         },
         {
           "hi": null,
@@ -15621,7 +15672,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8280550822748636
+          "value": 0.7939305439107658
         },
         {
           "hi": null,
@@ -15630,7 +15681,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9375
+          "value": 0.96875
         },
         {
           "hi": null,
@@ -15639,7 +15690,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -1.1307069282131565
+          "value": -1.0565918047838316
         },
         {
           "hi": null,
@@ -15648,7 +15699,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 14.234824480485731
+          "value": 12.348389522814017
         },
         {
           "hi": 7.8125,
@@ -15657,7 +15708,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 18.949153477517115
+          "value": 15.680853228096169
         },
         {
           "hi": null,
@@ -15680,21 +15731,21 @@
       "from": "J1.127",
       "kind": "multi-drop",
       "lane": "DQS2_B_P",
-      "length_mm": 23.169823843606117,
+      "length_mm": 23.02113926827567,
       "metrics": {
         "error": null,
-        "eye_h": 0.8280550822748636,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -1.1307069282131565,
-        "rl_db": 14.234824480485731,
-        "skew_ps": -18.949153477517115,
+        "eye_h": 0.7939305439107658,
+        "eye_w_ui": 0.96875,
+        "il_nyq_db": -1.0565918047838316,
+        "rl_db": 12.348389522814017,
+        "skew_ps": -15.680853228096169,
         "skew_uncertain": true,
         "stub_ghz": 19.809917857604443,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.23387130937522,
+        "z_max": 336.59416257692226,
+        "z_mean": 75.24668307090211,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -10.472700112244283,
+      "mode_conversion_db": -12.436130672435315,
       "model": "4-port",
       "nets": [
         "DQS2_B_P"
@@ -15741,7 +15792,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 71.78938984318094
+          "value": 76.23945445775264
         },
         {
           "hi": null,
@@ -15750,7 +15801,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.8133038518633087
+          "value": 0.7946230053313603
         },
         {
           "hi": null,
@@ -15759,7 +15810,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.9375
+          "value": 0.96875
         },
         {
           "hi": null,
@@ -15768,7 +15819,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -0.8139151293545697
+          "value": -0.7750027778050899
         },
         {
           "hi": null,
@@ -15777,7 +15828,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.231097412931017
+          "value": 10.743956399939773
         },
         {
           "hi": 7.8125,
@@ -15786,7 +15837,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 17.088450453490736
+          "value": 13.067460400989688
         },
         {
           "hi": null,
@@ -15795,7 +15846,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 19.873617948227746
+          "value": 19.873612530869764
         }
       ],
       "diff": true,
@@ -15809,21 +15860,21 @@
       "from": "J1.282",
       "kind": "multi-drop",
       "lane": "DQS3_B_P",
-      "length_mm": 21.992776749303747,
+      "length_mm": 21.899398286353506,
       "metrics": {
         "error": null,
-        "eye_h": 0.8133038518633087,
-        "eye_w_ui": 0.9375,
-        "il_nyq_db": -0.8139151293545697,
-        "rl_db": 11.231097412931017,
-        "skew_ps": -17.088450453490736,
+        "eye_h": 0.7946230053313603,
+        "eye_w_ui": 0.96875,
+        "il_nyq_db": -0.7750027778050899,
+        "rl_db": 10.743956399939773,
+        "skew_ps": -13.067460400989688,
         "skew_uncertain": true,
-        "stub_ghz": 19.873617948227746,
-        "z_max": 191.87247591905134,
-        "z_mean": 71.78938984318094,
+        "stub_ghz": 19.873612530869764,
+        "z_max": 336.59416257692226,
+        "z_mean": 76.23945445775264,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -14.13124730580805,
+      "mode_conversion_db": -18.357066530502713,
       "model": "4-port",
       "nets": [
         "DQS3_B_P"
@@ -15870,7 +15921,7 @@
           "note": "mean along the line from the impedance analysis",
           "red_below": null,
           "status": "green",
-          "value": 68.17169019810996
+          "value": 68.14227636602688
         },
         {
           "hi": null,
@@ -15879,7 +15930,7 @@
           "note": null,
           "red_below": 0.4,
           "status": "green",
-          "value": 0.7332392083298832
+          "value": 0.7428303321468163
         },
         {
           "hi": null,
@@ -15888,7 +15939,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 0.96875
+          "value": 0.9062500000000002
         },
         {
           "hi": null,
@@ -15897,7 +15948,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": -2.077692284042711
+          "value": -2.0910274504719286
         },
         {
           "hi": null,
@@ -15906,7 +15957,7 @@
           "note": null,
           "red_below": null,
           "status": "green",
-          "value": 11.74406180772179
+          "value": 11.596966570426881
         },
         {
           "hi": 7.8125,
@@ -15915,7 +15966,7 @@
           "note": "path branches or is split by components",
           "red_below": null,
           "status": "green",
-          "value": 5.8387234484844726
+          "value": 5.598172533526338
         },
         {
           "hi": null,
@@ -15943,18 +15994,18 @@
       "length_mm": 67.54931207208733,
       "metrics": {
         "error": null,
-        "eye_h": 0.7332392083298832,
-        "eye_w_ui": 0.96875,
-        "il_nyq_db": -2.077692284042711,
-        "rl_db": 11.74406180772179,
-        "skew_ps": 5.8387234484844726,
+        "eye_h": 0.7428303321468163,
+        "eye_w_ui": 0.9062500000000002,
+        "il_nyq_db": -2.0910274504719286,
+        "rl_db": 11.596966570426881,
+        "skew_ps": 5.598172533526338,
         "skew_uncertain": true,
         "stub_ghz": 19.55479893639892,
         "z_max": 182.98648276980063,
-        "z_mean": 68.17169019810996,
+        "z_mean": 68.14227636602688,
         "z_min": 25.345840256669874
       },
-      "mode_conversion_db": -17.857492048082186,
+      "mode_conversion_db": -34.64970457138079,
       "model": "4-port",
       "nets": [
         "CK0_B_P"
@@ -15982,8 +16033,8 @@
   "rows_omitted": 0,
   "rows_shown": "all",
   "summary": {
-    "green": 11,
-    "red": 29,
+    "green": 9,
+    "red": 31,
     "yellow": 74
   },
   "variant": {
@@ -16002,8 +16053,8 @@
     "warnings": []
   },
   "field_solver_run": {
-    "planned": 712,
-    "from_cache": 712,
+    "planned": 697,
+    "from_cache": 697,
     "solved_now": 0,
     "failed_now": 0,
     "not_solved": 0,

@@ -55,16 +55,16 @@
 <circle cx="558.7" cy="320.7" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
 <circle cx="635.0" cy="335.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
 <circle cx="711.4" cy="359.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<polyline points="100.6,260.0 177.0,285.4 253.3,263.2 329.7,263.7 406.0,266.9 482.3,270.9 558.7,278.1 635.0,298.4 711.4,293.3" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="100.6" cy="260.0" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="177.0" cy="285.4" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<polyline points="100.6,257.6 177.0,263.2 253.3,263.2 329.7,262.9 406.0,262.9 482.3,264.4 558.7,269.5 635.0,270.7 711.4,278.1" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="100.6" cy="257.6" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="177.0" cy="263.2" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
 <circle cx="253.3" cy="263.2" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="329.7" cy="263.7" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="406.0" cy="266.9" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="482.3" cy="270.9" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="558.7" cy="278.1" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="635.0" cy="298.4" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="711.4" cy="293.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="329.7" cy="262.9" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="406.0" cy="262.9" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="482.3" cy="264.4" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="558.7" cy="269.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="635.0" cy="270.7" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="711.4" cy="278.1" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
 <polyline points="100.6,215.9 177.0,217.8 253.3,222.8 329.7,231.7 406.0,241.4 482.3,243.1 558.7,255.3 635.0,259.9 711.4,268.4" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
 <circle cx="100.6" cy="215.9" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
 <circle cx="177.0" cy="217.8" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>

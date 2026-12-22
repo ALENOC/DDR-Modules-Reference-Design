@@ -100,14 +100,14 @@ See [stackup and rules](docs/stackup-and-rules.md), [assembly](docs/assembly.md)
 
 ## Verification
 
-KiCad DRC: 0 errors, 0 unconnected pads, 0 schematic parity issues. The 41 remaining DRC entries are warnings for
+KiCad DRC: 0 errors, 0 unconnected pads, 0 schematic parity issues. The 5 remaining DRC entries are warnings for
 escape vias that serve one layer only. ERC: 0 errors, 0 warnings.
 [DRC](docs/drc.rpt) · [ERC](docs/erc.rpt) · [Routing log](docs/routing-log.txt) · [BOM](docs/bom.csv)
 
 | Simulation at DDR5-5600, 1.10 V | Result | Limit |
 | --- | ---: | ---: |
-| Worst command/address eye, 2N | 306 mV | 110 mV |
-| CA window common to all DRAMs of a subchannel, after the 0.2 tCK mask | +279 ps | 0 ps |
+| Worst command/address eye, 2N | 351 mV | 110 mV |
+| CA window common to all DRAMs of a subchannel, after the 0.2 tCK mask | +296 ps | 0 ps |
 | Smallest clock amplitude, differential peak to peak | 742 mV | 120 mV |
 | Clock P to N arrival difference | 6 ps | |
 | Worst DQ write eye, all 64 bits and both ranks, no DFE | 344 mV | 60 mV |
@@ -134,11 +134,11 @@ Simulated at 1.35 V, 2N, one DIMM per channel. Each rate is held against the dat
 
 | Rate | Clock p-p (limit) | CA eye | Common CA window | DQ write | DQ read | Outlook |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| **DDR5-6400** | 808 mV (100) | 366 mV | +209 ps | 483 mV | 311 mV | Wide margin |
-| **DDR5-7200** | 443 mV (100) | 356 mV | +161 ps | 429 mV | 253 mV | Wide margin |
-| **DDR5-8000** | 200 mV (100) | 323 mV | +108 ps | 389 mV | 214 mV | Passes, depends on the DRAM package |
-| **DDR5-8400** | 157 mV (100) | 265 mV | +81 ps | 376 mV | 191 mV | Highest passing rate |
-| **DDR5-8800** | 87 mV (100) | 280 mV | +70 ps | 351 mV | 186 mV | Clock too small, needs a clock driver (CUDIMM) |
+| **DDR5-6400** | 808 mV (100) | 366 mV | +239 ps | 483 mV | 311 mV | Wide margin |
+| **DDR5-7200** | 443 mV (100) | 367 mV | +185 ps | 429 mV | 253 mV | Wide margin |
+| **DDR5-8000** | 200 mV (100) | 348 mV | +130 ps | 389 mV | 214 mV | Passes, depends on the DRAM package |
+| **DDR5-8400** | 157 mV (100) | 345 mV | +118 ps | 376 mV | 191 mV | Highest passing rate |
+| **DDR5-8800** | 87 mV (100) | 323 mV | +98 ps | 351 mV | 186 mV | Clock too small, needs a clock driver (CUDIMM) |
 
 ![Signal levels against data rate](docs/images/si-oc-headroom.svg)
 
