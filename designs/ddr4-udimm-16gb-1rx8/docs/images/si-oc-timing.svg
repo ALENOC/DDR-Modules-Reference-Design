@@ -27,46 +27,46 @@
 <path d="M72 79.1 L735 79.1" fill="none" stroke="#e6e6e6"/>
 <text x="64" y="83.1" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">500</text>
 <rect x="72" y="46" width="663" height="309" fill="none" stroke="#555"/>
-<polyline points="97.5,67.4 301.5,116.5 403.5,132.3 505.5,146.7 641.2,163.4 709.5,172.2" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#plot)"/>
-<circle cx="97.5" cy="67.4" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
-<text x="97.5" y="59.4" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+521</text>
-<circle cx="301.5" cy="116.5" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
-<text x="301.5" y="108.5" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+432</text>
-<circle cx="403.5" cy="132.3" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
-<text x="403.5" y="124.3" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+404</text>
-<circle cx="505.5" cy="146.7" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
-<text x="505.5" y="138.7" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+377</text>
-<circle cx="641.2" cy="163.4" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
-<text x="641.2" y="155.4" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+347</text>
-<circle cx="709.5" cy="172.2" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
-<text x="709.5" y="164.2" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+331</text>
-<polyline points="97.5,74.3 301.5,123.5 403.5,139.2 505.5,153.6 641.2,166.8 709.5,179.2" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#plot)"/>
-<circle cx="97.5" cy="74.3" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
-<circle cx="301.5" cy="123.5" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
-<circle cx="403.5" cy="139.2" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
-<circle cx="505.5" cy="153.6" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
-<circle cx="641.2" cy="166.8" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
-<circle cx="709.5" cy="179.2" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
-<polyline points="97.5,239.9 301.5,269.8 403.5,277.5 505.5,284.7 641.2,292.7 709.5,297.6" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#plot)"/>
-<circle cx="97.5" cy="239.9" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
-<text x="97.5" y="231.9" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+209</text>
-<circle cx="301.5" cy="269.8" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
-<text x="301.5" y="261.8" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+154</text>
-<circle cx="403.5" cy="277.5" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
-<text x="403.5" y="269.5" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+140</text>
-<circle cx="505.5" cy="284.7" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
-<text x="505.5" y="276.7" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+127</text>
-<circle cx="641.2" cy="292.7" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
-<text x="641.2" y="284.7" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+113</text>
-<circle cx="709.5" cy="297.6" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
-<text x="709.5" y="289.6" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+104</text>
-<polyline points="97.5,246.7 301.5,276.7 403.5,284.4 505.5,291.6 641.2,296.2 709.5,304.6" fill="none" stroke="#d62728" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#plot)"/>
-<circle cx="97.5" cy="246.7" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
-<circle cx="301.5" cy="276.7" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
-<circle cx="403.5" cy="284.4" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
-<circle cx="505.5" cy="291.6" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
-<circle cx="641.2" cy="296.2" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
-<circle cx="709.5" cy="304.6" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<polyline points="97.5,74.1 301.5,119.7 403.5,135.5 505.5,149.9 641.2,170.0 709.5,179.0" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="74.1" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="97.5" y="66.1" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+509</text>
+<circle cx="301.5" cy="119.7" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="301.5" y="111.7" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+426</text>
+<circle cx="403.5" cy="135.5" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="403.5" y="127.5" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+398</text>
+<circle cx="505.5" cy="149.9" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="505.5" y="141.9" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+372</text>
+<circle cx="641.2" cy="170.0" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="641.2" y="162.0" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+335</text>
+<circle cx="709.5" cy="179.0" r="3.4" fill="#2ca02c" clip-path="url(#plot)"/>
+<text x="709.5" y="171.0" font-size="10.5" text-anchor="middle" fill="#2ca02c" font-family="Helvetica, Arial, sans-serif">+319</text>
+<polyline points="97.5,81.0 301.5,126.7 403.5,142.4 505.5,156.8 641.2,176.8 709.5,185.9" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="81.0" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="126.7" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="142.4" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="156.8" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="176.8" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="185.9" r="3.4" fill="#1f77b4" clip-path="url(#plot)"/>
+<polyline points="97.5,246.5 301.5,273.0 403.5,280.7 505.5,287.9 641.2,299.3 709.5,304.4" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="246.5" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="97.5" y="238.5" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+197</text>
+<circle cx="301.5" cy="273.0" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="301.5" y="265.0" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+149</text>
+<circle cx="403.5" cy="280.7" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="403.5" y="272.7" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+135</text>
+<circle cx="505.5" cy="287.9" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="505.5" y="279.9" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+122</text>
+<circle cx="641.2" cy="299.3" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="641.2" y="291.3" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+101</text>
+<circle cx="709.5" cy="304.4" r="3.4" fill="#ff7f0e" clip-path="url(#plot)"/>
+<text x="709.5" y="296.4" font-size="10.5" text-anchor="middle" fill="#ff7f0e" font-family="Helvetica, Arial, sans-serif">+92</text>
+<polyline points="97.5,253.4 301.5,280.0 403.5,287.6 505.5,294.8 641.2,306.1 709.5,311.3" fill="none" stroke="#d62728" stroke-width="2.2" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#plot)"/>
+<circle cx="97.5" cy="253.4" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="301.5" cy="280.0" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="403.5" cy="287.6" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="505.5" cy="294.8" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="641.2" cy="306.1" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
+<circle cx="709.5" cy="311.3" r="3.4" fill="#d62728" clip-path="url(#plot)"/>
 <text x="403.5" y="400" font-size="13" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">data rate (MT/s)</text>
 <text x="18" y="200.5" font-size="13" text-anchor="middle" fill="#222" transform="rotate(-90 18 200.5)" font-family="Helvetica, Arial, sans-serif">CA timing margin to CK0 (ps)</text>
 <rect x="477" y="46" width="242" height="80" fill="#ffffff" fill-opacity="0.92" stroke="#cccccc"/>

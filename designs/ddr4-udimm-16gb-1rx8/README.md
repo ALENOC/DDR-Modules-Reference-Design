@@ -68,24 +68,25 @@ DDR4-3200. [ERC](docs/erc.rpt) · [DRC](docs/drc.rpt) · [BOM](docs/bom.csv)
 
 | Routed-board simulation | DDR4-2666 | DDR4-3200 |
 | --- | ---: | ---: |
-| Worst CA eye height (lumped `1.2 pF` ref / IBIS Typ) | 346 mV / 423 mV | 336 mV / 399 mV |
-| Minimum CA eye width above the AC threshold | 0.77 UI | 0.66 UI |
-| Minimum CA margin relative to the loaded clock edge | 246 ps | 158 ps |
-| Minimum CK0 differential amplitude | 348 mV | 301 mV |
+| Worst CA eye height, all 26 nets (lumped `1.2 pF` ref / IBIS Typ) | 331 mV / 400 mV | 308 mV / 377 mV |
+| Minimum CA eye width above the AC threshold | 0.75 UI | 0.62 UI |
+| Minimum CA margin relative to the loaded clock edge | 241 ps | 147 ps |
+| Minimum CK0 differential amplitude | 319 mV | 306 mV |
 
-The worst modelled CA-to-CK0 skew is 48 ps, on A13 at U4, and intra-pair CK0 skew
-stays within 0.5 ps across U1 to U9 (-2.0 ps at the far-end termination). Both speed
+The worst modelled CA-to-CK0 skew is 47 ps, on A13 at U1, and intra-pair CK0 skew
+stays within 0.8 ps across U1 to U9 (-2.4 ps at the far-end termination). Both speed
 bins keep positive timing margin in the routed-board model; total fly-by length
 (`244 to 257 mm` across terminated CA/CK0 nets) is bounded by the JEDEC 288-pin
 right-side contact positions and the 11.2 mm DRAM pitch required for 10.3 x 11 mm
-packages. KiSI reports zero via return-path warnings, 8/8 green DQS pairs (76 to 78
-ohm differential, 0.0 to 1.0 ps intra-pair skew, 26.6 to 32.1 dB return loss),
+packages. KiSI reports zero via return-path warnings, 8/8 green DQS pairs (75 to 78
+ohm differential, 0.0 to 1.4 ps intra-pair skew, 26.0 to 32.7 dB return loss),
 72/72 green DQ/DM lanes (36.4 to 43.8 ohm, zero yellow/red, intra-byte length
-spread matched to 0.24 to 1.70 mm), and worst crosstalk of 14 % NEXT / 5 %
+spread matched to 0.34 to 2.22 mm), and worst crosstalk of 14 % NEXT / 5 %
 FEXT (command/address nets, 35 ps edge, all neighbours summed). The generic CA/CK profile shows failures with its receiver termination model;
 the fly-by check represents the actual far-end termination. PDN screening passes
-`100 kHz–100 MHz` targets (`13.5 mOhm` peak on `VDD` vs `50 mOhm`, `60.1 mOhm` peak
-on `VTT` vs `85 mOhm`), and IBIS/corner screening passes DDR4-2666 and DDR4-3200
+`100 kHz to 100 MHz` targets (`13.5 mOhm` peak on `VDD` vs `50 mOhm`, `60.1 mOhm` peak
+on `VTT` vs `85 mOhm`). The DC drop to the farthest DRAM is 3 mV on `VDD`, 29 mV on `VPP` and 9 mV on `VTT`
+at the largest load, with no via or track above 67 % of its 10 kelvin current. IBIS/corner screening passes DDR4-2666 and DDR4-3200
 across Alliance Memory `AS4C2G8D4A-62BCN` (direct IBIS 5.0), Micron Rev. F, SK hynix,
 and Intelligent Memory capacitance bounds. All checks remain pre-production
 simulation models (without jitter or crosstalk in the eye plots) and require
@@ -96,34 +97,42 @@ fabricator stackup approval plus motherboard qualification.
 See the [fly-by eye and timing plots](docs/si-flyby.md), the
 [KiSI channel checks and DQS plot](docs/si-report.md), the
 [IBIS and multi-vendor DRAM screening](docs/si-ibis.md), the
-[PDN impedance profile](docs/si-pdn.md), the
+[PDN impedance profile](docs/si-pdn.md), the [supply copper check](docs/power-dc.md), the [power integrity review](docs/power-integrity.md), the
 [overclocking headroom analysis](docs/overclocking.md), and the
 [routing lengths](docs/routing-report.md). The design still requires
 assembly and qualification on the intended platform.
 
 ## Overclocking headroom
 
-The eyes below leave out crosstalk. Taking the 14 % peak off a command/address eye on both sides costs about 180 mV at
-`1.20 V` and 200 mV at `1.35 V`. At `1.35 V` the IBIS eyes up to DDR4-4400 then stay only just above the 180 mV screen. At
-`1.20 V` that holds for DDR4-3200, while the rates above it and the conservative `1.45 pF` eyes fall below.
+The table shows the worst of all 26 command, address and control nets at all eight DRAMs, first without crosstalk and then with
+the 14 % peak that KiSI finds taken off both sides of the eye (202 mV at `1.35 V`). The screen is `2 x AC90 = 180 mV`.
 
-Simulated PCB channel headroom above JEDEC DDR4-3200 (`AS4C2G8D4A-62BCN` IBIS 5.0 / Micron Rev. F
-package + die corner, plus `1.45 pF` conservative lumped check; `2 x AC90 = 180 mV` screen):
+**With crosstalk the board keeps the screen up to DDR4-3600 at `1.35 V`, in `2T` or gear-down mode, and up to DDR4-3200 at
+`1.20 V`.** The rates above it pass only without crosstalk, so do not count on them.
 
-| Target speed | CA IBIS `1.35 V` (FR-4) | CA IBIS `1.35 V` (Low-Loss) | `CK0` diff `1.35 V` | `DQ` Write `1.35 V` | `1T` / `2T` margin | Outlook (1DPC) |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| **DDR4-3600** | 406 mV (`0.73 UI`) | 416 mV (`0.73 UI`) | 385 mV | 578 mV (`0.82 UI`) | +154 / +432 ps | Sweet spot (`1T` or `2T`/GDM) |
-| **DDR4-3800** | 412 mV (`0.71 UI`) | 422 mV (`0.71 UI`) | 359 mV | 576 mV (`0.81 UI`) | +140 / +403 ps | Sweet spot (`1T` or `2T`/GDM) |
-| **DDR4-4000** | 410 mV (`0.70 UI`) | 421 mV (`0.70 UI`) | 353 mV | 574 mV (`0.80 UI`) | +127 / +377 ps | High OC (`2T`/GDM recommended) |
-| **DDR4-4266** | 408 mV (`0.68 UI`) | 411 mV (`0.68 UI`) | 342 mV | 565 mV (`0.79 UI`) | +113 / +347 ps | Limit zone (low-loss PCB helps) |
-| **DDR4-4400** | 385 mV (`0.67 UI`) | 390 mV (`0.67 UI`) | 318 mV | 563 mV (`0.78 UI`) | +104 / +331 ps | Limit zone (low-loss + `2T`) |
+**A higher voltage moves the limit to DDR4-4266 at `1.45 V`** (186 mV with crosstalk, `2T` margin +212 ps), if the mainboard
+offers it. DDR4-4400 fails even at `1.50 V`, which is the absolute maximum of the DRAM and not a setting to use. See
+[what a higher voltage gives](docs/overclocking.md#what-a-higher-voltage-gives). The supply holds in all these cases, see the
+[power integrity review](docs/power-integrity.md).
+
+| Target speed | CA IBIS `1.35 V` | CA with crosstalk | `CK0` diff `1.35 V` | `DQ` write `1.35 V` | `1T` / `2T` margin | with crosstalk | Outlook (1DPC) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **DDR4-3200** | 420 mV (`0.78 UI`) | 218 mV | 390 mV | 580 mV (`0.84 UI`) | +197 / +509 ps | +47 / +359 ps | Passes in `2T`/GDM, `1T` is tight |
+| **DDR4-3600** | 386 mV (`0.70 UI`) | 184 mV | 390 mV | 579 mV (`0.86 UI`) | +149 / +426 ps | closed / +250 ps | Passes in `2T`/GDM |
+| **DDR4-3800** | 380 mV (`0.69 UI`) | 178 mV | 372 mV | 576 mV (`0.81 UI`) | +135 / +398 ps | closed | Misses the screen by 2 mV |
+| **DDR4-4000** | 414 mV (`0.68 UI`) | 212 mV | 375 mV | 574 mV (`0.80 UI`) | +122 / +372 ps | closed / +240 ps | Eye passes, but 3800 below it does not |
+| **DDR4-4266** | 375 mV (`0.63 UI`) | 173 mV | 361 mV | 564 mV (`0.79 UI`) | +101 / +335 ps | closed | Only without crosstalk |
+| **DDR4-4400** | 346 mV (`0.61 UI`) | 144 mV | 334 mV | 564 mV (`0.83 UI`) | +92 / +319 ps | closed | Only without crosstalk |
+
+The setup and hold times of the DRAM still have to fit inside the margins. Earlier versions of this page looked at five nets only,
+left out the via of each DRAM, and showed 385 mV at DDR4-4400: that was too good.
 
 ![Overclocking headroom sweep](docs/images/si-oc-headroom.svg)
 
 ![Worst-case DDR4-4000 CA eye at 1.35 V](docs/images/si-oc-eye-4000.svg)
 
 See [docs/overclocking.md](docs/overclocking.md) for the full sweep (`1.20 V` vs `1.35 V`,
-standard FR-4 vs low-loss laminate), the `1T` vs `2T`/GDM timing margin plot, and BIOS/hardware
+standard FR-4 vs low-loss laminate), the `1T` vs `2T`/GDM timing margins, and BIOS/hardware
 notes (`>= 6.3 V / 10 V` MLCCs, cooling, 1DPC vs 2DPC).
 
 ## Manufacturing package

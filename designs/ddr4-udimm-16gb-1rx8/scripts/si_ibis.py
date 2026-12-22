@@ -220,7 +220,7 @@ def transfer_pkg(sections, stubs, layers, drv, f, rate, node_rlc, c_comp, r_term
         if 0 < k < n_nodes - 1:
             r_p, l_p, c_p = node_rlc
             y_die = 1j * w * c_comp + (1.0 / r_in if math.isfinite(r_in) else 0.0)
-            y_ball = 1j * w * (c_p + 0.25e-12) + 1.0 / (r_p + 1j * w * l_p + 1.0 / y_die)
+            y_ball = 1j * w * (c_p + SF.C_PAD * 1e-12) + 1.0 / (r_p + 1j * w * l_p + 1.0 / y_die)
             yn.append(y_ball)
         elif k == n_nodes - 1:
             yn.append(one / r_term + 1j * w * c_term_pf * 1e-12)
@@ -266,16 +266,9 @@ def eye_from_transfer(H, drv, rate, node_idx, ac_mv, f, df, n_isi=40):
     p = np.fft.irfft(H[node_idx] * spec * edge * swing, N) / dt
     spu = int(round(ui / dt))
     ipk = int(np.argmax(p))
-    offs = range(-spu, spu + 1)
-    hs = []
-    for o in offs:
-        i0 = ipk + o
-        if not (0 <= i0 < len(p)):
-            hs.append(-1e9)
-            continue
-        isi = np.array([p[i0 + m * spu] for m in range(-n_isi, n_isi + 1) if m and 0 <= i0 + m * spu < len(p)])
-        hs.append(p[i0] - np.sum(np.abs(isi)))
-    hs = np.array(hs)
+    at = ipk + np.arange(-spu, spu + 1)[:, None] + np.arange(-n_isi, n_isi + 1)[None, :] * spu
+    v = np.where((at >= 0) & (at < len(p)), p[np.clip(at, 0, len(p) - 1)], 0.0)
+    hs = v[:, n_isi] - np.abs(np.delete(v, n_isi, axis=1)).sum(axis=1)
     h_max = float(np.max(hs))
     need = 2 * ac_mv / 1000.0
     w_ui = float(np.sum(hs >= need)) / spu
@@ -283,10 +276,8 @@ def eye_from_transfer(H, drv, rate, node_idx, ac_mv, f, df, n_isi=40):
 
 
 def dq_p2p_eye(len_mm, z_ohm, r_drv, rise_ps, r_odt, c_pin, c_comp, rate, v_high=1.2):
-    df = 1.0 / 40e-9
-    n = int(40e9 / df)
-    f = np.arange(n + 1) * df
-    f[0] = df * 1e-3
+    f, df = FB.grid_for(rate)
+    n = len(f) - 1
     w = 2 * np.pi * f
     ui = 1.0 / rate
     drv = FB.Driver(r=r_drv, v_high=v_high, v_low=0.0, rise_ps=rise_ps, mb_z0=45.0, mb_delay_ps=500.0, mb_loss_db_nyq=1.0)
@@ -372,29 +363,24 @@ def main():
     check_path = os.path.join(DOCS, "si", "current-check.json")
     check_data = json.load(open(check_path)) if os.path.isfile(check_path) else None
 
-    df = 1.0 / 40e-9
-    nf = int(40e9 / df)
-    f = np.arange(nf + 1) * df
-    f[0] = df * 1e-3
+    nets = sorted(D.CA_TERMINATED)          # every terminated command, address and control net
 
-    # Compute exact baseline 1.2pF+0.25pF DDR4-3200 eye height dynamically
+    # DDR4-3200 eye height with the lumped 1.2 pF input for comparison
     base_drv = FB.Driver()
     base_3200 = 1e9
-    for net in ("CS0_N", "A0", "A13", "A14_WE_N", "ODT0"):
-        sd = sections_data["nets"][net]
-        secs = [sd[str(k)] for k in sorted(int(k) for k in sd)]
-        fb = FB.FlyBy(sections=secs, layers=SF.LAYERS, stubs=SF.stubs_of(sections_data, net))
-        res, _ = FB.eyes(fb, base_drv, 1.6e9)
+    for net in nets:
+        res, _ = FB.eyes(SF.model(sections_data, net), base_drv, 1.6e9)
         base_3200 = min(base_3200, min(r[0] for r in res[1:-1]))
 
     corners = [("Typ", 0, 1.20, 150.0), ("Min (Slow / 1.14V)", 1, 1.14, 175.0), ("Max (Fast / 1.26V)", 2, 1.26, 125.0)]
     ca_results = []
     for rate in (1.333e9, 1.6e9):
         ac_mv = SF.AC_MV[rate]
+        f, df = FB.grid_for(rate)
         for cname, cidx, v_hi, rise in corners:
             drv = FB.Driver(r=34.0, v_high=v_hi, rise_ps=rise)
             wh, ww, wnet, wdram = 1e9, 1e9, None, None
-            for net in ("CS0_N", "A0", "A13", "A14_WE_N", "ODT0"):
+            for net in nets:
                 sd = sections_data["nets"][net]
                 secs = [sd[str(k)] for k in sorted(int(k) for k in sd)]
                 rlc = pin_rlc(ibis, net, cidx)
@@ -412,6 +398,7 @@ def main():
     for name, src, c_typ, c_max, c_ck_max, c_dq_max, max_mt in SUPPORTED_DRAMS:
         rate = 1.6e9 if max_mt >= 3200 else 1.333e9
         ac_mv = SF.AC_MV[rate]
+        f, df = FB.grid_for(rate)
         if c_max is None:
             rlc_a0 = pin_rlc(ibis, "A0", 0)
             c_tot_typ = rlc_a0[2] + ibis["c_comp"]["INPUT"][0]
@@ -419,7 +406,7 @@ def main():
             c_tot_max = c_pin_max + max(ibis["c_comp"]["INPUT"])
             drv = FB.Driver(r=34.0, v_high=1.20, rise_ps=150.0)
             wh, ww = 1e9, 1e9
-            for net in ("CS0_N", "A0", "A13"):
+            for net in nets:
                 sd = sections_data["nets"][net]
                 secs = [sd[str(k)] for k in sorted(int(k) for k in sd)]
                 H = transfer_pkg(secs, SF.stubs_of(sections_data, net), SF.LAYERS, drv, f, rate, rlc_a0, ibis["c_comp"]["INPUT"][0])
@@ -431,7 +418,7 @@ def main():
         else:
             drv = FB.Driver(r=34.0, v_high=1.14 if max_mt >= 3200 else 1.20, rise_ps=150.0)
             wh, ww = 1e9, 1e9
-            for net in ("CS0_N", "A0", "A13"):
+            for net in nets:
                 sd = sections_data["nets"][net]
                 secs = [sd[str(k)] for k in sorted(int(k) for k in sd)]
                 rlc = (0.48, 2.2e-9, 0.45 * c_max * 1e-12)
@@ -448,7 +435,7 @@ def main():
     for r, cname, mv, ww, _ in ca_results:
         if r == 1.6e9 and cname.startswith("Min"):
             chart_rows.insert(1, ("Alliance\nIBIS Slow", mv, "#2ca02c"))
-    chart_rows.append(("Fly-by\n1.45pF ref", base_3200 * 1000, "#7f7f7f"))
+    chart_rows.append(("Fly-by\n1.2pF ref", base_3200 * 1000, "#7f7f7f"))
     save_corners_svg(chart_rows, os.path.join(IMG_DIR, "si-ibis-corners.svg"))
 
     dq_len_min, dq_len_max, dq_z_min, dq_z_max = 12.5, 18.3, 36.5, 43.2

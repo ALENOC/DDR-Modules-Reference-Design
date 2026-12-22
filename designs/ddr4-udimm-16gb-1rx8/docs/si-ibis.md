@@ -18,22 +18,22 @@ datasheet capacitance/ODT bounds for all compatible 16 Gb x8 replacements listed
 
 | Speed | Corner | Worst CA eye height | Min width at 2 x AC | Worst node | Verdict |
 | --- | --- | ---: | ---: | --- | --- |
-| DDR4-2666 | Typ | 423 mV | 0.78 UI | A13@U1 | pass |
-| DDR4-2666 | Min (Slow / 1.14V) | 416 mV | 0.77 UI | A14_WE_N@U8 | pass |
-| DDR4-2666 | Max (Fast / 1.26V) | 411 mV | 0.80 UI | A13@U1 | pass |
-| DDR4-3200 | Typ | 399 mV | 0.76 UI | A13@U2 | pass |
-| DDR4-3200 | Min (Slow / 1.14V) | 369 mV | 0.74 UI | A13@U1 | pass |
-| DDR4-3200 | Max (Fast / 1.26V) | 381 mV | 0.76 UI | A13@U2 | pass |
+| DDR4-2666 | Typ | 400 mV | 0.77 UI | A11@U1 | pass |
+| DDR4-2666 | Min (Slow / 1.14V) | 392 mV | 0.75 UI | A13@U1 | pass |
+| DDR4-2666 | Max (Fast / 1.26V) | 383 mV | 0.78 UI | A11@U1 | pass |
+| DDR4-3200 | Typ | 377 mV | 0.72 UI | A6@U2 | pass |
+| DDR4-3200 | Min (Slow / 1.14V) | 366 mV | 0.70 UI | A4@U1 | pass |
+| DDR4-3200 | Max (Fast / 1.26V) | 346 mV | 0.70 UI | A11@U2 | pass |
 
 ## Cross-vendor supported DRAM sensitivity (worst corner)
 
 | Supported DRAM | Speed tested | Basis | `C_CA` typ / max | Worst CA eye height | Min width | Verdict |
 | --- | ---: | --- | --- | ---: | ---: | --- |
-| Alliance AS4C2G8D4A-62BCN | DDR4-3200 | AS4C2G8D4A IBIS 5.0 (direct) | 0.74 / 1.05 pF | 405 mV | 0.76 UI | pass |
-| Micron MT40A2G8SA-062E:F / IT:F | DDR4-3200 | Rev. F die IBIS equiv + DS bounds | 0.72 / 1.00 pF | 350 mV | 0.70 UI | pass |
-| SK hynix H5ANAG8NCJR-XNC | DDR4-3200 | Datasheet Rev 1.5 C_i/ODT bounds | 0.78 / 1.00 pF | 350 mV | 0.70 UI | pass |
-| Intelligent Memory IMAG08D4GBBG-062(I) | DDR4-3200 | Datasheet Rev 1.0 C_i/ODT bounds | 0.80 / 1.15 pF | 330 mV | 0.66 UI | pass |
-| Intelligent Memory IMAG08D4GBBG-075 | DDR4-2666 | Datasheet Rev 1.0 (DDR4-2666 bin) | 0.80 / 1.15 pF | 363 mV | 0.75 UI | pass |
+| Alliance AS4C2G8D4A-62BCN | DDR4-3200 | AS4C2G8D4A IBIS 5.0 (direct) | 0.74 / 1.05 pF | 376 mV | 0.72 UI | pass |
+| Micron MT40A2G8SA-062E:F / IT:F | DDR4-3200 | Rev. F die IBIS equiv + DS bounds | 0.72 / 1.00 pF | 323 mV | 0.64 UI | pass |
+| SK hynix H5ANAG8NCJR-XNC | DDR4-3200 | Datasheet Rev 1.5 C_i/ODT bounds | 0.78 / 1.00 pF | 323 mV | 0.64 UI | pass |
+| Intelligent Memory IMAG08D4GBBG-062(I) | DDR4-3200 | Datasheet Rev 1.0 C_i/ODT bounds | 0.80 / 1.15 pF | 305 mV | 0.60 UI | pass |
+| Intelligent Memory IMAG08D4GBBG-075 | DDR4-2666 | Datasheet Rev 1.0 (DDR4-2666 bin) | 0.80 / 1.15 pF | 343 mV | 0.73 UI | pass |
 
 ## DQ channel screening (`AS4C2G8D4A-62BCN` IBIS driver / ODT + routed PCB Z)
 

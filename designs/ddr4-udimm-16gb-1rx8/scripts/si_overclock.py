@@ -2,7 +2,7 @@
 
 Evaluates the routed PCB (docs/flyby-sections.json + docs/si/current-check.json)
 using the parsed Alliance Memory AS4C2G8D4A-62BCN IBIS 5.0 model (Micron 16Gb
-Rev. F silicon equivalent) plus the conservative 1.2 pF + 0.25 pF lumped model.
+Rev. F silicon equivalent) plus the conservative 1.2 pF lumped input, behind the routed via and dog-bone of each DRAM.
 
 Compares:
   - JEDEC 1.20 V (VTT = 0.60 V) vs XMP/OC 1.35 V (VTT = 0.675 V)
@@ -17,6 +17,7 @@ Writes docs/overclocking.md and three SVG figures:
 """
 
 import json
+import multiprocessing
 import os
 import sys
 
@@ -37,8 +38,14 @@ IBIS_PATH = os.path.join(os.path.dirname(D.HERE), "models", "ibis", "as4c1g16d4a
 FONT = 'font-family="Helvetica, Arial, sans-serif"'
 
 SPEEDS_MT = (3200, 3600, 3800, 4000, 4266, 4400)
-CRITICAL_CA = ("CS0_N", "A0", "A13", "A14_WE_N", "ODT0")
+CA_NETS = sorted(D.CA_TERMINATED)      # every terminated command, address and control net
+XT = 0.14          # KiSI: worst backward crosstalk of the command nets, part of the swing (docs/si-report.md)
 AC_MV = 90.0  # JESD79-4 AC90 threshold for >= DDR4-3200 (2 x AC90 = 180 mV)
+
+
+def xt_mv(v):
+    """Peak crosstalk in mV on one side of a command eye at the supply v: XT of the swing on the terminated line."""
+    return 1000.0 * XT * v * 39.0 / (39.0 + 34.0)
 
 
 def layers_with_tand(tand):
@@ -58,27 +65,13 @@ def prbs7(n):
 
 
 def worst_ca_skew_ps(data, layers, drv, rate):
-    ck = [
-        FB.arrivals(
-            FB.FlyBy(
-                sections=[data["nets"][leg][k] for k in sorted(data["nets"][leg], key=int)],
-                layers=layers,
-                r_term=SF.CK_RTERM,
-                stubs=SF.stubs_of(data, leg),
-            ),
-            drv,
-            rate,
-        )
-        for leg in ("CK0_P", "CK0_N")
-    ]
+    ck = [FB.arrivals(SF.model(data, leg, layers=layers, r_term=SF.CK_RTERM), drv, rate) for leg in ("CK0_P", "CK0_N")]
     t_ck = [(a + b) / 2 for a, b in zip(*ck)]
-    worst = 0.0
-    for net in CRITICAL_CA:
-        sd = data["nets"][net]
-        fb = FB.FlyBy(sections=[sd[k] for k in sorted(sd, key=int)], layers=layers, stubs=SF.stubs_of(data, net))
-        t = FB.arrivals(fb, drv, rate)
+    worst = (0.0, "", "")
+    for net in CA_NETS:
+        t = FB.arrivals(SF.model(data, net, layers=layers), drv, rate)
         for k in range(1, len(t) - 1):
-            worst = max(worst, abs((t[k] - t_ck[k]) * 1e12))
+            worst = max(worst, (abs((t[k] - t_ck[k]) * 1e12), net, data["order"][k]))
     return worst
 
 
@@ -118,7 +111,7 @@ def save_headroom_svg(rows, path):
         ("ca_ibis_135", "#2ca02c", None, "CA IBIS 1.35 V (std FR-4 tan d=0.020)"),
         ("ca_ibis_120", "#1f77b4", None, "CA IBIS 1.20 V (std FR-4)"),
         ("ck_135", "#ff7f0e", "6 3", "CK0 diff 1.35 V (std FR-4)"),
-        ("ca_lump_120", "#7f7f7f", "4 4", "CA 1.45 pF conservative 1.20 V"),
+        ("ca_lump_120", "#7f7f7f", "4 4", "CA 1.2 pF lumped input 1.20 V"),
         ("ck_120", "#9467bd", "3 3", "CK0 diff 1.20 V (std FR-4)"),
     ]
     for key, col, dash, _ in series:
@@ -214,17 +207,14 @@ def save_eye_4000_svg(data, ibis, path):
     v_hi = 1.35
     v_tt = v_hi / 2.0
     drv = FB.Driver(r=34.0, v_high=v_hi, v_low=0.0, rise_ps=125.0)
-    df = 1.0 / 40e-9
-    nf = int(40e9 / df)
-    f = np.arange(nf + 1) * df
-    f[0] = df * 1e-3
-    N = 2 * nf
+    f, df = FB.grid_for(rate)
+    N = 2 * (len(f) - 1)
     dt = 1.0 / (N * df)
     spu = int(round(ui / dt))
     ac = AC_MV / 1000.0
 
     worst = None
-    for net in CRITICAL_CA:
+    for net in CA_NETS:
         sd = data["nets"][net]
         secs = [sd[k] for k in sorted(sd, key=int)]
         rlc = SI.pin_rlc(ibis, net, 0)
@@ -320,6 +310,29 @@ def save_eye_4000_svg(data, ibis, path):
     return net, dram_label, h_worst * 1000.0
 
 
+VOLTS = (1.35, 1.45, 1.50)
+JOB = None
+
+
+def volt_point(a):
+    """Worst command eye of all nets at one rate and supply: (rate, V, eye mV, after crosstalk mV, 2T margin ps or None, CK0 mV)."""
+    mt, v = a
+    data, ibis, skew = JOB
+    rate = mt * 0.5e6
+    f, df = FB.grid_for(rate)
+    drv = FB.Driver(r=34.0, v_high=v, rise_ps=125.0)
+    h, wx = 1e9, 1e9
+    for net in CA_NETS:
+        sd = data["nets"][net]
+        H = SI.transfer_pkg([sd[k] for k in sorted(sd, key=int)], SF.stubs_of(data, net), SF.LAYERS, drv, f, rate,
+                            SI.pin_rlc(ibis, net, 0), ibis["c_comp"]["INPUT"][0])
+        for k in range(1, H.shape[0] - 1):
+            h = min(h, SI.eye_from_transfer(H, drv, rate, k, AC_MV, f, df)[0])
+            wx = min(wx, SI.eye_from_transfer(H, drv, rate, k, AC_MV + xt_mv(v), f, df)[1])
+    ck = min(x for x, _ in FB.clock_diff(*(SF.model(data, n, r_term=SF.CK_RTERM) for n in ("CK0_P", "CK0_N")), drv, rate, 2 * AC_MV / 1000))
+    return mt, v, h * 1e3, h * 1e3 - 2 * xt_mv(v), 0.5 * (wx + 1) * 1e12 / rate - skew if wx > 0 else None, ck * 1e3
+
+
 def main():
     if not os.path.isfile(IBIS_PATH):
         print(f"IBIS model not found at {IBIS_PATH}; run fetch_ibis.py first")
@@ -341,36 +354,28 @@ def main():
     lay_std = SF.LAYERS
     lay_ll = layers_with_tand(0.008)
 
-    df = 1.0 / 40e-9
-    nf = int(40e9 / df)
-    f = np.arange(nf + 1) * df
-    f[0] = df * 1e-3
+    fbp_std, fbn_std = (SF.model(data, n, r_term=SF.CK_RTERM) for n in ("CK0_P", "CK0_N"))
+    fbp_ll, fbn_ll = (SF.model(data, n, layers=lay_ll, r_term=SF.CK_RTERM) for n in ("CK0_P", "CK0_N"))
 
-    ck_p = [data["nets"]["CK0_P"][k] for k in sorted(data["nets"]["CK0_P"], key=int)]
-    ck_n = [data["nets"]["CK0_N"][k] for k in sorted(data["nets"]["CK0_N"], key=int)]
-    fbp_std = FB.FlyBy(sections=ck_p, layers=lay_std, r_term=SF.CK_RTERM, stubs=SF.stubs_of(data, "CK0_P"))
-    fbn_std = FB.FlyBy(sections=ck_n, layers=lay_std, r_term=SF.CK_RTERM, stubs=SF.stubs_of(data, "CK0_N"))
-    fbp_ll = FB.FlyBy(sections=ck_p, layers=lay_ll, r_term=SF.CK_RTERM, stubs=SF.stubs_of(data, "CK0_P"))
-    fbn_ll = FB.FlyBy(sections=ck_n, layers=lay_ll, r_term=SF.CK_RTERM, stubs=SF.stubs_of(data, "CK0_N"))
-
-    skew_ps = worst_ca_skew_ps(data, lay_std, drv_120, 1.6e9)
+    skew_ps, skew_net, skew_ref = worst_ca_skew_ps(data, lay_std, drv_120, 1.6e9)
     thr = 2 * AC_MV / 1000.0
     rows = []
 
     for mt in SPEEDS_MT:
         rate = mt * 0.5e6
         ui_ps = 1e12 / rate
+        f, df = FB.grid_for(rate)
         wh_l, ww_l = 1e9, 1e9
         wh_12, ww_12 = 1e9, 1e9
         wh_135, ww_135 = 1e9, 1e9
         wh_ll, ww_ll = 1e9, 1e9
+        wx_12, wx_135 = 1e9, 1e9            # width with the crosstalk taken off the eye
 
-        for net in CRITICAL_CA:
+        for net in CA_NETS:
             sd = data["nets"][net]
             secs = [sd[k] for k in sorted(sd, key=int)]
             stubs = SF.stubs_of(data, net)
-            fb_l = FB.FlyBy(sections=secs, layers=lay_std, stubs=stubs)
-            res_l, spu_l = FB.eyes(fb_l, drv_120, rate)
+            res_l, spu_l = FB.eyes(SF.model(data, net), drv_120, rate)
             for hv, hh in res_l[1:-1]:
                 wh_l = min(wh_l, hv)
                 ww_l = min(ww_l, float(np.sum(hh >= thr)) / spu_l)
@@ -384,6 +389,8 @@ def main():
                 e1, w1 = SI.eye_from_transfer(H12, drv_120, rate, k, AC_MV, f, df)
                 e2, w2 = SI.eye_from_transfer(H135, drv_135, rate, k, AC_MV, f, df)
                 e3, w3 = SI.eye_from_transfer(Hll, drv_135, rate, k, AC_MV, f, df)
+                wx_12 = min(wx_12, SI.eye_from_transfer(H12, drv_120, rate, k, AC_MV + xt_mv(1.20), f, df)[1])
+                wx_135 = min(wx_135, SI.eye_from_transfer(H135, drv_135, rate, k, AC_MV + xt_mv(1.35), f, df)[1])
                 wh_12, ww_12 = min(wh_12, e1), min(ww_12, w1)
                 wh_135, ww_135 = min(wh_135, e2), min(ww_135, w2)
                 wh_ll, ww_ll = min(wh_ll, e3), min(ww_ll, w3)
@@ -416,6 +423,11 @@ def main():
             "m1t_135": 0.5 * ww_135 * ui_ps - skew_ps,
             "m2t_120": 0.5 * (ww_12 + 1.0) * ui_ps - skew_ps,
             "m2t_135": 0.5 * (ww_135 + 1.0) * ui_ps - skew_ps,
+            "left_120": wh_12 * 1000.0 - 2 * xt_mv(1.20),
+            "left_135": wh_135 * 1000.0 - 2 * xt_mv(1.35),
+            "left_ll": wh_ll * 1000.0 - 2 * xt_mv(1.35),
+            "x1t_135": 0.5 * wx_135 * ui_ps - skew_ps if wx_135 > 0 else None,
+            "x2t_135": 0.5 * (wx_135 + 1.0) * ui_ps - skew_ps if wx_135 > 0 else None,
             "dq_h": dq_h * 1000.0,
             "dq_w": dq_w,
         })
@@ -424,44 +436,58 @@ def main():
     save_timing_svg(rows, os.path.join(IMG_DIR, "si-oc-timing.svg"))
     net4k, dram4k, h4k = save_eye_4000_svg(data, ibis, os.path.join(IMG_DIR, "si-oc-eye-4000.svg"))
 
+    def last(key):
+        """Highest rate up to which every rate keeps 2 x AC90."""
+        ok = 0
+        for r in rows:
+            if r[key] < 2 * AC_MV:
+                break
+            ok = r["mt"]
+        return ok
+    by = {r["mt"]: r for r in rows}
+    top_12, top_135, top_ll = (last(k) for k in ("left_120", "left_135", "left_ll"))
+    name = lambda mt: "DDR4-%d" % mt if mt else "no rate of this table"       # noqa: E731
     md = [
         "# Overclocking headroom analysis (DDR4-3600 to DDR4-4400)",
         "",
         "Generated by `scripts/si_overclock.py` from the routed board geometry (`docs/flyby-sections.json`,",
         "`docs/si/current-check.json`) and the Alliance Memory `AS4C2G8D4A-62BCN` IBIS 5.0 model",
-        "(Micron 16 Gb Rev. F silicon equivalent), alongside the conservative `1.2 pF + 0.25 pF` lumped model.",
+        "(Micron 16 Gb Rev. F silicon equivalent), alongside a conservative lumped input of `1.2 pF`. Every value is",
+        f"the worst of all {len(CA_NETS)} command, address and control nets at all eight DRAMs, with the via and the dog-bone",
+        "of each DRAM as routed.",
         "",
         "> **Scope & caveats:** These simulations evaluate the **PCB channel headroom** (lossy RLGC traces,",
-        "> package RLC, far-end termination, and routed skew) without clock jitter, crosstalk in the eyes, or",
+        "> package RLC, far-end termination, and routed skew) without clock jitter or",
         "> motherboard IMC/DRAM silicon overclocking guarantees. Real-world stability above DDR4-3200 depends",
         "> equally on DRAM die binning, CPU IMC quality, motherboard topology (1DPC vs 2DPC), and cooling.",
         ">",
-        "> KiSI finds up to 14 % backward crosstalk on the command/address nets (35 ps edge, all neighbours summed). Taken off both",
-        "> sides of an eye at its peak, that is about 180 mV at `1.20 V` and 200 mV at `1.35 V`. At `1.35 V` the IBIS eyes up to",
-        "> DDR4-4400 stay only just above the 180 mV screen. At `1.20 V` that holds for DDR4-3200, while the rates above it and the",
-        "> conservative `1.45 pF` eyes fall below.",
+        f"> Crosstalk: KiSI finds up to {XT * 100:.0f} % backward crosstalk on the command/address nets (35 ps edge, all neighbours",
+        f"> summed). Taken off both sides of an eye at its peak, that is {2 * xt_mv(1.20):.0f} mV at `1.20 V` and {2 * xt_mv(1.35):.0f} mV at `1.35 V`. The",
+        f"> 180 mV screen then still holds up to **{name(top_12)}** at `1.20 V` and up to **{name(top_135)}** at `1.35 V`",
+        f"> ({name(top_ll)} with low-loss laminate). The rates above it pass only without crosstalk.",
         "",
         "## Summary tiers",
         "",
         "| Tier | Target speed | Recommended mode | PCB channel outlook |",
         "| --- | --- | --- | --- |",
-        "| **Sweet spot** | **DDR4-3600 - 3800** | `1.35 V`, `1T` or `2T`/GDM, 1DPC | Wide open CA (`> 400 mV`), `CK0` (`359-385 mV`), and `DQ` (`~578 mV`, `0.81-0.82 UI`) even on standard FR-4 |",
-        "| **High OC** | **DDR4-4000** | `1.35 V`, `2T` / Gear Down Mode, 1DPC | Solid channel headroom (`410 mV` CA IBIS, `353 mV` CK0, `574 mV` DQ, `+376 ps` 2T timing margin) |",
-        "| **Limit zone** | **DDR4-4266 - 4400** | `1.35-1.40 V`, `2T`/GDM, low-loss laminate preferred | Standard FR-4 (`tan d = 0.020`) approaches `0.50 UI` on the conservative `1.45 pF` model; low-loss laminate (`tan d = 0.008`) boosts CA/CK0 margin |",
+        f"| **JEDEC** | **DDR4-3200** | `1.20 V`, 1DPC | CA `{by[3200]['ca_ibis_120']:.0f} mV`, `{by[3200]['left_120']:.0f} mV` after crosstalk |",
+        f"| **With crosstalk** | **up to {name(top_135)}** | `1.35 V`, `2T`/GDM, 1DPC | CA at least `{min(r['left_135'] for r in rows if r['mt'] <= top_135) if top_135 else 0:.0f} mV` after crosstalk (screen 180 mV) |",
+        f"| **Without crosstalk only** | **above that, up to DDR4-{rows[-1]['mt']}** | `1.35 V`, `2T`/GDM, low-loss laminate | CA `{rows[-1]['ca_ibis_135']:.0f} mV` before and `{rows[-1]['left_135']:.0f} mV` after crosstalk at the top rate: not to be counted on |",
         "",
         "## Routed-board sweep (DDR4-3200 baseline through DDR4-4400)",
         "",
         "Threshold screen: `2 x AC90 = 180 mV` and `>= 0.50 UI` width. Worst routed CA-to-CK0 skew is",
-        f"`{skew_ps:.1f} ps` (`A13` at `U4`).",
+        f"`{skew_ps:.1f} ps` (`{skew_net}` at `{skew_ref}`).",
         "",
-        "| Data rate | `f_CK` | CA IBIS `1.20 V` (FR-4) | CA IBIS `1.35 V` (FR-4) | CA IBIS `1.35 V` (Low-Loss) | CA `1.45 pF` `1.20 V` | `CK0` `1.20 V` / `1.35 V` (FR-4) | `CK0` `1.35 V` (Low-Loss) | `DQ` Write `1.35 V` |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Data rate | `f_CK` | CA IBIS `1.20 V` (FR-4) | CA IBIS `1.35 V` (FR-4) | after crosstalk, `1.35 V` | CA IBIS `1.35 V` (Low-Loss) | CA `1.2 pF` `1.20 V` | `CK0` `1.20 V` / `1.35 V` (FR-4) | `CK0` `1.35 V` (Low-Loss) | `DQ` Write `1.35 V` |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         md.append(
             f"| **DDR4-{r['mt']}** | {r['f_ck']:.2f} GHz | "
             f"{r['ca_ibis_120']:.0f} mV ({r['ca_ibis_120_w']:.2f} UI) | "
             f"{r['ca_ibis_135']:.0f} mV ({r['ca_ibis_135_w']:.2f} UI) | "
+            f"{r['left_135']:.0f} mV | "
             f"{r['ca_ibis_135_ll']:.0f} mV ({r['ca_ibis_135_ll_w']:.2f} UI) | "
             f"{r['ca_lump_120']:.0f} mV ({r['ca_lump_w']:.2f} UI) | "
             f"{r['ck_120']:.0f} / {r['ck_135']:.0f} mV | "
@@ -484,15 +510,20 @@ def main():
         "",
         "Because the fly-by bus spans `~244-257 mm` across the 11.2 mm pitch DRAM array, switching from `1T`",
         "to `2T` (or enabling Gear Down Mode on platforms that support it) adds an extra half-to-full clock",
-        "window on CA and removes CA timing as a bottleneck well past `DDR4-4000`.",
+        "window on CA. With crosstalk `1T` is tight even at DDR4-3200.",
         "",
-        "| Data rate | `1T` margin (`1.20 V`) | `1T` margin (`1.35 V`) | `2T` margin (`1.20 V`) | `2T` margin (`1.35 V`) |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "The margin is half the eye width at `2 x AC90` minus the largest skew against the clock. The setup and hold",
+        "times of the DRAM (40 and 65 ps at DDR4-3200) still have to fit inside it. The last two columns use the width",
+        "that is left with the crosstalk taken off the eye.",
+        "",
+        "| Data rate | `1T` (`1.20 V`) | `1T` (`1.35 V`) | `2T` (`1.20 V`) | `2T` (`1.35 V`) | `1T` (`1.35 V`) with crosstalk | `2T` (`1.35 V`) with crosstalk |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         md.append(
             f"| DDR4-{r['mt']} | {r['m1t_120']:+.0f} ps | {r['m1t_135']:+.0f} ps | "
-            f"{r['m2t_120']:+.0f} ps | {r['m2t_135']:+.0f} ps |"
+            f"{r['m2t_120']:+.0f} ps | {r['m2t_135']:+.0f} ps | "
+            f"{'closed' if r['x1t_135'] is None else '%+.0f ps' % r['x1t_135']} | {'closed' if r['x2t_135'] is None else '%+.0f ps' % r['x2t_135']} |"
         )
 
     md += [
@@ -501,8 +532,8 @@ def main():
         "",
         "## Practical hardware & BIOS guidelines for overclocking",
         "",
-        "1. **PCB laminate choice:** Standard mid-Tg FR-4 (`tan d ~ 0.020`) already carries strong simulated",
-        "   margin through `DDR4-3800/4000`. If targeting `DDR4-4266+`, specify a lower-loss laminate",
+        f"1. **PCB laminate choice:** Standard mid-Tg FR-4 (`tan d ~ 0.020`) holds the screen with crosstalk up to",
+        f"   `{name(top_135)}` in this model. For more margin specify a lower-loss laminate",
         "   (e.g. Isola FR408HR, ITEQ IT-180A, or TUC TU-872SLK, `tan d <= 0.010`) and confirm pressed",
         "   thickness and impedance coupons per [stackup-and-rules.md](stackup-and-rules.md).",
         "2. **MLCC voltage rating at `1.35-1.45 V`:** Populate all `0402 100n` / `1u` and `0603 10u` decoupling",
@@ -523,6 +554,32 @@ def main():
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "overclocking.md"), "w") as fp:
         fp.write("\n".join(md) + "\n")
+    global JOB
+    JOB = (data, ibis, skew_ps)
+    with multiprocessing.get_context("fork").Pool(4) as pool:
+        sweep = pool.map(volt_point, [(mt, v) for v in VOLTS for mt in SPEEDS_MT[1:]], chunksize=1)
+    tops = {}
+    for v in VOLTS:
+        good = [q[0] for q in sweep if q[1] == v and q[3] >= 2 * AC_MV]
+        bad = [q[0] for q in sweep if q[1] == v and q[3] < 2 * AC_MV]
+        tops[v] = max([g for g in good if not bad or g < min(bad)], default=3200)
+    vt = ["", "## What a higher voltage gives", "",
+          "Eye and crosstalk grow with the supply, the input level of the DRAM (180 mV) does not. The table is the command eye with the",
+          "crosstalk taken off, standard FR-4, and the 2T margin against the clock with crosstalk.", "",
+          "| Data rate | " + " | ".join("%.2f V" % v for v in VOLTS) + " |", "| --- |" + " ---: |" * len(VOLTS)]
+    for mt in SPEEDS_MT[1:]:
+        c = [next(q for q in sweep if q[:2] == (mt, v)) for v in VOLTS]
+        vt.append("| DDR4-%d | " % mt + " | ".join("%.0f mV, %s%s" % (q[3], "closed" if q[4] is None else "%+.0f ps" % q[4], "" if q[3] >= 2 * AC_MV else " (fails)") for q in c) + " |")
+    vt.append("| **Highest rate with every rate below it passing** | " + " | ".join("**DDR4-%d**" % tops[v] for v in VOLTS) + " |")
+    vt += ["", "**1.50 V is the absolute maximum of the DRAM, not a setting to use.** 1.45 V leaves 50 mV for overshoot and is the most this page",
+           "counts on; it shortens the life of the parts and needs airflow. The mainboard decides whether these voltages can be set.",
+           "The supply copper carries all of them, see [power-integrity.md](power-integrity.md)."]
+    path = os.path.join(DOCS, "overclocking.md")
+    text = open(path).read()
+    i = text.index("## Practical hardware")
+    open(path, "w").write(text[:i].rstrip("\n") + "\n" + "\n".join(vt) + "\n\n" + text[i:])
+    json.dump({"rows": rows, "voltage": sweep, "tops": {"%.2f" % v: t for v, t in tops.items()}, "skew_ps": skew_ps, "skew_at": [skew_net, skew_ref], "holds_with_crosstalk": {"1.20": top_12, "1.35": top_135, "1.35 low loss": top_ll}},
+              open(os.path.join(DOCS, "si", "overclock.json"), "w"), indent=1)
     print(f"wrote docs/overclocking.md + 3 SVGs (worst 4000 MT/s eye: {net4k}@{dram4k} {h4k:.0f} mV)")
 
 

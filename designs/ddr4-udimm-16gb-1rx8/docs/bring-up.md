@@ -4,14 +4,14 @@
 
 - **Dimensions & thickness:** verify overall outline (`133.35 × 31.25 mm`) and finished PCB thickness (`1.40 ± 0.10 mm`, JEDEC MO-309) with calibrated calipers against a known-good DDR4 UDIMM.
 - **Key, latch & bevel:** verify key notch position/width/depth, side latch notches, contact edge rise, `30°` mating bevel, and hard-gold finger plating. Dry-fit the bare board in an unpowered spare DDR4 socket without force.
-- **Impedance coupons:** review the fabricator's TDR coupon report against [stackup-and-rules.md](stackup-and-rules.md) (`50 ohm ± 10%` CA/CK, `40 ohm ± 10%` DQ/DM, `78–80 ohm ± 10%` differential DQS).
+- **Impedance coupons:** review the fabricator's TDR coupon report against [stackup-and-rules.md](stackup-and-rules.md) (`50 ohm ± 10%` CA/CK, `40 ohm ± 10%` DQ/DM, `78 to 80 ohm ± 10%` differential DQS).
 - **Bare-board continuity:** spot-check finger-to-pad continuity and open-circuit isolation between adjacent fingers and across `VDD`, `VPP`, `VTT`, `VREFCA`, `VDDSPD`, and `GND`.
 
 ## 2. First-article assembly & bench power checks
 
 1. **Visual & X-ray inspection:** verify A1 orientation and ball-reflow quality on all eight FBGA-78 DRAMs (`U1..U4`, `U6..U9`), `U5` SPD EEPROM, `R1..R8` (`240 ohm 1%` ZQ), `R9..R34` (`39 ohm 1%` VTT), `R35/R36` (`36 ohm 1%` CK0), `R37` (`75 ohm 1%` CK1), and all decoupling/return capacitors.
 2. **Cold resistance check:** measure rail-to-GND and rail-to-rail resistance on `VDD` (`1.2 V`), `VPP` (`2.5 V`), `VTT` (`0.6 V`), `VREFCA` (`0.6 V`), and `VDDSPD` (`2.5 V`), accounting for bulk MLCC charging. Confirm no dead shorts (`< 5 ohm`) before powering.
-3. **SPD programming & verification:** program the `DDR4-2666` (`DMRD-U16G1R8-2666`) image first per [spd-programming.md](spd-programming.md), read back all 512 bytes, and verify CRC bytes `126–127` and `254–255`.
+3. **SPD programming & verification:** program the `DDR4-2666` (`DMRD-U16G1R8-2666`) image first per [spd-programming.md](spd-programming.md), read back all 512 bytes, and verify CRC bytes `126 to 127` and `254 to 255`.
 
 ## 3. Motherboard bring-up (Gigabyte Z370P D3 / DDR4 platform)
 

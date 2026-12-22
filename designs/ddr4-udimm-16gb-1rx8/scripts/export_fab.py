@@ -158,7 +158,7 @@ PANEL_NOTES = """===============================================================
    - 100% electrical netlist test against ddr4_udimm_16gb_1rx8-panel.d356.
 """
 
-FAB_README = """# Production Package — DDR4 UDIMM 16 GB 1Rx8
+FAB_README = """# Production Package, DDR4 UDIMM 16 GB 1Rx8
 
 Ready-to-quote fabrication and SMT assembly outputs exported from
 [ddr4_udimm_16gb_1rx8.kicad_pcb](../hardware/ddr4_udimm_16gb_1rx8.kicad_pcb) and
@@ -169,7 +169,7 @@ Ready-to-quote fabrication and SMT assembly outputs exported from
 
 | File / folder | Purpose |
 | --- | --- |
-| [`ddr4_udimm_16gb_1rx8-jlcpcb-gerbers.zip`](ddr4_udimm_16gb_1rx8-jlcpcb-gerbers.zip) | **JLCPCB-ready ZIP**: strict RS-274X, Protel extensions (`.gtl`, `.g1`–`.g6`, `.gbl`, `.gts`/`.gbs`, `.gtp`/`.gbp`, `.gto`/`.gbo`, `.gm1`), merged Excellon `.drl`, no X2 / `.gbrjob` / `.txt` |
+| [`ddr4_udimm_16gb_1rx8-jlcpcb-gerbers.zip`](ddr4_udimm_16gb_1rx8-jlcpcb-gerbers.zip) | **JLCPCB-ready ZIP**: strict RS-274X, Protel extensions (`.gtl`, `.g1`-`.g6`, `.gbl`, `.gts`/`.gbs`, `.gtp`/`.gbp`, `.gto`/`.gbo`, `.gm1`), merged Excellon `.drl`, no X2 / `.gbrjob` / `.txt` |
 | [`ddr4_udimm_16gb_1rx8-bom-jlcpcb.csv`](ddr4_udimm_16gb_1rx8-bom-jlcpcb.csv) | **JLCPCB SMT BOM** (`Comment,Designator,Footprint,LCSC Part #`, 113 placed SMT parts matching CPL 1:1) |
 | [`ddr4_udimm_16gb_1rx8-cpl-jlcpcb.csv`](ddr4_udimm_16gb_1rx8-cpl-jlcpcb.csv) | Turn-key SMT Component Placement List (`Designator,Mid X,Mid Y,Layer,Rotation`, `J1` edge fingers excluded) |
 | [`ddr4_udimm_16gb_1rx8-gerbers.zip`](ddr4_udimm_16gb_1rx8-gerbers.zip) | General fab ZIP (Gerber X2 + `.gbrjob` + separate PTH/NPTH drills + `FAB-NOTES.txt`) |
@@ -196,18 +196,18 @@ Ready-to-quote fabrication and SMT assembly outputs exported from
 | --- | --- |
 | Layers & thickness | **8 layers**, **`1.40 mm ± 0.10 mm`** (JEDEC MO-309) |
 | Material & Tg | FR-4 `Tg >= 150 °C` (or low-loss `FR408HR`/`TU-872SLK` for `> 4000 MT/s` builds) |
-| Copper weight | **1 oz outer** (`F.Cu`/`B.Cu`), **0.5 oz inner** (`In1`–`In6`) |
+| Copper weight | **1 oz outer** (`F.Cu`/`B.Cu`), **0.5 oz inner** (`In1`-`In6`) |
 | Min trace / via | `0.10 mm / 0.10 mm`, `0.20 mm` drill / `0.40 mm` via pad (do not modify `0.10 mm` inner-plane clearances) |
 | Surface finish | **ENIG + Hard Gold fingers** (`>= 30 µin Au / 120 µin Ni`) |
-| Edge bevel | **30° bevel** on gold-finger mating edge (`0.25–0.35 mm` setback) |
-| Impedance control | **Yes** — `50 ohm ± 10%` CA/CK (`0.10 mm`), `40 ohm ± 10%` DQ/DM (`0.18/0.21 mm`), `78–80 ohm ± 10%` diff DQS (`0.175 mm` / `0.125 mm` gap) |
+| Edge bevel | **30° bevel** on gold-finger mating edge (`0.25 to 0.35 mm` setback) |
+| Impedance control | **Yes**, `50 ohm ± 10%` CA/CK (`0.10 mm`), `40 ohm ± 10%` DQ/DM (`0.18/0.21 mm`), `78 to 80 ohm ± 10%` diff DQS (`0.175 mm` / `0.125 mm` gap) |
 | Electrical test | **100% netlist test** against `ddr4_udimm_16gb_1rx8.d356` |
 
 > Request and approve the fabricator's pressed-thickness EQ and TDR coupon report before batch manufacturing.
 
 ## SMT assembly & bring-up notes
 
-1. **Stencil:** `0.10–0.12 mm` laser-cut stainless stencil with nano-coating recommended for `0.8 mm` FBGA-78 + `0402` passives.
+1. **Stencil:** `0.10 to 0.12 mm` laser-cut stainless stencil with nano-coating recommended for `0.8 mm` FBGA-78 + `0402` passives.
 2. **Gold finger protection:** `J1` (`DDR4_UDIMM_288`) is bare PCB copper/hard-gold (not a placed part); mask fingers with high-temp Kapton tape before paste printing/reflow.
 3. **Inspection:** Check A1 orientation on `U1..U4`, `U6..U9` and `U5` (`34AA04-I/ST`) against `assembly-top.pdf` and `assembly-bottom.pdf`; perform **X-ray inspection** on all 8 FBGA-78 DRAMs (see [assembly.md](../docs/assembly.md)).
 4. **SPD & qualification:** Flash the `DDR4-2666` or `DDR4-3200` image from `../spd/` per [spd-programming.md](../docs/spd-programming.md) and execute [bring-up.md](../docs/bring-up.md).

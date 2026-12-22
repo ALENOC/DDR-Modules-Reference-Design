@@ -13,7 +13,7 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
 | DDR_DATA | 72 | 72 / 0 / 0 | 36 to 44 | 0.79 to 0.88 | 16.0 to 36.8 | - |
-| DDR_STROBE | 8 | 8 / 0 / 0 | 76 to 78 | 0.85 to 0.86 | 26.0 to 32.1 | 0.0 to 1.0 |
+| DDR_STROBE | 8 | 8 / 0 / 0 | 75 to 78 | 0.85 to 0.86 | 26.0 to 32.7 | 0.0 to 1.4 |
 | DDR_CMD | 27 | 0 / 0 / 27 | 49 to 53 | 0.00 to 0.00 | 8.3 to 13.5 | - |
 | DDR_CLK | 1 | 0 / 0 / 1 | 96 to 96 | 0.00 to 0.00 | 15.3 to 15.3 | - |
 
@@ -38,8 +38,8 @@ The generic CA and CK eye verdicts are excluded from board sign-off.
 | A4 | BG0 | 11.7 | 1.8 |
 | A10 | ACT_N | 11.6 | 1.8 |
 | A7 | A1 | 11.5 | 4.9 |
-| ACT_N | CKE0 | 10.6 | 1.9 |
-| BA1 | A12 | 10.5 | 1.0 |
+| ACT_N | CKE0 | 10.6 | 1.8 |
+| BA1 | A12 | 10.6 | 1.8 |
 | BG0 | A4 | 10.4 | 1.3 |
 | A12 | BA1 | 10.3 | 1.3 |
 | A16_RAS_N | CS0_N | 9.7 | 1.1 |

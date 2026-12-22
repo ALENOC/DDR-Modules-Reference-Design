@@ -26,6 +26,7 @@ import pcbnew as P
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import design as D  # noqa: E402
+from ddrgen import rings
 import gen_pcb  # noqa: E402
 
 LAYERS = {P.F_Cu: "F.Cu", P.In2_Cu: "In2.Cu", P.In4_Cu: "In4.Cu", P.In5_Cu: "In5.Cu", P.B_Cu: "B.Cu"}
@@ -186,7 +187,8 @@ def main():
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(D.HERE), "docs",
                                                             "flyby-sections.json")
     board = P.LoadBoard(board_path)
-    nets, stubs = {}, {}
+    rings.check(board, set(D.CA_FLYBY))
+    nets, stubs, taps = {}, {}, {}
     for net in D.CA_FLYBY:
         adj = net_graph(board, net)
         nodes = chain(net)
@@ -228,11 +230,20 @@ def main():
                 paths[k - 1] = a[:ja]
                 paths[k] = b[inb[va[ja]]:]
         nets[net] = {k: (runs_of(e) if e is not None else None) for k, e in enumerate(paths)}
+        # way from the chain to the ball: the via of the DRAM and its dog-bone
+        taps[net] = {}
+        for k in range(1, len(nodes) - 1 if nodes[-1][0] == "pad" and nodes[-1][1][0] == "R" else len(nodes)):
+            if nodes[k][0] != "via":
+                continue                                    # the chain runs over the ball itself
+            ref = D.FLYBY_ORDER[k - 1]
+            ball = [b for b, n in D.BY_REF[ref].pins.items() if n == net][0]
+            way = shortest(adj, nodes[k], ("pad", ref, ball))
+            taps[net][k] = [["via", 0.0]] + (runs_of(way) if way else [])
         if st:
             stubs[net] = st
     with open(out, "w") as f:
         json.dump({"order": ["J1"] + D.FLYBY_ORDER + ["term"], "source": "board", "nets": nets,
-                   "stubs": stubs}, f, indent=0)
+                   "stubs": stubs, "taps": taps}, f, indent=0)
     opens = sorted(f"{n} {k}" for n, s in nets.items() for k, v in s.items() if v is None)
     print(f"{len(nets)} fly-by nets, segments with no chain path: {', '.join(opens) or 'none'}")
     for n, s in stubs.items():

@@ -1,0 +1,62 @@
+[
+ {
+  "supply": "VDD 1.2 V",
+  "net": "VDD",
+  "amps": 2.2725853658536637,
+  "drop_mv": 3.2610083282142797,
+  "limit_mv": 24,
+  "at": "U1.E8",
+  "via_a": 0.11324895669560611,
+  "via_share": 0.18573580770101858,
+  "track_a": 0.11324895669665061,
+  "track_share": 0.15209201447755838,
+  "feed_a": 0.11324895669617738,
+  "ok": true,
+  "basis": "8 DRAMs at IDD7 (167 mA each, bank interleave read at DDR4-3200) plus all 64 data lines low into 48 ohm"
+ },
+ {
+  "supply": "VPP 2.5 V",
+  "net": "VPP",
+  "amps": 0.2400000000000001,
+  "drop_mv": 28.99623717770061,
+  "limit_mv": 50,
+  "at": "U1.B1",
+  "via_a": 0.2250000000000449,
+  "via_share": 0.3690149379924392,
+  "track_a": 0.225000000000045,
+  "track_share": 0.6693460429352022,
+  "feed_a": 0.05348852673204025,
+  "ok": true,
+  "basis": "30 mA per DRAM, a refresh burst; the data sheet lists 3 to 6 mA on average"
+ },
+ {
+  "supply": "VTT 0.6 V",
+  "net": "VTT",
+  "amps": 0.2136986301369862,
+  "drop_mv": 8.960975922812235,
+  "limit_mv": 30,
+  "at": "R31.2",
+  "via_a": 0.0980717214827938,
+  "via_share": 0.160844134319012,
+  "track_a": 0.21369863013696616,
+  "track_share": 0.08935537618465705,
+  "feed_a": 0.11562690865417236,
+  "ok": true,
+  "basis": "all 26 terminated lines at the same level, 0.6 V over 34 plus 39 ohm"
+ },
+ {
+  "supply": "GND",
+  "net": "GND",
+  "amps": 2.512585365853659,
+  "drop_mv": 0.49113833194826795,
+  "limit_mv": 12,
+  "at": "U8.K9",
+  "via_a": 0.010614309654613772,
+  "via_share": 0.01740817252901808,
+  "track_a": 0.01961576046364931,
+  "track_share": 0.04354357663881168,
+  "feed_a": 0.03234371230034809,
+  "ok": true,
+  "basis": "return current of VDD and VPP"
+ }
+]

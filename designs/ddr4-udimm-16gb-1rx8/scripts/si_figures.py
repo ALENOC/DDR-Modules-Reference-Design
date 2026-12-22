@@ -130,10 +130,10 @@ def eye_figure(data, rate, path):
     drv = FB.Driver()
     labels = data["order"][1:-1]
     worst = None
-    for net, sections in chains(data).items():
+    for net in chains(data):
         if net not in D.CA_TERMINATED:
             continue
-        fb = FB.FlyBy(sections=sections, layers=S.LAYERS, stubs=S.stubs_of(data, net))
+        fb = S.model(data, net)
         res, spu = FB.eyes(fb, drv, rate)
         for k in range(1, len(res) - 1):
             if worst is None or res[k][0] < worst[0]:
@@ -215,14 +215,13 @@ def eye_figure(data, rate, path):
 def ca_skew_figure(data, rate, path):
     drv = FB.Driver()
     ch = chains(data)
-    ck = [FB.arrivals(FB.FlyBy(sections=ch[n], layers=S.LAYERS, r_term=S.CK_RTERM,
-                               stubs=S.stubs_of(data, n)), drv, rate) for n in ("CK0_P", "CK0_N")]
+    ck = [FB.arrivals(S.model(data, n, r_term=S.CK_RTERM), drv, rate) for n in ("CK0_P", "CK0_N")]
     t_ck = [(a + b) / 2 for a, b in zip(*ck)]
     rows = {}
     for net, sections in ch.items():
         if net not in D.CA_TERMINATED:
             continue
-        t = FB.arrivals(FB.FlyBy(sections=sections, layers=S.LAYERS, stubs=S.stubs_of(data, net)), drv, rate)
+        t = FB.arrivals(S.model(data, net), drv, rate)
         rows[net] = (hop_layer(sections), [(t[k] - t_ck[k]) * 1e12 for k in range(1, len(t) - 1)])
     labels = data["order"][1:-1]
     top = max(10.0, math.ceil(max(abs(x) for _, r in rows.values() for x in r) / 5 + 0.5) * 5)

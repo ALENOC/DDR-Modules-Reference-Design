@@ -34,7 +34,8 @@ kicad-cli pcb drc --refill-zones --save-board --schematic-parity --severity-all 
   --format json -o "$ROUTE_DRC" "$PCB"
 python3 "$SCRIPTS/clean_tracks.py" "$PCB" "$PCB" --unused-vias "$ROUTE_DRC"
 python3 "$SCRIPTS/remove_silkscreen.py" "$PCB" "$PCB"
-python3 "$SCRIPTS/fill_zones.py" "$PCB"
+# CKE0 bump, VPP feed and bus, steps of the matched nets, module name on the silkscreen (stores the fills too)
+python3 "$SCRIPTS/finish_board.py" "$PCB"
 kicad-cli sch erc --exit-code-violations --severity-all -o ../docs/erc.rpt "$HW/$PRJ.kicad_sch"
 kicad-cli pcb drc --exit-code-violations --schematic-parity --severity-all -o ../docs/drc.rpt "$PCB"
 grep -E "^\*\* Found|^\[" ../docs/drc.rpt | sed 's/:.*//' | sort | uniq -c
@@ -50,6 +51,7 @@ else
 fi
 python3 "$SCRIPTS/si_figures.py"
 python3 "$SCRIPTS/si_pdn.py"
+python3 "$SCRIPTS/power_dc.py"
 if [[ -f "../models/ibis/as4c1g16d4a-ibis.ibs" ]]; then
   python3 "$SCRIPTS/si_ibis.py"
   python3 "$SCRIPTS/si_overclock.py"

@@ -4,17 +4,17 @@
 <path d="M70.0 355.0 L735.0 355.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
 <text x="62.0" y="359.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0</text>
 <path d="M70.0 305.0 L735.0 305.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="309.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.25</text>
+<text x="62.0" y="309.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.333333</text>
 <path d="M70.0 255.0 L735.0 255.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="259.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.5</text>
+<text x="62.0" y="259.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.666667</text>
 <path d="M70.0 205.0 L735.0 205.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="209.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.75</text>
+<text x="62.0" y="209.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1</text>
 <path d="M70.0 155.0 L735.0 155.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="159.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1</text>
+<text x="62.0" y="159.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1.33333</text>
 <path d="M70.0 105.0 L735.0 105.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="109.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1.25</text>
+<text x="62.0" y="109.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1.66667</text>
 <path d="M70.0 55.0 L735.0 55.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
-<text x="62.0" y="59.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1.5</text>
+<text x="62.0" y="59.0" font-size="12" text-anchor="end" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">2</text>
 <path d="M118.7 55.0 L118.7 355.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
 <text x="118.7" y="373.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">DQS0</text>
 <path d="M199.8 55.0 L199.8 355.0" fill="none" stroke="#e3e3e3" stroke-width="1.0"/>
@@ -36,20 +36,20 @@
 <text x="18" y="205.0" font-size="13" text-anchor="middle" fill="#222222" transform="rotate(-90 18 205.0)" font-family="Helvetica, Arial, sans-serif">absolute skew between P and N (ps)</text>
 <text x="380.0" y="22.0" font-size="15" text-anchor="middle" font-weight="bold" fill="#222222" font-family="Helvetica, Arial, sans-serif">DQS intra-pair skew, KiSI lane check</text>
 <text x="380.0" y="42.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">KiSI limit 15.62 ps</text>
-<rect x="97.6" y="349.0" width="42.2" height="6.0" fill="#1f77b4"/>
-<text x="118.7" y="342.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.03</text>
-<rect x="178.7" y="315.2" width="42.2" height="39.8" fill="#1f77b4"/>
-<text x="199.8" y="308.2" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.20</text>
-<rect x="259.8" y="349.3" width="42.2" height="5.7" fill="#1f77b4"/>
-<text x="280.9" y="342.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.03</text>
-<rect x="340.9" y="321.6" width="42.2" height="33.4" fill="#1f77b4"/>
-<text x="362.0" y="314.6" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.17</text>
-<rect x="422.0" y="164.9" width="42.2" height="190.1" fill="#1f77b4"/>
-<text x="443.0" y="157.9" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.95</text>
-<rect x="503.1" y="284.8" width="42.2" height="70.2" fill="#1f77b4"/>
-<text x="524.1" y="277.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.35</text>
-<rect x="584.2" y="161.9" width="42.2" height="193.1" fill="#1f77b4"/>
-<text x="605.2" y="154.9" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.97</text>
-<rect x="665.3" y="298.0" width="42.2" height="57.0" fill="#1f77b4"/>
-<text x="686.3" y="291.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.29</text>
+<rect x="97.6" y="350.5" width="42.2" height="4.5" fill="#1f77b4"/>
+<text x="118.7" y="343.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.03</text>
+<rect x="178.7" y="323.0" width="42.2" height="32.0" fill="#1f77b4"/>
+<text x="199.8" y="316.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.21</text>
+<rect x="259.8" y="179.3" width="42.2" height="175.7" fill="#1f77b4"/>
+<text x="280.9" y="172.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1.17</text>
+<rect x="340.9" y="149.9" width="42.2" height="205.1" fill="#1f77b4"/>
+<text x="362.0" y="142.9" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">1.37</text>
+<rect x="422.0" y="212.5" width="42.2" height="142.5" fill="#1f77b4"/>
+<text x="443.0" y="205.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.95</text>
+<rect x="503.1" y="302.3" width="42.2" height="52.7" fill="#1f77b4"/>
+<text x="524.1" y="295.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.35</text>
+<rect x="584.2" y="210.2" width="42.2" height="144.8" fill="#1f77b4"/>
+<text x="605.2" y="203.2" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.97</text>
+<rect x="665.3" y="226.2" width="42.2" height="128.8" fill="#1f77b4"/>
+<text x="686.3" y="219.2" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.86</text>
 </svg>

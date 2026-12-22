@@ -40,8 +40,22 @@ AC_MV = {1.333e9: 100, 1.6e9: 90}   # JESD79-4 CA AC input level, DDR4-2666 uses
 CK_RTERM = 36.0     # each clock leg ends in 36 ohm to the AC coupled common node
 
 
+C_PAD = 0.07        # pF, ball pad over the ground plane; the via and the dog-bone of each DRAM come from the board
+
+
 def stubs_of(data, net):
-    return {int(k): v for k, v in data.get("stubs", {}).get(net, {}).items()}
+    """Copper between the chain and the ball of each DRAM: a long stub if there is one, its via and its dog-bone."""
+    out = {int(k): list(v) for k, v in data.get("stubs", {}).get(net, {}).items()}
+    for k, v in data.get("taps", {}).get(net, {}).items():
+        out[int(k)] = out.get(int(k), []) + v
+    return out
+
+
+def model(data, net, **kw):
+    """Fly-by model of a routed net."""
+    secs = data["nets"][net]
+    return FB.FlyBy(sections=[secs[k] for k in sorted(secs, key=int)], layers=kw.pop("layers", LAYERS), c_node_pf=C_PAD,
+                    stubs=stubs_of(data, net), **kw)
 
 
 def clock_section(data, drv):
@@ -67,15 +81,8 @@ def clock_section(data, drv):
         if any(x is None for sec in secs for x in sec):
             out.append(f"| CK{k_} | | not fully routed | | | |")
             continue
-        net = p
         labels = data["order"][1:-1]
-        loads = None
-        kw = {"loads": loads} if loads else {}
-        fbp = FB.FlyBy(sections=secs[0], layers=LAYERS, r_term=CK_RTERM, stubs=stubs_of(data, p), **kw)
-        net = n
-        loads = None
-        kw = {"loads": loads} if loads else {}
-        fbn = FB.FlyBy(sections=secs[1], layers=LAYERS, r_term=CK_RTERM, stubs=stubs_of(data, n), **kw)
+        fbp, fbn = (model(data, x, r_term=CK_RTERM) for x in (p, n))
         for rate in (1.333e9, 1.6e9):
             thr = 2 * AC_MV[rate] / 1000
             res = FB.clock_diff(fbp, fbn, drv, rate, thr)
@@ -97,9 +104,7 @@ def arrival_section(data, drv, widths, rate):
         sd = data["nets"].get(leg)
         if not sd or any(v is None for v in sd.values()):
             return ["", "## CA arrival against CK0", "", "CK0 is not fully routed."]
-        fb = FB.FlyBy(sections=[sd[k] for k in sorted(sd, key=int)], layers=LAYERS, r_term=CK_RTERM,
-                      stubs=stubs_of(data, leg))
-        ck.append(FB.arrivals(fb, drv, rate))
+        ck.append(FB.arrivals(model(data, leg, r_term=CK_RTERM), drv, rate))
     t_ck = [(a + b) / 2 for a, b in zip(*ck)]
     labels = data["order"][1:-1]
     out = ["", f"## CA arrival against CK0 (DDR4-{round(2e-6 * rate)})", "",
@@ -116,9 +121,7 @@ def arrival_section(data, drv, widths, rate):
         if any(v is None for v in secs.values()):
             out.append(f"| {net} | not a fly-by chain | | | |")
             continue
-        fb = FB.FlyBy(sections=[secs[k] for k in sorted(secs, key=int)], layers=LAYERS,
-                      stubs=stubs_of(data, net))
-        t = FB.arrivals(fb, drv, rate)
+        t = FB.arrivals(model(data, net), drv, rate)
         sk = [(t[k] - t_ck[k]) * 1e12 for k in range(1, len(t) - 1)]
         i = int(np.argmax(np.abs(sk)))
         half = widths.get(net, 0) * ui * 1e12 / 2
@@ -142,11 +145,9 @@ def main():
         if any(secs[str(k)] is None for k in ks):
             rows.append((net, None))
             continue
-        sections = [secs[str(k)] for k in ks]
         for rate in (1.333e9, 1.6e9):
             for rin in (math.inf, 39.0):
-                fb = FB.FlyBy(sections=sections, layers=LAYERS, r_in=rin, stubs=stubs_of(data, net))
-                res, spu = FB.eyes(fb, drv, rate)
+                res, spu = FB.eyes(model(data, net, r_in=rin), drv, rate)
                 h = [r[0] for r in res[1:-1]]          # DRAM nodes only
                 widths = []
                 need = 2 * AC_MV[rate] / 1000
@@ -165,8 +166,8 @@ def main():
            "`scripts/flyby_sections.py` reads from the board copper. A DRAM that hangs on a stub",
            "(copper shared by the segments before and after it) is modelled at the end of that stub.",
            "Model: lossy RLGC lines per routed layer run (KiSI field solver impedances of the",
-           "0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.25 pF pad and fan-out per",
-           "DRAM, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace",
+           "0.1 mm tracks), 0.3 pF per via, 1.2 pF DRAM input plus 0.07 pF ball pad behind the via and the",
+           "dog-bone of each DRAM as routed, 39 ohm to VTT at the far end, 34 ohm driver behind a 45 ohm motherboard trace",
            "(500 ps, 1 dB at Nyquist), Gaussian edge 150 ps (20 to 80 %). Worst case (peak",
            "distortion) eye, no jitter, no crosstalk, no equalisation. The 1.2 pF input",
            "load comes from KiSI's DDR4 CA profile. The clock uses a differential model.",

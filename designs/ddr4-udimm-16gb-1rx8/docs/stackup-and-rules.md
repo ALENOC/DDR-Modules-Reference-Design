@@ -53,12 +53,12 @@ Before releasing gerbers to a board house (e.g. JLCPCB custom 8-layer 1.40 mm, P
 | --- | --- |
 | Finished board thickness | `1.40 mm ± 0.10 mm` (JEDEC MO-309 UDIMM edge-connector compatibility) |
 | Layer count & base material | 8 layers, Tg >= 150 °C FR-4 (e.g. Shengyi S1000-2M / Isola FR408HR / equivalent low-loss mid-Tg) |
-| Copper weight | Outer (`F.Cu`/`B.Cu`) 1 oz finished (`35 µm`); inner planes/signals (`In1`–`In6`) 0.5 oz (`15.2–17.5 µm`) |
+| Copper weight | Outer (`F.Cu`/`B.Cu`) 1 oz finished (`35 µm`); inner planes/signals (`In1`-`In6`) 0.5 oz (`15.2 to 17.5 µm`) |
 | Minimum feature / via | `0.10 mm / 0.10 mm` trace/space (including inner-plane antipad webs); `0.20 mm` drill / `0.40 mm` pad through-vias |
-| Edge-connector fingers | Hard gold (`>= 0.76 µm` / 30 µin Au over `>= 3 µm` Ni) with `30°` mating bevel (`0.25–0.35 mm` setback); ENIG on SMD pads |
+| Edge-connector fingers | Hard gold (`>= 0.76 µm` / 30 µin Au over `>= 3 µm` Ni) with `30°` mating bevel (`0.25 to 0.35 mm` setback); ENIG on SMD pads |
 | Impedance coupon 1 (CA/CK SE) | `50 ohm ± 10%` on `In2.Cu` (`ref In1`), `In4.Cu` (`ref In3`), `In5.Cu` (`ref In6`), and `F.Cu`/`B.Cu` (`ref In1`/`In6`) at `0.10 mm` width (fab may trim outer/inner width ±0.015 mm on coupon) |
 | Impedance coupon 2 (DQ/DM SE) | `40 ohm ± 10%` on `F.Cu`/`B.Cu` (`0.18 mm` nominal) and `In4.Cu` (`0.21 mm` nominal) |
-| Impedance coupon 3 (DQS Diff) | `78–80 ohm ± 10%` differential on `B.Cu` (`0.175 mm` width, `0.125 mm` gap / `0.30 mm` pitch) |
+| Impedance coupon 3 (DQS Diff) | `78 to 80 ohm ± 10%` differential on `B.Cu` (`0.175 mm` width, `0.125 mm` gap / `0.30 mm` pitch) |
 
 ## Fabricator review
 
