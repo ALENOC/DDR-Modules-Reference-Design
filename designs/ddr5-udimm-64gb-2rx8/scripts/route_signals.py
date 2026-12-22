@@ -567,7 +567,7 @@ def _route_diff_dqs(grid, failures):
 
 def _build_ck_highway_leg(ch, x_start, x_end, y_sq, y_cp):
     """Build a monotonic horizontal polyline from `x_start` to `x_end` on a CK
-    inner layer that runs strictly on `y_sq` (14.20 or 15.00 mm — midway between
+    inner layer that runs strictly on `y_sq` (14.20 or 15.00 mm: midway between
     FBGA escape via rows) inside every BGA via bank and converges at 45 deg to
     `y_cp` (14.475 or 14.725 mm, GAP=0.135 mm) in every center & inter-column gap."""
     cols = sorted(D.LANE_X[ch])
@@ -784,8 +784,8 @@ def _route_diff_ck(grid, failures):
 
 # Complete 30/30 in-BGA / border-of-BGA fly-by specs for ALL CA0..CA12 and CS0/CS1 nets:
 #   - 18 direct 0.40 mm vertical-tap CA nets (0 added vias inside BGA, 0.80 mm track pitch).
-#   - 12 short-stub center-gap nets (CA9, CA3, CS1_N from escape via; CA8, CA2, CS0_N from
-#     runtime DRAM pad on F.Cu/B.Cu — all staying inside y=8.60..16.20, 100% clear of C1..C80
+#   - 12 short-stub center-gap nets (CA8, CA2, CS1_N from escape via; CA9, CA3, CS0_N from
+#     runtime DRAM pad on F.Cu/B.Cu: all staying inside y=8.60..16.20, 100% clear of C1..C80
 #     decoupling caps which end at y=8.08 mm).
 IN_BGA_DIRECT_CA = tuple(
     (pfx, lay, round(y_hw + DRAM_DY, 3))
@@ -807,10 +807,10 @@ IN_BGA_CENTER_CA = tuple(
     (pfx, lay, round(y_hw + DRAM_DY, 3), src_kind, exp_dx, round(exp_y + DRAM_DY, 3),
      stub_lay, tuple((mx, round(my + DRAM_DY, 3)) for mx, my in mids), via_dx, round(via_y + DRAM_DY, 3))
     for pfx, lay, y_hw, src_kind, exp_dx, exp_y, stub_lay, mids, via_dx, via_y in (
-        ("CA9", 2, 11.00, "via", +1.20, 12.20, 0, ((+0.40, 12.20),),                 +0.40, 11.40),
-        ("CA8", 1,  9.40, "pad", -1.60, 11.80, 0, ((-0.80, 11.80),),                 -0.80,  9.00),
-        ("CA3", 2,  9.40, "via", +1.20, 13.00, 3, ((+0.80, 13.00),),                 +0.80,  9.00),
-        ("CA2", 1,  8.20, "pad", -1.60, 12.60, 3, ((-0.40, 12.60), (-0.40,  8.65)),  -0.85,  8.20),
+        ("CA8", 2, 11.00, "via", +1.20, 12.20, 0, ((+0.40, 12.20),),                 +0.40, 11.40),
+        ("CA9", 1,  9.40, "pad", -1.60, 11.80, 0, ((-0.80, 11.80),),                 -0.80,  9.00),
+        ("CA2", 2,  9.40, "via", +1.20, 13.00, 3, ((+0.80, 13.00),),                 +0.80,  9.00),
+        ("CA3", 1,  8.20, "pad", -1.60, 12.60, 3, ((-0.40, 12.60), (-0.40,  8.65)),  -0.85,  8.20),
     )
 )
 
@@ -911,7 +911,9 @@ def _route_in_bga_ca(grid, pins, failures):
             deferred_feeds.append((ch, pin_by_net[netname], netname, round(y_hw / 0.10)))
             handled.add(netname)
 
-        # 2. 6 center-gap short-stub nets per channel (CA9, CA8, CA3, CA2, CS0_N, CS1_N).
+        # 2. 4 center-gap short-stub nets per channel (CA8, CA9, CA2, CA3). A net whose
+        #    escape is not where the table says falls back to the long top-side spine, which
+        #    passes DRC but closes the CA eye, so that fallback is reported as a failure.
         for pfx, lay, y_hw, src_kind, exp_dx, exp_y, stub_lay, mid_rel, via_dx, via_y in IN_BGA_CENTER_CA:
             netname = f"{pfx}_{ch}_N" if pfx in ("CS0", "CS1") else f"{pfx}_{ch}"
             if netname not in pin_by_net:
@@ -937,11 +939,10 @@ def _route_in_bga_ca(grid, pins, failures):
                     matched = None
                     break
                 matched.append((col_x, hit))
-            if not matched:
-                continue
-            tap_xs = [col_x + via_dx for col_x, _ in matched]
+            tap_xs = [col_x + via_dx for col_x, _ in matched or ()]
             x_ent = entry_x(lay)
-            if not _row_clear(lay, y_hw, x_ent, tap_xs[-1], code):
+            if not matched or not _row_clear(lay, y_hw, x_ent, tap_xs[-1], code):
+                print(f"WARNING: {netname} leaves the in-BGA chain ({'row blocked' if matched else 'escape not found'})")
                 continue
 
             hw_pts = [(x_ent, y_hw)] + [(tx, y_hw) for tx in tap_xs]

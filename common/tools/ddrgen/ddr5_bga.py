@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from ddrgen.kicad import num, q
+from ddrgen.models3d import URI
 from ddrgen.pinouts import ddr5_x8_fbga82 as X8
 
 NAME = "DDR5_FBGA-82_9x11.3mm_P0.8mm"
@@ -28,6 +29,7 @@ def write_footprint(path):
         x, y = X8.ball_offset(ball)
         out.append(f'  (pad {q(ball)} smd circle (at {num(x)} {num(y)}) (size 0.40 0.40) '
                    '(layers "F.Cu" "F.Mask" "F.Paste"))')
-    out.append(")")
+    out += [f'  (model "{URI}{NAME}.step"',
+            '    (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))', ")"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(out) + "\n")

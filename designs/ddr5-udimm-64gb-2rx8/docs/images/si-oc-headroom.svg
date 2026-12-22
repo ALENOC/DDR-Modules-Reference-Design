@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440">
+<defs><clipPath id="p"><rect x="72" y="44" width="668" height="346"/></clipPath></defs>
+<rect width="760" height="440" fill="#ffffff"/>
+<text x="380.0" y="24.0" font-size="15" text-anchor="middle" font-weight="bold" fill="#222" font-family="Helvetica, Arial, sans-serif">DDR5 UDIMM 64 GB: signal levels against data rate at 1.35 V</text>
+<polyline points="100.6,44 100.6,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="100.6" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">5600</text>
+<polyline points="177.0,44 177.0,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="177.0" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">6000</text>
+<polyline points="253.3,44 253.3,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="253.3" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">6400</text>
+<polyline points="329.7,44 329.7,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="329.7" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">6800</text>
+<polyline points="406.0,44 406.0,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="406.0" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">7200</text>
+<polyline points="482.3,44 482.3,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="482.3" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">7600</text>
+<polyline points="558.7,44 558.7,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="558.7" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">8000</text>
+<polyline points="635.0,44 635.0,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="635.0" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">8400</text>
+<polyline points="711.4,44 711.4,390" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="711.4" y="407.0" font-size="12" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">8800</text>
+<polyline points="72,390.0 740,390.0" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="394.0" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">0</text>
+<polyline points="72,355.4 740,355.4" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="359.4" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">100</text>
+<polyline points="72,320.8 740,320.8" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="324.8" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">200</text>
+<polyline points="72,286.2 740,286.2" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="290.2" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">300</text>
+<polyline points="72,251.6 740,251.6" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="255.6" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">400</text>
+<polyline points="72,217.0 740,217.0" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="221.0" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">500</text>
+<polyline points="72,182.4 740,182.4" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="186.4" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">600</text>
+<polyline points="72,147.8 740,147.8" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="151.8" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">700</text>
+<polyline points="72,113.2 740,113.2" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="117.2" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">800</text>
+<polyline points="72,78.6 740,78.6" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="82.6" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">900</text>
+<polyline points="72,44.0 740,44.0" fill="none" stroke-opacity="1.0" stroke="#e2e2e2" stroke-width="1"/>
+<text x="65.0" y="48.0" font-size="12" text-anchor="end" fill="#222" font-family="Helvetica, Arial, sans-serif">1000</text>
+<rect x="72" y="44" width="668" height="346" fill="none" stroke="#555"/>
+<text x="406.0" y="428.0" font-size="13" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">data rate (MT/s)</text>
+<text x="18" y="217.0" font-size="13" text-anchor="middle" fill="#222" transform="rotate(-90 18 217.0)" font-family="Helvetica, Arial, sans-serif">worst case level (mV)</text>
+<polyline points="100.6,75.4 177.0,84.1 253.3,110.4 329.7,172.8 406.0,237.1 482.3,271.6 558.7,320.9 635.0,336.0 711.4,359.9" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="100.6" cy="75.4" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="177.0" cy="84.1" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="253.3" cy="110.4" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="329.7" cy="172.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="406.0" cy="237.1" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="482.3" cy="271.6" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="558.7" cy="320.9" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="635.0" cy="336.0" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="711.4" cy="359.9" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<polyline points="100.6,260.6 177.0,286.2 253.3,262.2 329.7,263.8 406.0,266.8 482.3,270.7 558.7,278.3 635.0,298.7 711.4,293.3" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="100.6" cy="260.6" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="177.0" cy="286.2" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="253.3" cy="262.2" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="329.7" cy="263.8" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="406.0" cy="266.8" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="482.3" cy="270.7" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="558.7" cy="278.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="635.0" cy="298.7" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="711.4" cy="293.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<polyline points="100.6,215.9 177.0,217.8 253.3,222.8 329.7,231.7 406.0,241.4 482.3,243.1 558.7,255.3 635.0,259.9 711.4,268.4" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="100.6" cy="215.9" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="177.0" cy="217.8" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="253.3" cy="222.8" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="329.7" cy="231.7" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="406.0" cy="241.4" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="482.3" cy="243.1" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="558.7" cy="255.3" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="635.0" cy="259.9" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="711.4" cy="268.4" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<polyline points="100.6,268.5 177.0,283.6 253.3,282.4 329.7,299.0 406.0,302.3 482.3,315.1 558.7,316.1 635.0,323.9 711.4,325.8" fill="none" stroke="#9467bd" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="100.6" cy="268.5" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="177.0" cy="283.6" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="253.3" cy="282.4" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="329.7" cy="299.0" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="406.0" cy="302.3" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="482.3" cy="315.1" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="558.7" cy="316.1" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="635.0" cy="323.9" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="711.4" cy="325.8" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<polyline points="100.6,348.5 177.0,355.4 253.3,355.4 329.7,355.4 406.0,355.4 482.3,355.4 558.7,355.4 635.0,355.4 711.4,355.4" fill="none" stroke="#d62728" stroke-width="1.6" stroke-opacity="1.0" stroke-dasharray="6 4" clip-path="url(#p)"/>
+<rect x="424" y="49" width="242" height="91" fill="#fff" fill-opacity="0.9" stroke="#ccc"/>
+<polyline points="430,58 454,58" fill="none" stroke-opacity="1.0" stroke="#ff7f0e" stroke-width="2.6"/>
+<text x="460.0" y="62.0" font-size="11.5" text-anchor="start" fill="#222" font-family="Helvetica, Arial, sans-serif">clock, differential peak to peak</text>
+<polyline points="430,75 454,75" fill="none" stroke-opacity="1.0" stroke="#2ca02c" stroke-width="2.6"/>
+<text x="460.0" y="79.0" font-size="11.5" text-anchor="start" fill="#222" font-family="Helvetica, Arial, sans-serif">CA eye height, 2N</text>
+<polyline points="430,92 454,92" fill="none" stroke-opacity="1.0" stroke="#1f77b4" stroke-width="2.6"/>
+<text x="460.0" y="96.0" font-size="11.5" text-anchor="start" fill="#222" font-family="Helvetica, Arial, sans-serif">DQ write eye, DFE</text>
+<polyline points="430,109 454,109" fill="none" stroke-opacity="1.0" stroke="#9467bd" stroke-width="2.6"/>
+<text x="460.0" y="113.0" font-size="11.5" text-anchor="start" fill="#222" font-family="Helvetica, Arial, sans-serif">DQ read eye, DFE</text>
+<polyline points="430,126 454,126" fill="none" stroke-opacity="1.0" stroke="#d62728" stroke-width="2.6" stroke-dasharray="6 4"/>
+<text x="460.0" y="130.0" font-size="11.5" text-anchor="start" fill="#222" font-family="Helvetica, Arial, sans-serif">clock limit VRx_CK</text>
+</svg>

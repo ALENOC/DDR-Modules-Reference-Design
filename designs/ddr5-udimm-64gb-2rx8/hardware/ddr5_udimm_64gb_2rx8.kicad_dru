@@ -1,6 +1,11 @@
 (version 1)
 (rule "copper to card edge"
-  (constraint edge_clearance (min 0.25)))
+  (constraint edge_clearance (min 0.25mm)))
 (rule "gold fingers to card edge"
-  (constraint edge_clearance (min 0.20))
-  (condition "A.Parent.Reference == 'J1'"))
+  (constraint edge_clearance (min 0.20mm))
+  (condition "A.Reference == 'J1' || B.Reference == 'J1'"))
+# widen_clock.py: the clock legs between the DRAMs use the 0.10 mm board minimum
+(rule "wide clock chain"
+  (layer inner)
+  (constraint clearance (min 0.10mm))
+  (condition "A.NetName == 'CK*' || B.NetName == 'CK*'"))

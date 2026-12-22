@@ -8,7 +8,7 @@ Runs after `repair_routes.py` on a DRC-clean `.kicad_pcb` to insert true
     (a single nearby via no longer disqualifies an entire 8 mm vertical run;
     accordions pack cleanly into every obstacle-free pocket on either side),
   - >= 3*W intra-lobe edge-to-edge gap (avoids capacitive self-shortcutting),
-  - three crosstalk-safe clearance tiers (0.28 / 0.22 / 0.18 mm — all >= 1.44x
+  - three crosstalk-safe clearance tiers (0.28 / 0.22 / 0.18 mm: all >= 1.44x
     the 0.125 mm DRC rule) checked exhaustively against foreign vias, pads,
     tracks, and own-net tracks,
   - electrical delay matching (6.13 ps/mm microstrip vs 6.76 ps/mm stripline

@@ -23,6 +23,8 @@ FP_R = "Resistor_SMD:R_0402_1005Metric"
 FP_C = "Capacitor_SMD:C_0402_1005Metric"
 POWER_NETS = ("VIN_BULK", "GND", "VDD", "VDDQ", "VPP")
 LANE_X = {"A": (9.0, 20.0, 31.0, 42.0), "B": (88.0, 99.0, 110.0, 121.0)}
+# byte lane at the far end of each CA, CK and CS fly-by chain (card edge centre outward)
+CHAIN_END = {"A": 0, "B": 3}
 DRAM_Y = 11.6
 CAP_Y = round(DRAM_Y - 7.4, 2)   # 4.2 mm (outer via @ 2.97 mm)
 ZQ_Y = round(DRAM_Y + 6.8, 2)    # 18.4 mm (opens 9.5 mm DQ/DM tuning bay)
@@ -61,7 +63,7 @@ def dram_net(name, channel, lane, rank):
     if name == "MIR":
         return "VDDQ" if rank else "GND"
     if name == "CA_ODT":
-        return "VDDQ" if lane == 3 else "GND"
+        return "VDDQ" if lane == CHAIN_END[channel] else "GND"
     if name == "ZQ":
         return f"ZQ_{channel}{lane}_R{rank}"
     if name == "DM_n":

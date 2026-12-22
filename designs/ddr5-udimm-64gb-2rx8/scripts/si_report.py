@@ -214,30 +214,12 @@ def main():
     for r in rows[:12]:
         lines.append(f"| {r['net']} | {r['worst_aggressor']} | {100*(r['next'] or 0):.1f} | {100*(r['fext'] or 0):.1f} |")
     lines.append("")
-    lines.append("The command/address buses dominate the crosstalk victims (CA12_A, CA2_A, CK0_A_N and "
-                 "neighbours at 5 to 10% of the swing). The CA lanes run close together through the "
-                 "reserved In2 lane; widening the lane pitch or adding a ground between aggressor and "
-                 "victim is the remediation.")
-    lines.append("")
-
     lines.append("## Pending")
     lines.append("")
-    lines.append("- Receiver eye and return loss: need DDR5 IBIS models for the SK hynix "
-                 "H5CG58MGBDX051 DRAM and the host controller; none are publicly redistributable, so "
-                 "the eye is not computed here.")
-    lines.append("- DQS-to-DQ spacing: resolved at the plane level. The 7.8% NEXT (DQS0_B_N from "
-                 "DQ4_B) came from the unshielded F.Cu J1 breakout above the In1/In8 GND pullback at "
-                 "y=78.55; extending both planes under the J1 breakout (stopping at y=80.25, i.e. "
-                 "0.50 mm short of the beveled card-edge ends at y=80.75, 1.00 mm at the centre edge "
-                 "y=81.25) dropped "
-                 "all eight DQS NEXT to <=0.57% (DQS0_B_N 0.56%, DQS2_B_N 0.57%). The worst NEXT "
-                 "overall is now CA8_B at 3.38% (aggressor RESET_N), a CA-group routing-geometry "
-                 "constraint rather than the J1 DQ column. Earlier routing-level remediations "
-                 "(halo +/-0.70 mm: 7.3% but 3 new DATA reds; halo to the J1 exit: 7.3% but +1 "
-                 "dangling via; escape-via corner bias: 3 unconnected pads) are superseded by the "
-                 "plane extension.")
-    lines.append("- CA fly-by eye: a dedicated fly-by model with the routed chain, package and "
-                 "controller models, and rank-specific terminations.")
+    lines.append("- Receiver eyes with vendor IBIS models of the DRAM and the controller. The eyes in "
+                 "[si-eye.md](si-eye.md) use the data sheet limits instead.")
+    lines.append("- The clock legs between the DRAMs are wider than the 75 ohm lead-in on purpose "
+                 "(`scripts/widen_clock.py`), which this geometry screen counts as an impedance deviation.")
     lines.append("- Measured stackup and impedance tolerance from the fabricator.")
     lines.append("")
 

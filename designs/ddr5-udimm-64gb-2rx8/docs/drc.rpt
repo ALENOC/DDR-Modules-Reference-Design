@@ -1,11 +1,71 @@
 ** Drc report for ddr5_udimm_64gb_2rx8.kicad_pcb **
-** Created on 2026-12-20T21:18:40 **
+** Created on 2026-12-21T23:19:17 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 47 DRC violations **
+** Found 60 DRC violations **
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(171.0000 mm, 61.6000 mm): Footprint U8
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(70.0000 mm, 61.6000 mm): Footprint U2
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(117.0000 mm, 58.0000 mm): Footprint U17
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(50.0000 mm, 81.2500 mm): Footprint J1
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(59.0000 mm, 61.6000 mm): Footprint U1
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(160.0000 mm, 61.6000 mm): Footprint U7
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(92.0000 mm, 61.6000 mm): Footprint U4
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(138.0000 mm, 61.6000 mm): Footprint U5
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(81.0000 mm, 61.6000 mm): Footprint U3
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(149.0000 mm, 61.6000 mm): Footprint U6
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(116.6000 mm, 63.4000 mm): Footprint U18
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(138.0000 mm, 61.6000 mm): Footprint U13
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(149.0000 mm, 61.6000 mm): Footprint U14
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(59.0000 mm, 61.6000 mm): Footprint U9
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(171.0000 mm, 61.6000 mm): Footprint U16
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(160.0000 mm, 61.6000 mm): Footprint U15
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(70.0000 mm, 61.6000 mm): Footprint U10
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(92.0000 mm, 61.6000 mm): Footprint U12
+[lib_footprint_issues]: The footprint library 'ddr5_modules' is not enabled in the current configuration
+    Local override; warning
+    @(81.0000 mm, 61.6000 mm): Footprint U11
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(68.8000 mm, 66.8000 mm): Via [ZQ_A1_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(169.8000 mm, 66.8000 mm): Via [ZQ_B3_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(78.2000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
@@ -47,22 +107,10 @@
     @(62.6000 mm, 60.4000 mm): Via [ALERT_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(156.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
     @(162.8000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(66.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(145.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
     @(72.8000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(88.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(94.8000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
@@ -80,34 +128,19 @@
     @(140.8000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(167.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(77.4000 mm, 57.2000 mm): Via [RESET_N] on F.Cu - B.Cu
+    @(147.8000 mm, 66.8000 mm): Via [ZQ_B1_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(158.8000 mm, 66.8000 mm): Via [ZQ_B2_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(79.8000 mm, 66.8000 mm): Via [ZQ_A2_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(147.8000 mm, 66.8000 mm): Via [ZQ_B1_R0] on F.Cu - B.Cu
+    @(136.8000 mm, 66.8000 mm): Via [ZQ_B0_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(57.8000 mm, 66.8000 mm): Via [ZQ_A0_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(79.8000 mm, 64.4000 mm): Via [DM2_A_N] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(90.8000 mm, 66.8000 mm): Via [ZQ_A3_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(136.8000 mm, 66.8000 mm): Via [ZQ_B0_R0] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(169.8000 mm, 66.8000 mm): Via [ZQ_B3_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(79.0000 mm, 61.2000 mm): Via [CS1_A_N] on F.Cu - B.Cu
@@ -132,6 +165,12 @@
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(169.0000 mm, 61.2000 mm): Via [CS1_B_N] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(79.8000 mm, 66.8000 mm): Via [ZQ_A2_R0] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(90.8000 mm, 66.8000 mm): Via [ZQ_A3_R0] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
     @(139.2000 mm, 66.8000 mm): Via [ZQ_B0_R1] on F.Cu - B.Cu

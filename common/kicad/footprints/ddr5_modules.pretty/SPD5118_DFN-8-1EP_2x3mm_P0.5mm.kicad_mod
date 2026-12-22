@@ -39,4 +39,6 @@
   (pad "" smd rect (at -0.35 0.35) (size 0.57 0.57) (layers "F.Paste"))
   (pad "" smd rect (at 0.35 -0.35) (size 0.57 0.57) (layers "F.Paste"))
   (pad "" smd rect (at 0.35 0.35) (size 0.57 0.57) (layers "F.Paste"))
+  (model "${KIPRJMOD}/../../../common/kicad/3dmodels/SPD5118_DFN-8-1EP_2x3mm_P0.5mm.step"
+    (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
 )

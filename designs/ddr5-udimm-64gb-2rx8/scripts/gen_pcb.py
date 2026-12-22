@@ -10,6 +10,7 @@ import pcbnew as P
 
 import design as D
 from ddrgen.ddr5_edge import draw_outline
+from ddrgen import models3d
 from ddrgen.kicad import find, find_all, parse, uid
 from gen_library import FP
 from gen_schematic import SHEETS
@@ -137,13 +138,17 @@ def write_project():
         ]
     path.write_text(json.dumps(data, indent=2) + "\n")
     rules = HW / f"{D.PROJECT}.kicad_dru"
-    if not rules.exists():
-        rules.write_text('''(version 1)
+    rules.write_text('''(version 1)
 (rule "copper to card edge"
-  (constraint edge_clearance (min 0.25)))
+  (constraint edge_clearance (min 0.25mm)))
 (rule "gold fingers to card edge"
-  (constraint edge_clearance (min 0.20))
-  (condition "A.Parent.Reference == 'J1'"))
+  (constraint edge_clearance (min 0.20mm))
+  (condition "A.Reference == 'J1' || B.Reference == 'J1'"))
+# widen_clock.py: the clock legs between the DRAMs use the 0.10 mm board minimum
+(rule "wide clock chain"
+  (layer inner)
+  (constraint clearance (min 0.10mm))
+  (condition "A.NetName == 'CK*' || B.NetName == 'CK*'"))
 ''')
 
 
@@ -153,6 +158,7 @@ def main():
     board.GetDesignSettings().SetBoardThickness(P.FromMM(D.EDGE.CARD_THICKNESS))
     draw_outline(board, origin=ORIGIN)
     place(board, read_nets())
+    models3d.attach(board)
     route(board, position)
     failures = route_signals(board, position(0, 0))
     log = D.HERE.parent / "docs" / "routing-log.txt"
