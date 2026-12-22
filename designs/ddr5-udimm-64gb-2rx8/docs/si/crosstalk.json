@@ -1,7 +1,7 @@
 {
   "critical": 14,
   "field_solver": {
-    "cross_sections": 886,
+    "cross_sections": 962,
     "cross_sections_field": 0,
     "target_length_coverage_pct": 0
   },
@@ -132,21 +132,6 @@
       "broadside_overlaps": 0,
       "critical": true,
       "differential": false,
-      "fext": 0.017000954190110572,
-      "fext_common": null,
-      "net": "CA8_B",
-      "next": 0.016713457000502266,
-      "next_common": null,
-      "partner": null,
-      "source": "field",
-      "unsolved_cross_sections": 0,
-      "worst_aggressor": "CA7_B",
-      "worst_aggressor_pair": null
-    },
-    {
-      "broadside_overlaps": 0,
-      "critical": true,
-      "differential": false,
       "fext": 0.016685795555990576,
       "fext_common": null,
       "net": "DM1_B_N",
@@ -156,6 +141,21 @@
       "source": "partly field",
       "unsolved_cross_sections": 0,
       "worst_aggressor": "DQ14_B",
+      "worst_aggressor_pair": null
+    },
+    {
+      "broadside_overlaps": 0,
+      "critical": true,
+      "differential": false,
+      "fext": 0.014567019515502577,
+      "fext_common": null,
+      "net": "CA8_B",
+      "next": 0.013875950318071692,
+      "next_common": null,
+      "partner": null,
+      "source": "field",
+      "unsolved_cross_sections": 0,
+      "worst_aggressor": "CA7_B",
       "worst_aggressor_pair": null
     },
     {
@@ -225,12 +225,12 @@
   "unsolved_critical_cross_sections": 1,
   "victims": 114,
   "field_solver_run": {
-    "planned": 35,
-    "from_cache": 26,
-    "solved_now": 9,
+    "planned": 33,
+    "from_cache": 33,
+    "solved_now": 0,
     "failed_now": 0,
     "not_solved": 0,
-    "seconds": 6.5,
-    "cache": "/home/ale/.cache/kisi/field-cache.json"
+    "seconds": 0,
+    "cache": "~/.cache/kisi/field-cache.json"
   }
 }

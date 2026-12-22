@@ -13,15 +13,15 @@ The routed channel meets every limit up to **DDR5-8400** at 1.35 V in 2N mode, o
 
 | Rate | Verdict | Clock p-p (limit) | CA eye 2N | Shared CA window | Per pin CA window | DQ write | DQ read | RTT_CA A / B |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| DDR5-5600 | passes | 909 mV (120) | 374 mV | +290 ps | +427 ps | 503 mV (0.78 UI) | 351 mV (0.75 UI) | 240 / 60 |
-| DDR5-6000 | passes | 884 mV (100) | 300 mV | +239 ps | +389 ps | 498 mV (0.75 UI) | 308 mV (0.78 UI) | 120 / 80 |
-| DDR5-6400 | passes | 808 mV (100) | 369 mV | +209 ps | +353 ps | 483 mV (0.72 UI) | 311 mV (0.73 UI) | 240 / 60 |
+| DDR5-5600 | passes | 911 mV (120) | 376 mV | +290 ps | +427 ps | 503 mV (0.78 UI) | 351 mV (0.75 UI) | 240 / 60 |
+| DDR5-6000 | passes | 885 mV (100) | 302 mV | +239 ps | +389 ps | 498 mV (0.75 UI) | 308 mV (0.78 UI) | 120 / 80 |
+| DDR5-6400 | passes | 808 mV (100) | 366 mV | +209 ps | +353 ps | 483 mV (0.72 UI) | 311 mV (0.73 UI) | 240 / 60 |
 | DDR5-6800 | passes | 628 mV (100) | 365 mV | +184 ps | +327 ps | 457 mV (0.70 UI) | 263 mV (0.70 UI) | 240 / 60 |
-| DDR5-7200 | passes | 442 mV (100) | 356 mV | +161 ps | +299 ps | 429 mV (0.69 UI) | 253 mV (0.69 UI) | 240 / 60 |
-| DDR5-7600 | passes | 342 mV (100) | 345 mV | +133 ps | +279 ps | 424 mV (0.69 UI) | 216 mV (0.72 UI) | 240 / 60 |
+| DDR5-7200 | passes | 443 mV (100) | 356 mV | +161 ps | +299 ps | 429 mV (0.69 UI) | 253 mV (0.69 UI) | 240 / 60 |
+| DDR5-7600 | passes | 343 mV (100) | 344 mV | +133 ps | +279 ps | 424 mV (0.69 UI) | 216 mV (0.72 UI) | 240 / 60 |
 | DDR5-8000 | passes | 200 mV (100) | 323 mV | +108 ps | +247 ps | 389 mV (0.67 UI) | 214 mV (0.70 UI) | 240 / 60 |
-| DDR5-8400 | passes | 156 mV (100) | 264 mV | +81 ps | +225 ps | 376 mV (0.67 UI) | 191 mV (0.72 UI) | 120 / 80 |
-| DDR5-8800 | fails | 87 mV (100) | 279 mV | +70 ps | +204 ps | 351 mV (0.67 UI) | 186 mV (0.67 UI) | 240 / 60 |
+| DDR5-8400 | passes | 157 mV (100) | 265 mV | +81 ps | +225 ps | 376 mV (0.67 UI) | 191 mV (0.72 UI) | 120 / 80 |
+| DDR5-8800 | fails | 87 mV (100) | 280 mV | +70 ps | +204 ps | 351 mV (0.67 UI) | 186 mV (0.67 UI) | 240 / 60 |
 
 ![Signal levels against data rate](images/si-oc-headroom.svg)
 
@@ -39,15 +39,15 @@ with slow packages reaches less than the table above.
 
 | Rate | Clock at 1.10 V | Clock at 1.35 V | 1.35 V, low-loss laminate | 12 ps package | 28 ps package | CA window at 1.10 V |
 |---|---:|---:|---:|---:|---:|---:|
-| DDR5-5600 | 741 mV | 909 mV | 947 mV | 938 mV | 918 mV | +279 ps |
-| DDR5-6000 | 720 mV | 884 mV | 926 mV | 884 mV | 868 mV | +237 ps |
-| DDR5-6400 | 659 mV | 808 mV | 852 mV | 805 mV | 566 mV | +209 ps |
-| DDR5-6800 | 511 mV | 628 mV | 659 mV | 760 mV | 295 mV | +174 ps |
-| DDR5-7200 | 360 mV | 442 mV | 464 mV | 685 mV | 168 mV | +144 ps |
-| DDR5-7600 | 279 mV | 342 mV | 361 mV | 596 mV | 118 mV | +121 ps |
-| DDR5-8000 | 163 mV | 200 mV | 211 mV | 419 mV | 55 mV | +100 ps |
-| DDR5-8400 | 127 mV | 156 mV | 165 mV | 341 mV | 42 mV | +77 ps |
-| DDR5-8800 | 71 mV | 87 mV | 92 mV | 211 mV | 18 mV | +62 ps |
+| DDR5-5600 | 742 mV | 911 mV | 949 mV | 940 mV | 919 mV | +279 ps |
+| DDR5-6000 | 721 mV | 885 mV | 927 mV | 886 mV | 868 mV | +237 ps |
+| DDR5-6400 | 658 mV | 808 mV | 851 mV | 806 mV | 566 mV | +209 ps |
+| DDR5-6800 | 511 mV | 628 mV | 658 mV | 759 mV | 295 mV | +174 ps |
+| DDR5-7200 | 361 mV | 443 mV | 465 mV | 685 mV | 169 mV | +144 ps |
+| DDR5-7600 | 280 mV | 343 mV | 363 mV | 598 mV | 119 mV | +121 ps |
+| DDR5-8000 | 163 mV | 200 mV | 212 mV | 422 mV | 55 mV | +100 ps |
+| DDR5-8400 | 128 mV | 157 mV | 166 mV | 343 mV | 42 mV | +77 ps |
+| DDR5-8800 | 71 mV | 87 mV | 92 mV | 212 mV | 18 mV | +62 ps |
 
 ## What the layout does for it
 

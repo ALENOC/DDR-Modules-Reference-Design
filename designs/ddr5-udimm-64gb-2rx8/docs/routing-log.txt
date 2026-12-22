@@ -16,3 +16,4 @@ Length tuning (tune_lengths.py v2.4):
   CA/CS Ch A (t_CK=231.3 ps): col-0 spread 369.5 -> 344.3 ps (3 meanders)
   CA/CS Ch B (t_CK=231.0 ps): col-0 spread 164.6 -> 163.4 ps (3 meanders)
 Clock widening (widen_clock.py): 253.7 mm of inner clock copper, 0.19 mm: 181.6 mm, 0.18 mm: 72.1 mm
+chamfer: 93 of 94 corners at 45 degrees

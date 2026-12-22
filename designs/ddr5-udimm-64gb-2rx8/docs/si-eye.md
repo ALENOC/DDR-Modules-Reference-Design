@@ -15,7 +15,7 @@ The CA_ODT straps put U1, U8, U9, U16 in termination Group B: the last DRAM of e
 
 | Mode | RTT_CA Group A / B (ohm) | Worst eye height | Worst net | Min width | Shared window | Per pin window |
 |---|---|---:|---|---:|---:|---:|
-| 2N (DDR5 power-up default) | 240 / 60 | 305 mV | CA3_A at U4 | 0.73 UI | +279 ps | +416 ps |
+| 2N (DDR5 power-up default) | 240 / 60 | 306 mV | CA3_B at U5 | 0.73 UI | +279 ps | +416 ps |
 | 1N | 480 / 80 | 76 mV | CA11_A at U2 | 0.00 UI | closed | closed |
 
 The windows are what is left after the 0.2 tCK mask when the CA eyes of all DRAMs are laid over the
@@ -25,7 +25,7 @@ clock of each DRAM: `shared` with one CA delay per subchannel, `per pin` when th
 
 ## Clock
 
-Smallest differential amplitude: 741 mV peak to peak (limit 120 mV), RTT_CK off / 40 ohm, largest P to N
+Smallest differential amplitude: 742 mV peak to peak (limit 120 mV), RTT_CK off / 40 ohm, largest P to N
 arrival difference 6.1 ps.
 
 ## Data, worst of all 64 bits and both ranks
@@ -45,29 +45,29 @@ arrival difference 6.1 ps.
 
 | Net | Worst height mV | Min width UI | Per pin window ps |
 |---|---:|---:|---:|
-| CA0_A | 316 | 0.84 | +489 |
-| CA1_A | 316 | 0.84 | +489 |
-| CA2_A | 309 | 0.77 | +429 |
-| CA3_A | 305 | 0.73 | +417 |
-| CA4_A | 316 | 0.84 | +478 |
-| CA5_A | 316 | 0.84 | +478 |
-| CA6_A | 316 | 0.84 | +479 |
-| CA7_A | 315 | 0.84 | +478 |
-| CA8_A | 311 | 0.83 | +448 |
-| CA9_A | 316 | 0.80 | +425 |
-| CA10_A | 316 | 0.83 | +477 |
+| CA0_A | 316 | 0.84 | +488 |
+| CA1_A | 316 | 0.84 | +488 |
+| CA2_A | 311 | 0.77 | +429 |
+| CA3_A | 306 | 0.73 | +417 |
+| CA4_A | 316 | 0.84 | +479 |
+| CA5_A | 316 | 0.86 | +488 |
+| CA6_A | 316 | 0.84 | +467 |
+| CA7_A | 315 | 0.84 | +477 |
+| CA8_A | 311 | 0.81 | +447 |
+| CA9_A | 316 | 0.80 | +426 |
+| CA10_A | 316 | 0.84 | +487 |
 | CA11_A | 309 | 0.78 | +416 |
-| CA12_A | 317 | 0.83 | +477 |
-| CA0_B | 316 | 0.84 | +496 |
+| CA12_A | 317 | 0.84 | +487 |
+| CA0_B | 316 | 0.84 | +495 |
 | CA1_B | 317 | 0.84 | +484 |
-| CA2_B | 312 | 0.78 | +443 |
-| CA3_B | 307 | 0.73 | +421 |
+| CA2_B | 313 | 0.78 | +443 |
+| CA3_B | 306 | 0.73 | +420 |
 | CA4_B | 316 | 0.84 | +484 |
-| CA5_B | 316 | 0.84 | +483 |
-| CA6_B | 316 | 0.84 | +496 |
+| CA5_B | 316 | 0.84 | +482 |
+| CA6_B | 316 | 0.84 | +495 |
 | CA7_B | 316 | 0.81 | +465 |
-| CA8_B | 314 | 0.78 | +430 |
-| CA9_B | 312 | 0.80 | +451 |
-| CA10_B | 316 | 0.84 | +484 |
-| CA11_B | 312 | 0.83 | +479 |
+| CA8_B | 314 | 0.80 | +441 |
+| CA9_B | 312 | 0.80 | +442 |
+| CA10_B | 316 | 0.84 | +485 |
+| CA11_B | 312 | 0.83 | +478 |
 | CA12_B | 316 | 0.84 | +484 |

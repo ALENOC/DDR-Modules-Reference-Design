@@ -6,14 +6,14 @@ Pre-production screening only: no measured stackup and no DDR5 IBIS models, so t
 
 ## Impedance screening
 
-Field solver covered 100% of the routed length over 636 field-solved cross sections (886 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
+Field solver covered 100% of the routed length over 712 field-solved cross sections (962 total). Targets are the kisi.json values; 'within 5%' is the share of the net length inside 5% of the target.
 
 | Class | nets | length (mm) | target (ohm) | within 5% | worst Z mean (ohm) |
 |---|---|---|---|---|---|
 | DDR5_DATA | 72 | 1812 | 40 | 77% | 44 |
 | DDR5_DQS (diff) | 16 | 434 | 75 | 74% | 79 |
-| DDR5_CK (diff) | 8 | 602 | 75 | 45% | 80 |
-| DDR5_CA | 30 | 2478 | 40 | 81% | 46 |
+| DDR5_CK (diff) | 8 | 601 | 75 | 45% | 80 |
+| DDR5_CA | 30 | 2469 | 40 | 80% | 46 |
 
 The differential CK and DQS classes sit above their 75 ohm target (worst Z mean 79 to 80 ohm); the routed legs are coupled (W/GAP tuned together), and the residual rise comes from solder-mask and adjacent-copper loading. The single-ended CA and DATA classes are near 40 to 55 ohm.
 
@@ -38,19 +38,19 @@ Total routed track length per clock leg. Intra-pair skew is the difference betwe
 
 | Pair | P leg (mm) | N leg (mm) | skew (mm) | skew (ps approx) |
 |---|---|---|---|---|
-| CK0_A | 72.2 | 72.2 | 0.0 | 0 |
-| CK0_B | 71.6 | 71.6 | 0.0 | 0 |
-| CK1_A | 70.7 | 70.7 | 0.0 | 0 |
-| CK1_B | 72.0 | 72.0 | 0.0 | 0 |
+| CK0_A | 72.1 | 72.1 | 0.0 | 0 |
+| CK0_B | 71.5 | 71.5 | 0.0 | 0 |
+| CK1_A | 70.6 | 70.6 | 0.0 | 0 |
+| CK1_B | 71.9 | 71.9 | 0.0 | 0 |
 
-All CK pairs are within 2 mm intra-pair skew (largest CK1_A at 0.0 mm).
+All CK pairs are within 2 mm intra-pair skew (largest CK1_B at 0.0 mm).
 
 ## CA fly-by routed lengths
 
 Total routed track length per command/address bus (the fly-by chain from the edge connector through the DRAM taps). The _A/_B suffix is the channel (0/1 are the ranks); the spread across a channel is the fly-by length mismatch the controller must absorb with the CA training.
 
-Channel A: 13 CA buses, 69 to 118 mm, spread 49 mm.
-Channel B: 13 CA buses, 62 to 92 mm, spread 30 mm.
+Channel A: 13 CA buses, 68 to 118 mm, spread 49 mm.
+Channel B: 13 CA buses, 62 to 91 mm, spread 29 mm.
 
 ## Worst crosstalk (KiSI scan)
 
@@ -66,8 +66,8 @@ NEXT (backward, near end) and FEXT (forward, far end) as fractions of the aggres
 | CA7_B | CA8_B | 2.1 | 2.0 |
 | DQ14_A | DM1_A_N | 1.9 | 1.6 |
 | DQ14_B | DM1_B_N | 1.8 | 1.8 |
-| CA8_B | CA7_B | 1.7 | 1.7 |
 | DM1_B_N | DQ14_B | 1.6 | 1.7 |
+| CA8_B | CA7_B | 1.4 | 1.5 |
 | DM2_B_N | DQ23_B | 0.7 | 1.4 |
 | DM1_A_N | DQ14_A | 1.2 | 1.4 |
 

@@ -18,6 +18,8 @@ python3 repair_routes.py
 python3 tune_lengths.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
 # Lower the impedance of the clock chains between the DRAMs (far end amplitude).
 python3 widen_clock.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
+# 45 degree pieces in place of the 90 degree corners, with the fills stored.
+python3 chamfer.py "$project.kicad_pcb" | tee -a ../docs/routing-log.txt
 # Deterministic UUIDs for every item so rebuilds are byte-stable.
 python3 normalize_uuids.py "$project.kicad_pcb"
 # Final verification reports.

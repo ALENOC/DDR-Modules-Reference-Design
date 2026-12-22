@@ -1,7 +1,7 @@
 {
   "entries": 4,
   "errors": [],
-  "file": "/home/ale/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kisi.json",
+  "file": "~/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kisi.json",
   "messages": [],
   "ok": true,
   "variant": {

@@ -4,46 +4,46 @@
     {
       "class": "DDR5_CA",
       "diff": false,
-      "length_mm": 2478.481109506285,
+      "length_mm": 2469.432892856789,
       "nets": 30,
       "rough_formula_mm": 0,
       "target_ohm": 40,
       "target_source": "user",
-      "within_5pct": 0.8062328993100594,
+      "within_5pct": 0.8038085069978209,
       "worst": [
         {
           "net": "CA6_B",
-          "within_5pct": 0.7582078911591745,
+          "within_5pct": 0.7570280382899642,
           "z_max": 238.34864687644514,
-          "z_mean": 45.962116215264146,
+          "z_mean": 45.97608564016572,
           "z_min": 12.994445945145422
         },
         {
           "net": "CA6_A",
-          "within_5pct": 0.8156045891851834,
+          "within_5pct": 0.8211124759152247,
           "z_max": 238.34864687644514,
-          "z_mean": 45.501037076335585,
+          "z_mean": 45.508224124708235,
           "z_min": 12.994445945145422
         },
         {
           "net": "CA9_B",
-          "within_5pct": 0.8571926157554756,
+          "within_5pct": 0.8531798054208517,
           "z_max": 238.34864687644514,
-          "z_mean": 44.90433948668998,
+          "z_mean": 44.96729895441093,
           "z_min": 12.994445945145422
         },
         {
           "net": "CA9_A",
-          "within_5pct": 0.7474090752541511,
+          "within_5pct": 0.7419353449029443,
           "z_max": 238.34864687644514,
-          "z_mean": 44.65555724881273,
+          "z_mean": 44.71810270774707,
           "z_min": 12.994445945145422
         },
         {
           "net": "CS0_A_N",
-          "within_5pct": 0.8768432172871149,
+          "within_5pct": 0.8699629758574079,
           "z_max": 238.34864687644514,
-          "z_mean": 42.66392254639217,
+          "z_mean": 42.703454071572246,
           "z_min": 12.994445945145422
         }
       ]
@@ -51,46 +51,46 @@
     {
       "class": "DDR5_CK",
       "diff": true,
-      "length_mm": 601.8175210702127,
+      "length_mm": 600.9681307356536,
       "nets": 8,
       "rough_formula_mm": 0,
       "target_ohm": 75,
       "target_source": "user",
-      "within_5pct": 0.45136687558983435,
+      "within_5pct": 0.45093008545085106,
       "worst": [
         {
           "net": "CK1_B_P",
-          "within_5pct": 0.38476190761792045,
+          "within_5pct": 0.3852234911875004,
           "z_max": 96.28128907419836,
-          "z_mean": 65.64535223539934,
+          "z_mean": 65.6435464698596,
           "z_min": 25.345840256669874
         },
         {
           "net": "CK1_A_P",
-          "within_5pct": 0.42260765099668374,
+          "within_5pct": 0.4239925287450795,
           "z_max": 96.28128907419836,
-          "z_mean": 66.63561261054431,
+          "z_mean": 66.37772355627597,
           "z_min": 25.345840256669874
         },
         {
           "net": "CK0_A_P",
-          "within_5pct": 0.40393441946406744,
+          "within_5pct": 0.4073084377027354,
           "z_max": 182.98648276980063,
-          "z_mean": 67.28016469040715,
+          "z_mean": 67.32973802255027,
           "z_min": 25.345840256669874
         },
         {
           "net": "CK0_B_P",
-          "within_5pct": 0.4455488219403262,
+          "within_5pct": 0.4400831476534737,
           "z_max": 182.98648276980063,
-          "z_mean": 68.2830534783114,
+          "z_mean": 68.17169019810996,
           "z_min": 25.345840256669874
         },
         {
           "net": "CK1_A_N",
-          "within_5pct": 0.5042064397686776,
+          "within_5pct": 0.5050285225641996,
           "z_max": 313.34010885390995,
-          "z_mean": 80.25877828702777,
+          "z_mean": 79.88006494244313,
           "z_min": 25.345840256669874
         }
       ]
@@ -193,18 +193,18 @@
   "config": {
     "entries": 4,
     "errors": [],
-    "file": "/home/ale/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kisi.json",
+    "file": "~/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kisi.json",
     "ok": true,
     "warnings": []
   },
   "field_solver": {
-    "cross_sections": 886,
-    "cross_sections_field": 636,
+    "cross_sections": 962,
+    "cross_sections_field": 712,
     "target_length_coverage_pct": 100
   },
-  "file": "/home/ale/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kicad_pcb",
+  "file": "~/Projects/DDR-Modules-Reference-Designs/designs/ddr5-udimm-64gb-2rx8/hardware/ddr5_udimm_64gb_2rx8.kicad_pcb",
   "layers": 10,
-  "models": "Impedance from Forstén's 2D field solver for 636 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
+  "models": "Impedance from Forstén's 2D field solver for 712 cross-sections (see field_solver: coverage), formula (Hammerstad-Jensen, Wheeler, conformal mapping for coplanar lines, IPC-2141) for the rest. Losses: Wheeler/Huray/Djordjevic-Sarkar.",
   "stackup": [
     {
       "cu_um": 35,
@@ -314,12 +314,12 @@
   "stackup_from_file": true,
   "warnings": [],
   "field_solver_run": {
-    "planned": 636,
-    "from_cache": 376,
-    "solved_now": 260,
+    "planned": 712,
+    "from_cache": 626,
+    "solved_now": 86,
     "failed_now": 0,
     "not_solved": 0,
-    "seconds": 54.2,
-    "cache": "/home/ale/.cache/kisi/field-cache.json"
+    "seconds": 16.3,
+    "cache": "~/.cache/kisi/field-cache.json"
   }
 }

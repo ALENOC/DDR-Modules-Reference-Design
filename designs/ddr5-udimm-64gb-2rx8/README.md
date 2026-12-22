@@ -1,5 +1,9 @@
 # DDR5 UDIMM 64 GB 2Rx8
 
+> [!WARNING]
+> **No warranty and no liability.** This design is provided "as is" and has not been built or measured. Use it, and the files in
+> `fab/`, at your own risk. See the [full notice](../../README.md) and section 6 of the [licence](../../LICENSE).
+
 Unbuffered, non-ECC 288-contact module with sixteen SK hynix 32 Gb x8 DRAMs (H5CG58MGBDX051) in two ranks, a
 Richtek RTQ5132 power management IC and a Renesas SPD5118 hub. The two 32-bit subchannels have their own clocks,
 chip selects and command/address buses. The base rate is DDR5-5600 at 1.10 V.
@@ -96,15 +100,15 @@ See [stackup and rules](docs/stackup-and-rules.md), [assembly](docs/assembly.md)
 
 ## Verification
 
-KiCad DRC: 0 errors, 0 unconnected pads, 0 schematic parity issues. The 60 remaining DRC entries are warnings: 41
-escape vias that serve one layer only and 19 library notes. ERC: 0 errors, 0 warnings.
+KiCad DRC: 0 errors, 0 unconnected pads, 0 schematic parity issues. The 41 remaining DRC entries are warnings for
+escape vias that serve one layer only. ERC: 0 errors, 0 warnings.
 [DRC](docs/drc.rpt) · [ERC](docs/erc.rpt) · [Routing log](docs/routing-log.txt) · [BOM](docs/bom.csv)
 
 | Simulation at DDR5-5600, 1.10 V | Result | Limit |
 | --- | ---: | ---: |
-| Worst command/address eye, 2N | 305 mV | 110 mV |
+| Worst command/address eye, 2N | 306 mV | 110 mV |
 | CA window common to all DRAMs of a subchannel, after the 0.2 tCK mask | +279 ps | 0 ps |
-| Smallest clock amplitude, differential peak to peak | 741 mV | 120 mV |
+| Smallest clock amplitude, differential peak to peak | 742 mV | 120 mV |
 | Clock P to N arrival difference | 6 ps | |
 | Worst DQ write eye, all 64 bits and both ranks, no DFE | 344 mV | 60 mV |
 | Worst DQ read eye, no DFE | 208 mV | 60 mV |
@@ -130,11 +134,11 @@ Simulated at 1.35 V, 2N, one DIMM per channel. Each rate is held against the dat
 
 | Rate | Clock p-p (limit) | CA eye | Common CA window | DQ write | DQ read | Outlook |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| **DDR5-6400** | 808 mV (100) | 369 mV | +209 ps | 483 mV | 311 mV | Wide margin |
-| **DDR5-7200** | 442 mV (100) | 356 mV | +161 ps | 429 mV | 253 mV | Wide margin |
+| **DDR5-6400** | 808 mV (100) | 366 mV | +209 ps | 483 mV | 311 mV | Wide margin |
+| **DDR5-7200** | 443 mV (100) | 356 mV | +161 ps | 429 mV | 253 mV | Wide margin |
 | **DDR5-8000** | 200 mV (100) | 323 mV | +108 ps | 389 mV | 214 mV | Passes, depends on the DRAM package |
-| **DDR5-8400** | 156 mV (100) | 264 mV | +81 ps | 376 mV | 191 mV | Highest passing rate |
-| **DDR5-8800** | 87 mV (100) | 279 mV | +70 ps | 351 mV | 186 mV | Clock too small, needs a clock driver (CUDIMM) |
+| **DDR5-8400** | 157 mV (100) | 265 mV | +81 ps | 376 mV | 191 mV | Highest passing rate |
+| **DDR5-8800** | 87 mV (100) | 280 mV | +70 ps | 351 mV | 186 mV | Clock too small, needs a clock driver (CUDIMM) |
 
 ![Signal levels against data rate](docs/images/si-oc-headroom.svg)
 

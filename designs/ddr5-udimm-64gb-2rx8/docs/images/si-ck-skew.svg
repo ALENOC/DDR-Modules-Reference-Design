@@ -46,8 +46,8 @@
 <rect x="654.2" y="224.4" width="26.0" height="15.6" fill="#ff7f0e"/>
 <text x="667.2" y="219.4" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
 <text x="667.2" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U15</text>
-<rect x="696.1" y="224.4" width="26.0" height="15.6" fill="#ff7f0e"/>
-<text x="709.1" y="219.4" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.7</text>
+<rect x="696.1" y="219.9" width="26.0" height="20.1" fill="#ff7f0e"/>
+<text x="709.1" y="214.9" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">+0.9</text>
 <text x="709.1" y="254.0" text-anchor="middle" font-size="9" font-family="Helvetica, Arial, sans-serif">U16</text>
-<text x="60" y="285" text-anchor="start" font-size="10" fill="#222222" font-family="Helvetica, Arial, sans-serif">max P-N skew 6.0 ps; within-net CK spread: CK0_A 235 ps; CK0_B 246 ps; CK1_A 241 ps; CK1_B 241 ps</text>
+<text x="60" y="285" text-anchor="start" font-size="10" fill="#222222" font-family="Helvetica, Arial, sans-serif">max P-N skew 6.0 ps; within-net CK spread: CK0_A 234 ps; CK0_B 245 ps; CK1_A 240 ps; CK1_B 240 ps</text>
 </svg>
