@@ -44,8 +44,8 @@
 <text x="280.9" y="342.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.03</text>
 <rect x="340.9" y="321.6" width="42.2" height="33.4" fill="#1f77b4"/>
 <text x="362.0" y="314.6" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.17</text>
-<rect x="422.0" y="290.3" width="42.2" height="64.7" fill="#1f77b4"/>
-<text x="443.0" y="283.3" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.32</text>
+<rect x="422.0" y="164.9" width="42.2" height="190.1" fill="#1f77b4"/>
+<text x="443.0" y="157.9" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.95</text>
 <rect x="503.1" y="284.8" width="42.2" height="70.2" fill="#1f77b4"/>
 <text x="524.1" y="277.8" font-size="12" text-anchor="middle" font-weight="normal" fill="#222222" font-family="Helvetica, Arial, sans-serif">0.35</text>
 <rect x="584.2" y="161.9" width="42.2" height="193.1" fill="#1f77b4"/>
