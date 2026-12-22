@@ -22,9 +22,61 @@ figure below comes from simulation of the routed copper. See the [bring-up proce
 | PMIC | U17, Richtek RTQ5132GQWF-310 | VDD 1.1 V, VDDQ 1.1 V, VPP 1.8 V, LDOs for the hub. Check the order code and MTP settings |
 | SPD hub | U18, Renesas SPD5118-Y1B000NCG8 | 1024 bytes, programmed per module |
 
-A replacement DRAM needs the same 82-ball pinout and a 32 Gb x8 die. Check its capacitance and package delay
-against the limits in [the eye report](docs/si-eye.md): the clock margin depends on both.
+Other DRAMs that fit the board are listed under [pin compatible DRAMs](#pin-compatible-drams).
 [Design notes and data sheets](docs/design-notes.md).
+
+## Pin compatible DRAMs
+
+Any DDR5 x8 part in the JEDEC MO-210 pattern (6 columns, rows A to N, 0.8 mm pitch) drops in without a board change. The
+78-ball version fits the same land pattern: the four extra balls of the 82-ball package are mechanical supports without a
+signal. Bodies up to 10.1 x 11 mm or 9 x 11.3 mm leave at least 0.7 mm to the next part.
+
+Fit sixteen parts of one type. The density of the DRAM sets the capacity of the module.
+
+| Module | Vendor | Part number | Speed | CL-tRCD-tRP | Package | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| **64 GB** (32 Gb) | SK hynix | **H5CG58MGBDX051** (fitted) | DDR5-5600 | 46-45-45 | 82 balls, 9 x 11.3 mm | [1] data sheet |
+| | SK hynix | H5CG58MHBDX051 | DDR5-6400 | 52-52-52 | 82 balls | [1] data sheet |
+| | SK hynix | H5CG58MKBDX051 | DDR5-7200 | 58-58-58 | 82 balls | [1] data sheet |
+| | SK hynix | H5CG58MMBDX051 | DDR5-8000 | 64-64-64 | 82 balls | [1] data sheet |
+| | Micron | MT60B4G8AT-64B:B | DDR5-6400 | check | 78 balls, 7.5 x 11.5 mm | [2] vendor catalog |
+| **48 GB** (24 Gb) | SK hynix | H5CGD8MGBDX021 | DDR5-5600 | check | 82 balls (part code) | [3] distributor |
+| | SK hynix | H5CGD8MHBDX021 | check | check | 82 balls (part code) | [4] teardown |
+| | Micron | MT60B3G8RW-56B:B | DDR5-5600 | check | 78 balls, 8 x 11 mm | [5] distributor, listed as obsolete |
+| | Micron | MT60B3G8RW-64B:B | DDR5-6400 | check | 78 balls, 8 x 11 mm | [6] distributor, listed as obsolete |
+| | Samsung | K4RHE086VB-BCWM | DDR5-5600 | check | 82 balls | [7] product list |
+| **32 GB** (16 Gb) | SK hynix | H5CG48AGBDX018 | DDR5-5600 | check | 82 balls, 9.5 x 11 mm | [8] distributor |
+| | Micron | MT60B2G8RZ-56B:D, also IT | DDR5-5600 | 46-45-45 | 78 balls, 7.5 x 11 mm | [9] data sheet |
+| | Micron | MT60B2G8RZ-64B:D, also IT | DDR5-6400 | 52-52-52 | 78 balls, 7.5 x 11 mm | [9] data sheet |
+| | Micron | MT60B2G8RZ-72B:D | DDR5-7200 | 58-58-58 | 78 balls, 7.5 x 11 mm | [9] data sheet, advance status |
+| | Samsung | K4RAH086VB-BCWM, -BIWM | DDR5-5600 | check | 82 balls | [7] product list |
+| | Samsung | K4RAH086VP-BCWM | DDR5-5600 | check | 82 balls | [7] product list |
+| | Samsung | K4RAH086VB-BCQK, -BIQK | DDR5-4800 | check | 82 balls | [7] product list |
+| | Nanya | NT5FF2048M8A3-Q5 | DDR5-5600 | check | 82 balls, 10.1 x 11 mm | [10] teardown |
+
+The ball map was compared signal by signal for the SK hynix 32 Gb and the Micron 16 Gb Rev D data sheets, and it is the
+same. For the other parts the match follows from the JEDEC package, so check the data sheet before an order. "check"
+means that the source does not give the value. The list holds the parts found with a public source in December 2026. No
+part number with such a source was found for a Samsung 32 Gb x8 die or for CXMT.
+
+What changes with another part:
+
+- **SPD:** the generator covers the 32 Gb SK hynix die at DDR5-5600. Another vendor or speed needs its own vendor ID, timings
+  and tRFC, and 16 or 24 Gb dies also need their own density byte. See [SPD programming](docs/spd-programming.md).
+- **Speed:** the eye and speed results below use the input capacitance and package delay of the fitted part. The clock margin
+  depends on both, so run `scripts/si_overclock.py` again with the values of the new part.
+- **Faster grades:** the module is laid out for DDR5-5600 and passes higher rates in simulation only.
+
+[1]: https://uttc.com.tw/wp-content/uploads/2026/01/DDR5_SDRAM_32Gb_M-die_Rev.1.2-1_H5CG58MHBDX051N.pdf
+[2]: https://www.micron.com/products/memory/dram-components/ddr5-sdram/part-catalog/part-detail/mt60b4g8at-64b-b
+[3]: https://www.fusionww.com/shop/product/4294210/H5CGD8MGBDX021N
+[4]: https://www.techinsights.com/blog/sk-hynix-h5cgd8mhbd-x021-d1a-euv-24gb-ddr5-dram-memory-floorplan-analysis
+[5]: https://www.digikey.com/en/products/detail/micron-technology-inc/MT60B3G8RW-56B-B/22041490
+[6]: https://www.digikey.ca/en/products/detail/micron-technology-inc/MT60B3G8RW-64B-B/22041429
+[7]: http://www.samsung.glochip.com/pd.jsp?fromMid=352&id=23
+[8]: https://www.lcsc.com/product-detail/C46552763.html
+[9]: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/7969/16gb-ddr5-sdram-dierevd.pdf
+[10]: https://www.techinsights.com/ko/node/59834
 
 ## KiCad and regeneration
 
