@@ -16,12 +16,12 @@ The supply is sound. That does not make the board usable: its command timing fai
 | Condition | Rail | Set to | Current | DC drop | Load step | Dip | Lowest voltage | Allowed | Supply via | Result |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | DDR4-2133, 1.20 V | VDD | 1.20 V | 5.2 A | 11 mV | 2.4 A | 13 mV | 1.176 V | 1.140 V | +2 K | ok |
-| JEDEC DDR4-3200 | VDD | 1.20 V | 7.8 A | 16 mV | 3.6 A | 20 mV | 1.165 V | 1.140 V | +4 K | ok |
+| JEDEC DDR4-3200 | VDD | 1.20 V | 7.8 A | 16 mV | 3.6 A | 20 mV | 1.164 V | 1.140 V | +4 K | ok |
 | DDR4-3200, 1.35 V | VDD | 1.35 V | 8.8 A | 18 mV | 4.1 A | 22 mV | 1.310 V | 1.283 V | +5 K | ok |
 
 ## Raising the voltage
 
-- Server boards run registered modules at 1.20 V, and the register is specified for 1.20 V only. The 1.35 V row shows what the copper
+- Server boards run registered modules at 1.20 V, and the register is specified for 1.14 to 1.26 V (JESD82-31A). The 1.35 V row shows what the copper
   carries. It is not a setting this module supports.
 - The absolute maximum of the DRAM is 1.50 V on VDD and 3.0 V on VPP.
 

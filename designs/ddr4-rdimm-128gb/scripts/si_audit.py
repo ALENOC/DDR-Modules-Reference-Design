@@ -1008,7 +1008,7 @@ TRACK_W = SF.TRACK_W
 
 def check7(data, flyby, check5_res):
     r = Result(7, "Impedance",
-               "loaded chain impedance within 15 % of the 39 ohm CA termination, loaded clock pair differential impedance "
+               "loaded chain impedance within 15 % of the 28.7 ohm CA termination, loaded clock pair differential impedance "
                "within 15 % of the 82 ohm termination (design rule)")
     lines = []
     for lay, m in _M.items():
@@ -1018,7 +1018,7 @@ def check7(data, flyby, check5_res):
     for row in flyby["ca"]:
         for rate in SF.RATES:
             zl = row[f"zl_{rate}"]
-            mism.append((abs(zl - 39.0) / 39.0, row["net"], row["side"], rate, zl))
+            mism.append((abs(zl - 28.7) / 28.7, row["net"], row["side"], rate, zl))
     cmism = []
     for p in check5_res.data["pairs"]:
         k = p["clock"]
@@ -1040,14 +1040,14 @@ def check7(data, flyby, check5_res):
     bad_ck = [m for m in cmism if m[0] > 0.15]
     r.fail(bool(bad_ca) or bool(bad_ck))
     r.value = (f"CA: {len(flyby['ca'])} complete chains, loaded Z "
-               f"{min((m[4] for m in mism), default=0):.1f} to {max((m[4] for m in mism), default=0):.1f} ohm vs 39 ohm, worst "
+               f"{min((m[4] for m in mism), default=0):.1f} to {max((m[4] for m in mism), default=0):.1f} ohm vs 28.7 ohm, worst "
                f"mismatch {worst_ca[0] * 100:.1f} % ({worst_ca[1]}/{worst_ca[2]} {worst_ca[3]}), {len(bad_ca)} chain/rate cases "
                f"over 15 %; clock: {len(cmism)} pairs, loaded Zdiff "
                + (", ".join(f"{m[1]} {m[3]:.0f} ohm" for m in cmism) or "n/a")
                + f" vs 82 ohm (unloaded " + (", ".join(f"{m[2]:.0f}" for m in cmism) or "n/a") + "), "
                f"{len(bad_ck)} over 15 %")
     for m in sorted(mism, reverse=True)[:5]:
-        r.worst.append(f"{m[1]}/{m[2]} at {m[3]}: loaded Z {m[4]:.1f} ohm, {m[0] * 100:.1f} % off 39 ohm")
+        r.worst.append(f"{m[1]}/{m[2]} at {m[3]}: loaded Z {m[4]:.1f} ohm, {m[0] * 100:.1f} % off 28.7 ohm")
     for m in sorted(cmism, reverse=True)[:4]:
         r.worst.append(f"{m[1]} pair: loaded Zdiff {m[3]:.0f} ohm (unloaded {m[2]:.0f}), {m[0] * 100:.1f} % off 82 ohm")
     r.data = {"single_ended": {lay: {"z0": m["z0"], "er_eff": m["er_eff"], "ps_per_mm": m["ps_per_mm"]} for lay, m in _M.items()},

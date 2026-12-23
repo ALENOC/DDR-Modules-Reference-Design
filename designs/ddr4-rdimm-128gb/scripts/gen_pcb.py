@@ -28,9 +28,11 @@ sys.path.insert(0, os.path.join(REPO, "common", "tools"))
 sys.path.insert(0, HERE)
 
 import design as D
+import finish_board
 import project
 import gen_schematic
 from ddrgen.kicad import uid, find, find_all, parse
+from ddrgen import label
 from ddrgen.viasites import dogbone, assign
 from ddrgen.pinouts import ddr4_udimm_288 as EDGE
 from ddrgen.pinouts import ddr4_rcd02_253 as RCD02
@@ -1326,7 +1328,7 @@ def place_passives(bd):
                 break
         put(part, res, f"ZQ {chip} d={math.hypot(res['x'] - bx, res['y'] - by):.1f}" if res else chip)
 
-    # ---- a) 64 x 39R terminations in the end strips
+    # ---- a) 64 x 28R7 terminations in the end strips
     rank0 = {"CS0_n", "CKE0", "ODT0"}
     term_table = []
     for side in ("L", "R"):
@@ -1937,6 +1939,10 @@ def strip_component_silk(bd):
           % n_items)
 
 
+# module name on the front, below the three parts in the middle of the card
+LABEL = finish_board.LABEL
+
+
 def main():
     """Build the board end to end: project files, netlist check, outline,
     placement, fan-out, planes, silkscreen, save, and stackup patch."""
@@ -1961,14 +1967,7 @@ def main():
     vtt_resistance(bd)
     print("fan-out vias: %d sites" % len(set(FANOUT.values())))
     strip_component_silk(bd)
-    t = P.PCB_TEXT(bd.b)
-    t.SetText(f"{D.TITLE}  rev {D.REVISION}  CERN-OHL-S-2.0")
-    t.SetLayer(P.B_SilkS)
-    t.SetPosition(pt(66.0, 3.0))
-    t.SetTextSize(P.VECTOR2I(mm(1.0), mm(1.0)))
-    t.SetTextThickness(mm(0.15))
-    t.SetMirrored(True)
-    bd.b.Add(t)
+    label.put(bd.b, LABEL)
     P.SaveBoard(PCB_PATH, bd.b)
     patch_stackup(PCB_PATH)
     print("board written to", PCB_PATH)

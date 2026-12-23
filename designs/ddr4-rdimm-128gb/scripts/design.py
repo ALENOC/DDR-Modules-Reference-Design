@@ -597,7 +597,7 @@ assert len(TERMINATIONS) == 64
 # QRST_n and DRAM_ALERT_n are never terminated
 assert not {t[1] for t in TERMINATIONS} & {"QRST_n", "DRAM_ALERT_n"}
 for _ref, _net, _side, _end, _ball in TERMINATIONS:
-    _add_r(_ref, "39R", _net, "VTT", "rcd", f"CA far-end 39R {_net} at {_end}")
+    _add_r(_ref, "28R7", _net, "VTT", "rcd", f"CA far-end 28R7 {_net} at {_end}")
 
 # 2. clock terminations: (ref, k, side, end_ref), 82R across each pair
 CLOCK_TERMINATIONS = []

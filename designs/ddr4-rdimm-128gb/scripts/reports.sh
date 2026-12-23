@@ -4,11 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 python3 gen_spd.py
+python3 chain_order.py
 python3 flyby_sections.py --chains <(python3 -c "import json; print(json.dumps(json.load(open('../hardware/routed_chains.json'))['chains']))")
 python3 si_flyby.py
 python3 si_pdn.py
 python3 si_crosstalk.py
 python3 si_overclock.py
+python3 power_review.py
 python3 si_report.py          # needs KiSI
 python3 si_figures.py
 python3 report.py

@@ -2,7 +2,7 @@
 
 Writes docs/flyby-sections.json for si_flyby.py and si_audit.py. A chain is a
 list of ref|ball pads: the register ball, the DRAM balls in fly-by order and, for
-a terminated net, pad 1 of the termination resistor (design.TERMINATIONS, 39R to
+a terminated net, pad 1 of the termination resistor (design.TERMINATIONS, 28R7 to
 VTT) or, for a clock pair, the 82R across P and N (design.CLOCK_TERMINATIONS).
 The chain order comes from --chains (routed_chains.json: "net/side" or
 "Y0_P" -> ["ref|ball", ...], the order route.py actually routed) when given,

@@ -242,8 +242,8 @@ def save_svg(f, z_vdd, zt_vdd, n_caps, path, step_a=3.62):
 # IDD4W 270 mA, line 3545: IDD2N 69 mA).
 VDD_NOM, VDD_TOL = 1.2, 0.05
 IDD4W_MA, IDD2N_MA, PKG_PER_RANK = 270.0, 69.0, 18
-# VTT: 64 terminations of 39 ohm to VTT 0.6 V behind the register driver (34 ohm assumed)
-R_TERM, R_DRV, VTT_NOM = 39.0, 34.0, 0.6
+# VTT: 64 terminations of 28.7 ohm to VTT 0.6 V behind the register driver (14 ohm, strong output)
+R_TERM, R_DRV, VTT_NOM = 28.7, 14.0, 0.6
 
 
 def board_vtt_regions(board, snap=0.6):
@@ -286,7 +286,7 @@ def vtt_dc(board):
     finally:
         G.VTT_REGIONS.clear()
         G.VTT_REGIONS.update(saved)
-    i_term = max(VTT_NOM, 1.2 - VTT_NOM) / (R_DRV + R_TERM)      # 0.6 V across driver + 39 ohm
+    i_term = max(VTT_NOM, 1.2 - VTT_NOM) / (R_DRV + R_TERM)      # 0.6 V across driver + 28.7 ohm
     out = {"print": buf.getvalue().strip(), "i_per_term_mA": i_term * 1e3, "regions": regions,
            "zone_outlines": nbox}
     for side in ("left", "right"):
@@ -411,7 +411,7 @@ def main():
             d = dc[side]
             lines.append(f"| {side} | {d['r_mohm']:.1f} | {d['squares']:.1f} | 32 | {dc['i_per_term_mA']:.1f} mA | "
                          f"{d['drop_worst_mV']:.2f} mV | {d['drop_uniform_mV']:.2f} mV |")
-    lines += ["", f"Current: 0.6 V across the 39 ohm termination and an assumed 34 ohm driver, {dc['i_per_term_mA']:.1f} mA per "
+    lines += ["", f"Current: 0.6 V across the 28.7 ohm termination and the 14 ohm strong output, {dc['i_per_term_mA']:.1f} mA per "
               "termination, all 64 in the same direction (static worst case); a side carries 32 of them. "
               f"VTT caps {vtt_c}, VPP caps {vpp_c}."]
     with open(os.path.join(out_dir, "si-pdn.md"), "w") as fp:

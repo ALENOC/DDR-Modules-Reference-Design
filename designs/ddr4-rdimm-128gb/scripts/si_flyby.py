@@ -7,7 +7,7 @@ sections from a board first (the same measurement flyby_sections.py does).
 Topology: the register U1 drives two symmetric chains, one through the chip
 columns left of the central bay (QA_*) and one through the columns right (QB_*),
 QRST_n and DRAM_ALERT_n on both. A terminated CA chain ends on pad 1 of its
-39 ohm resistor to VTT (0.6 V); a clock pair ends on its 82 ohm across P and N.
+28.7 ohm resistor to VTT (0.6 V); a clock pair ends on its 82 ohm across P and N.
 
 Model (all assumptions are listed in the report):
   * line parameters per layer come from the stackup in gen_pcb.STACKUP: IPC-2141
@@ -154,7 +154,7 @@ C_BALL_PF = 0.15      # ball, pad and dogbone at each DRAM (assumption)
 C_VIA_PF = 0.3        # per via (the FlyBy default)
 CTRL_SIGNALS = ("CS0_n", "CS1_n", "CKE0", "CKE1", "ODT0", "ODT1", "C0", "C1")
 V_TT = 0.6
-R_TERM = 39.0
+R_TERM = 28.7
 R_CK_LEG = 41.0       # 82 ohm across P/N = 41 ohm per leg to the odd-mode virtual ground
 T_DVAC = 120e-12      # s, time above VIHdiff(AC) for slew rates over 4 V/ns, DDR4 data sheets
 CK_THRESHOLD = 0.180  # V, VIHdiff(AC) = 2 x (VIH(AC) - VREF) from DDR4-2933 up, 0.200 below
@@ -404,7 +404,7 @@ def write_outputs(out, data, sim, extra):
         "  ADD/CMD 0.74 pF, line 1404 for CTRL 0.70 pF; the CI row is for the monolithic die with the package",
         "  de-embedded, so the two add) plus 0.15 pF ball and pad. 0.3 pF per via. No CA ODT.",
         "- Clock load: CCK 0.7 pF (line 1469) plus package 0.7 pF plus 0.15 pF.",
-        "- Terminations: CA 39 ohm to VTT 0.6 V at pad 1 of the resistor; clock 82 ohm across P/N, modelled as 41 ohm per leg to the",
+        "- Terminations: CA 28.7 ohm to VTT 0.6 V at pad 1 of the resistor; clock 82 ohm across P/N, modelled as 41 ohm per leg to the",
         "  odd-mode virtual ground.",
         "- Driver: 34 ohm, 150 ps edge (20 to 80 %), 1.2 V swing, 20 ps of package line, no host trace. Neither the JESD82-31A.01",
         "  text nor the Renesas 4RCD0232K sheet gives an output impedance, so these are assumptions.",
@@ -423,7 +423,7 @@ def write_outputs(out, data, sim, extra):
         lines.append(f"| {fam} | {rate} | {d['n']} | {d['h'] * 1000:.0f} mV | {d['h_chain']} | {d['w']:.2f} UI | "
                      f"{d['w_chain']} | {d['zl_min']:.1f} to {d['zl_max']:.1f} ohm | {d['h_pass']} / {d['n']} |")
     zs = [r["z_unloaded"] for r in sim["ca"]]
-    lines += ["", "Loaded line impedance against the 39 ohm termination (the routed runs with every DRAM input and via spread",
+    lines += ["", "Loaded line impedance against the 28.7 ohm termination (the routed runs with every DRAM input and via spread",
               "over the chain): unloaded Z0 %s ohm." % (f"{min(zs):.1f} to {max(zs):.1f}" if zs else "n/a"), ""]
     lines += ["## Clock pairs", "", "| Clock | Rate | Worst differential amplitude | Min share of half period above 180 mV | Worst DRAM | Verdict |",
               "|---|---|---|---|---|---|"]

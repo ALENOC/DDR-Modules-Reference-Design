@@ -137,7 +137,7 @@ def main():
                 "![Absolute skew between the legs of each DQS pair](images/si-dqs-skew.svg)", ""]
     out += ["## How to read the command/address and clock rows", "",
             "The generic KiSI CA profile applies 39 ohm plus 1.2 pF at every DRAM.",
-            "The board uses high-impedance CA inputs and one far-end 39 ohm termination",
+            "The board uses high-impedance CA inputs and one far-end 28.7 ohm termination",
             "to VTT per signal. Use the [fly-by eyes](si-flyby.md) and the [speed study](overclocking.md)",
             "for the command/address chains and the clocks.",
             "The generic CA and CK eye verdicts are excluded from board sign-off.", "",

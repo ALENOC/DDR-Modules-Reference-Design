@@ -2,7 +2,7 @@
 
 Usage: si_figures.py [--sections SECTIONS_JSON] [--out OUT_DIR] [--si-dir KISI_JSON_DIR]
 
-The eye plots use the same chain model as si_flyby.py (terminated 39 ohm chains,
+The eye plots use the same chain model as si_flyby.py (terminated 28.7 ohm chains,
 speed bin loads). The CA to CK skew per DRAM is in the audit (si_audit.py, check 3).
 """
 

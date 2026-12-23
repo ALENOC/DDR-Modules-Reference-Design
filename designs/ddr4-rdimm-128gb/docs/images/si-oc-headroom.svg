@@ -35,38 +35,38 @@
 <rect x="72" y="44" width="668" height="346" fill="none" stroke="#555"/>
 <text x="406.0" y="428.0" font-size="13" text-anchor="middle" fill="#222" font-family="Helvetica, Arial, sans-serif">data rate (MT/s)</text>
 <text x="18" y="217.0" font-size="13" text-anchor="middle" fill="#222" transform="rotate(-90 18 217.0)" font-family="Helvetica, Arial, sans-serif">worst case level (mV)</text>
-<polyline points="99.3,123.8 187.2,127.2 274.7,126.8 362.6,138.5 450.4,171.1 582.0,251.4 713.7,260.4" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="99.3" cy="123.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<circle cx="187.2" cy="127.2" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<circle cx="274.7" cy="126.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<circle cx="362.6" cy="138.5" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<circle cx="450.4" cy="171.1" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<circle cx="582.0" cy="251.4" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<circle cx="713.7" cy="260.4" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
-<polyline points="99.3,269.5 187.2,281.6 274.7,285.2 362.6,285.3 450.4,300.3 582.0,336.8 713.7,326.2" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="99.3" cy="269.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="187.2" cy="281.6" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="274.7" cy="285.2" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="362.6" cy="285.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="450.4" cy="300.3" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="582.0" cy="336.8" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<circle cx="713.7" cy="326.2" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
-<polyline points="99.3,278.2 187.2,298.2 274.7,301.4 362.6,309.0 450.4,310.0 582.0,310.0 713.7,339.1" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="99.3" cy="278.2" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="187.2" cy="298.2" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="274.7" cy="301.4" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="362.6" cy="309.0" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="450.4" cy="310.0" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="582.0" cy="310.0" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<circle cx="713.7" cy="339.1" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
-<polyline points="99.3,275.7 187.2,284.0 274.7,316.0 362.6,322.8 450.4,338.5 582.0,345.9 713.7,355.3" fill="none" stroke="#9467bd" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
-<circle cx="99.3" cy="275.7" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="187.2" cy="284.0" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="274.7" cy="316.0" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="362.6" cy="322.8" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="450.4" cy="338.5" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="582.0" cy="345.9" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
-<circle cx="713.7" cy="355.3" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<polyline points="99.3,141.6 187.2,137.3 274.7,186.8 362.6,191.8 450.4,193.0 582.0,248.7 713.7,295.6" fill="none" stroke="#ff7f0e" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="99.3" cy="141.6" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="187.2" cy="137.3" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="274.7" cy="186.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="362.6" cy="191.8" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="450.4" cy="193.0" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="582.0" cy="248.7" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<circle cx="713.7" cy="295.6" r="3.3" fill="#ff7f0e" clip-path="url(#p)"/>
+<polyline points="99.3,250.5 187.2,261.9 274.7,264.6 362.6,279.9 450.4,270.4 582.0,287.4 713.7,306.7" fill="none" stroke="#2ca02c" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="99.3" cy="250.5" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="187.2" cy="261.9" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="274.7" cy="264.6" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="362.6" cy="279.9" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="450.4" cy="270.4" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="582.0" cy="287.4" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<circle cx="713.7" cy="306.7" r="3.3" fill="#2ca02c" clip-path="url(#p)"/>
+<polyline points="99.3,275.7 187.2,272.6 274.7,279.5 362.6,291.1 450.4,306.6 582.0,318.6 713.7,326.0" fill="none" stroke="#1f77b4" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="99.3" cy="275.7" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="187.2" cy="272.6" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="274.7" cy="279.5" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="362.6" cy="291.1" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="450.4" cy="306.6" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="582.0" cy="318.6" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<circle cx="713.7" cy="326.0" r="3.3" fill="#1f77b4" clip-path="url(#p)"/>
+<polyline points="99.3,260.4 187.2,272.5 274.7,267.5 362.6,290.0 450.4,306.9 582.0,332.2 713.7,355.4" fill="none" stroke="#9467bd" stroke-width="2.2" stroke-opacity="1.0" clip-path="url(#p)"/>
+<circle cx="99.3" cy="260.4" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="187.2" cy="272.5" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="274.7" cy="267.5" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="362.6" cy="290.0" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="450.4" cy="306.9" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="582.0" cy="332.2" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
+<circle cx="713.7" cy="355.4" r="3.3" fill="#9467bd" clip-path="url(#p)"/>
 <rect x="474" y="49" width="242" height="74" fill="#fff" fill-opacity="0.9" stroke="#ccc"/>
 <polyline points="480,58 504,58" fill="none" stroke-opacity="1.0" stroke="#ff7f0e" stroke-width="2.6"/>
 <text x="510.0" y="62.0" font-size="11.5" text-anchor="start" fill="#222" font-family="Helvetica, Arial, sans-serif">clock, differential peak to peak</text>

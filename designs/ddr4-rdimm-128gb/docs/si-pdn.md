@@ -17,14 +17,14 @@ In8 GND. No VRM or on-die capacitance is modelled (screening).
 
 ## VDD plane cavities
 
-Plane area 3245 mm2 (filled VDD zone on In4).
+Plane area 3192 mm2 (filled VDD zone on In4).
 
 | Cavity | dielectric (mm) | series er | C |
 | --- | ---: | ---: | ---: |
-| In3 GND - In5 VDD | 0.175 | 4.42 | 0.73 nF |
-| In5 VDD - In8 GND | 0.275 | 4.48 | 0.47 nF |
+| In3 GND - In5 VDD | 0.175 | 4.42 | 0.71 nF |
+| In5 VDD - In8 GND | 0.275 | 4.48 | 0.46 nF |
 
-Total inter-plane C 1.19 nF.
+Total inter-plane C 1.17 nF.
 
 ## Z target
 
@@ -34,18 +34,18 @@ VDD 1.2 V +/- 5 % = 60 mV (JESD79-4), all of it given to the module PDN. Transie
 
 | Rail | Z_target | Peak |Z| (100 kHz - 100 MHz) | Peak |Z| (100 MHz - 500 MHz) | verdict |
 | --- | ---: | ---: | ---: | --- |
-| VDD | 16.6 mOhm | 10.5 mOhm @ 99.5 MHz | 67.3 mOhm @ 489 MHz | pass |
+| VDD | 16.6 mOhm | 10.5 mOhm @ 99.5 MHz | 67.0 mOhm @ 489 MHz | pass |
 | VDDSPD | 16.5 Ohm | 0.132 Ohm @ 99.5 MHz | 0.662 Ohm @ 489 MHz | pass |
 
 ![PDN impedance profile](images/si-pdn.svg)
 
 ## VTT DC
 
-`gen_pcb.vtt_resistance` on the board: VTT R left/right = 43.5 / 39.3 mOhm (target <= 50 each; squares {'left': 38.4, 'right': 34.8})
+`gen_pcb.vtt_resistance` on the board: VTT R left/right = 41.9 / 37.8 mOhm (target <= 50 each; squares {'left': 37.0, 'right': 33.4})
 
 | Side | R (mOhm) | squares | terminations | I per termination | worst drop (all at far end) | uniform drop |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| left | 43.5 | 38.4 | 32 | 8.2 mA | 11.44 mV | 5.72 mV |
-| right | 39.3 | 34.8 | 32 | 8.2 mA | 10.35 mV | 5.17 mV |
+| left | 41.9 | 37.0 | 32 | 14.1 mA | 18.85 mV | 9.43 mV |
+| right | 37.8 | 33.4 | 32 | 14.1 mA | 16.99 mV | 8.50 mV |
 
-Current: 0.6 V across the 39 ohm termination and an assumed 34 ohm driver, 8.2 mA per termination, all 64 in the same direction (static worst case); a side carries 32 of them. VTT caps 10, VPP caps 4.
+Current: 0.6 V across the 28.7 ohm termination and the 14 ohm strong output, 14.1 mA per termination, all 64 in the same direction (static worst case); a side carries 32 of them. VTT caps 10, VPP caps 4.

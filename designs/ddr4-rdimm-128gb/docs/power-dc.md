@@ -5,9 +5,9 @@ every track a resistor, every via a plated barrel.
 
 | Supply | Current | Largest drop (limit) | at | Most loaded via | Most loaded track | Per feeding pad | Result |
 |---|---:|---:|---|---:|---:|---:|---|
-| VDD 1.2 V | 7.80 A | 13.2 mV (24) | U34.F9 | 0.34 A, 67 % | 0.34 A, 75 % | 0.34 A | ok |
-| VPP 2.5 V | 1.40 A | 18.2 mV (50) | U16.B1 | 0.30 A, 58 % | 0.30 A, 66 % | 0.30 A | ok |
-| VTT 0.6 V | 0.53 A | 22.5 mV (30) | R5.2 | 0.28 A, 54 % | 0.28 A, 61 % | 0.28 A | ok |
+| VDD 1.2 V | 7.80 A | 13.3 mV (24) | U34.F9 | 0.34 A, 67 % | 0.34 A, 75 % | 0.34 A | ok |
+| VPP 2.5 V | 1.40 A | 16.9 mV (50) | U16.B1 | 0.34 A, 68 % | 0.23 A, 44 % | 0.34 A | ok |
+| VTT 0.6 V | 0.90 A | 27.4 mV (30) | R5.2 | 0.29 A, 58 % | 0.46 A, 32 % | 0.46 A | ok |
 | GND | 9.21 A | 2.6 mV (12) | U42.H9 | 0.10 A, 20 % | 0.10 A, 23 % | 0.10 A | ok |
 
 The percentage is the share of the current that heats the part by 10 kelvin (IPC-2221). Vias count as inner copper with
@@ -18,5 +18,5 @@ Currents used:
 
 - VDD 1.2 V: 18 stacks in burst write (270 mA), 18 in standby (69 mA), 25 mA termination each, 0.8 A for the register
 - VPP 2.5 V: 39 mA per stack, assumed for refresh
-- VTT 0.6 V: all 64 terminated lines at the same level, 0.6 V over 34 plus 39 ohm
+- VTT 0.6 V: all 64 terminated lines at the same level, 0.6 V over 14 plus 28.7 ohm
 - GND: return current of VDD and VPP

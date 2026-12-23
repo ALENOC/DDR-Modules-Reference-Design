@@ -12,10 +12,10 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 
 | Class | lanes | green / yellow / red | Z mean (ohm) | eye height (UI share) | RL (dB) | skew (ps) |
 |---|---|---|---|---|---|---|
-| DDR_DATA | 72 | 14 / 58 / 0 | 38 to 52 | 0.41 to 0.70 | 7.9 to 35.0 | - |
-| DDR_STROBE | 18 | 7 / 11 / 0 | 77 to 97 | 0.72 to 0.99 | 9.2 to 25.1 | 2.6 to 145.4 |
-| DDR_CMD | 99 | 22 / 13 / 64 | 37 to 51 | 0.00 to 0.90 | 3.2 to 34.8 | - |
-| DDR_CLK | 5 | 1 / 4 / 0 | 74 to 82 | 0.50 to 0.82 | 4.3 to 22.0 | 2.0 to 23.8 |
+| DDR_DATA | 72 | 15 / 57 / 0 | 38 to 51 | 0.44 to 0.69 | 6.4 to 31.0 | - |
+| DDR_STROBE | 18 | 8 / 10 / 0 | 77 to 98 | 0.77 to 0.99 | 9.6 to 21.5 | 1.3 to 45.0 |
+| DDR_CMD | 99 | 22 / 13 / 64 | 37 to 54 | 0.00 to 0.90 | 3.1 to 34.8 | - |
+| DDR_CLK | 5 | 1 / 4 / 0 | 74 to 78 | 0.52 to 0.82 | 5.6 to 22.0 | 0.7 to 58.5 |
 
 ## DQS intra-pair skew
 
@@ -24,7 +24,7 @@ crosstalk in the eyes. It does not replace measurements on a built module.
 ## How to read the command/address and clock rows
 
 The generic KiSI CA profile applies 39 ohm plus 1.2 pF at every DRAM.
-The board uses high-impedance CA inputs and one far-end 39 ohm termination
+The board uses high-impedance CA inputs and one far-end 28.7 ohm termination
 to VTT per signal. Use the [fly-by eyes](si-flyby.md) and the [speed study](overclocking.md)
 for the command/address chains and the clocks.
 The generic CA and CK eye verdicts are excluded from board sign-off.
@@ -38,13 +38,13 @@ not part of this scan, see [si-crosstalk.md](si-crosstalk.md).
 |---|---|---|---|
 | DA17 | DA13 | 9.6 | 0.3 |
 | DC1 | DC0 | 8.8 | 0.3 |
-| DA13 | DA17 | 7.7 | 0.3 |
-| DC0 | DC1 | 5.7 | 0.2 |
-| QA_PAR | QA_A12 | 5.0 | 0.4 |
-| QB_A1 | QB_A12 | 4.2 | 1.0 |
-| QA_A12 | QA_PAR | 3.7 | 0.7 |
-| QA_CS0_n | QA_A9 | 3.5 | 1.4 |
-| QB_A0 | QB_CKE1 | 3.3 | 2.5 |
-| QA_A17 | QA_A1 | 3.3 | 1.5 |
-| QA_A9 | QA_CS0_n | 3.3 | 1.5 |
-| QA_CKE0 | QA_ODT0 | 3.3 | 0.9 |
+| DA13 | DA17 | 7.4 | 0.2 |
+| DC0 | DC1 | 5.4 | 0.1 |
+| QA_A6 | QA_PAR | 3.9 | 0.1 |
+| QA_A12 | QA_CKE1 | 3.9 | 0.6 |
+| QA_PAR | QA_A6 | 3.7 | 0.6 |
+| QA_A17 | QA_A6 | 3.5 | 0.3 |
+| QA_A2 | QA_A12 | 3.4 | 0.6 |
+| QA_A13 | DRAM_ALERT_n | 3.3 | 0.5 |
+| DC2 | DA13 | 3.0 | 0.2 |
+| QB_A0 | QB_CS0_n | 2.8 | 1.1 |

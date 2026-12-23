@@ -246,7 +246,7 @@ def build():
             continue
         sheets["rcd"].stack(p, 70 + 150 * i, 120, n_units(p.lib_id))
         sheets["rcd"].text(p.note, 70 + 150 * i, 120 - 26.67, 1.27)
-    # register passives: CA 39R terminations, clock 82R, ZQ, ALERT_n pull-up
+    # register passives: CA 28R7 terminations, clock 82R, ZQ, ALERT_n pull-up
     rcd_r = [p for p in parts_on("rcd") if p.ref.startswith("R")]
     for i, p in enumerate(rcd_r):
         sheets["rcd"].place(p, 260 + 24 * (i % 12), 60 + 30 * (i // 12))
@@ -289,7 +289,7 @@ def write_root(sheets):
     notes = [
         "DDR4 RDIMM, 128 GB, 2 package ranks x 4 logic ranks, x4, ECC (72 bits).",
         "36x 32Gb x4 MT40A8G4 4H 3DS chips (U16-U51), single RCD02 register (U1), 34AA04 SPD (U15).",
-        "Register drives side A and side B fly-by command/address chains, 39R far-end VTT terminations, ZQ calibration, VREFCA = VDD/2.",
+        "Register drives side A and side B fly-by command/address chains, 28R7 far-end VTT terminations, ZQ calibration, VREFCA = VDD/2.",
         "Card: 133.35 x 31.25 mm RDIMM outline, 14 layers, impedance controlled.",
         "All sheets are generated from scripts/design.py. Edit the script, never the schematic.",
     ]
